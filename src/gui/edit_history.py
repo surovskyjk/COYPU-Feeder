@@ -63,6 +63,17 @@ class EditHistory:
         if self._undo:
             self._undo.pop()
 
+    def cancel_last(self, model) -> bool:
+        """Revert `model` in place to the most recent `push` AND forget that
+        entry (no redo) — for a gesture that turned out to be no edit at all
+        after it had already changed the model (an Edit-mode add released
+        back on its tangent). Exact, unlike re-deriving the old state."""
+        if model is None or not self._undo:
+            return False
+        snap, _label = self._undo.pop()
+        apply_model_snapshot(model, snap)
+        return True
+
     def undo(self, model) -> str | None:
         """Restore `model` in place to the last pushed snapshot. Returns
         the edit's label on success, None if there was nothing to undo."""

@@ -133,6 +133,12 @@ class App(QMainWindow):
         self._drag_history_pushed = False
         self._pending_drag: tuple[int, float, float] | None = None
         self._drag_preview_timer: QTimer | None = None
+        # Edit mode's "add a PI" ghost drag: the first accepted live tick
+        # inserts the PI (one history entry) and records its index here;
+        # later ticks move it with its curve re-fitted (auto_curve).
+        self._adding_pi: int | None = None
+        self._pending_add: tuple[int, float, float] | None = None
+        self._add_preview_timer: QTimer | None = None
         self._stations: list        = []
         # Stop-like nodes (stop positions, halts, stations) that came WITH the
         # fetched relation's track nodes — Step 6's fallback when every
@@ -755,10 +761,53 @@ class App(QMainWindow):
             # dangling history push a dragend will never arrive to close).
             self._drag_history_pushed = False
             self._pending_drag = None
+            self._adding_pi = None
+            self._pending_add = None
         self.log_panel.log(
-            "Edit mode ON — drag PI markers on the map to move them."
+            "Edit mode ON — unlock a PI and drag it to move it; drag the "
+            "small handle on a tangent to add a PI there."
             if on else "Edit mode off — PI markers are locked again.",
             "info")
+
+    # -- Edit-mode feedback ---------------------------------------------
+
+    def _curve_warnings(self, ks, adding: int | None = None) -> list[str]:
+        """Squeezed curves among the PIs `ks` after an Edit-mode move/add:
+        still C1 (so allowed), but worth an amber ring — a radius below the
+        minimum-radius setting, or no room for the transition spiral the PI
+        asks for (`adding`: a just-added PI, which asks for the Step 3
+        default length)."""
+        from geometry.candidates import _PI_L_MIN
+        m = self._pi_model
+        n = len(m.V)
+        built = {e.get("_pi") for e in m.elements if e.get("type") == "Arc"}
+        out = []
+        for j in ks:
+            if not (1 <= j <= n - 2):
+                continue
+            p = m.pis[j - 1]
+            if p.omitted or j not in built:
+                continue
+            if p.radius_applied < m.min_radius - 1e-6:
+                out.append(f"PI {j}: R {p.radius_applied:.0f} m is below the "
+                           f"{m.min_radius:.0f} m minimum radius")
+            if m.use_spirals:
+                want = (m.spiral_default if (j == adding or p.spiral_len < 0)
+                        else p.spiral_len)
+                if want >= _PI_L_MIN and p.spiral_len_applied + 0.05 < want:
+                    out.append(f"PI {j}: no room for its {want:.0f} m "
+                               "transition spiral")
+        return out
+
+    def _log_new_geometry_notes(self, n0: int):
+        """Log the ⚠ notes the FINAL rebuild of a drag/add appended
+        (`model.log[n0:]`) — not every live tick's — and mark the whole log
+        replayed, so the next table edit doesn't replay the gesture."""
+        log = self._pi_model.log
+        for note in log[n0:]:
+            if note.startswith("⚠"):
+                self.log_panel.log(note, "warn")
+        self._pi_log_replayed = len(log)
 
     def _on_pi_dragged(self, pi_index: int, lat: float, lon: float):
         """A PI marker was dragged to (lat, lon) — the drag-END position.
@@ -769,6 +818,11 @@ class App(QMainWindow):
         further history pushes) — this call just finalizes with the exact
         release position and performs the full refresh (element table,
         metrics chip, staleness) those cheap live ticks deliberately skip.
+
+        A release where C1 would break is refused: the PI stays at its last
+        valid position (the last accepted live tick, or where it started)
+        and its marker snaps back there. Either way the moved PI's arc row
+        gets selected — without moving the camera.
         """
         from geometry.candidates import move_pi
         from geometry.projection import wgs84_to_projected
@@ -783,20 +837,28 @@ class App(QMainWindow):
         if not live_preview_ran:
             self._history_push(f"move PI {pi_index}")
         xy = wgs84_to_projected([(lat, lon)], self._work_epsg)[0]
+        n0 = len(self._pi_model.log)
         ok, msg = move_pi(self._pi_model, pi_index, xy)
+        self.map_widget.set_pi_marker_state(pi_index, "")
         if not ok:
-            if not live_preview_ran:
-                self._edit_history.discard_last_push()
-            self.log_panel.log(f"Move PI {pi_index}: {msg}", "warn")
+            self.log_panel.log(
+                f"Move PI {pi_index}: {msg} It stays at its last valid "
+                "position.", "warn")
             if live_preview_ran:
-                # The model still reflects the last successful live-preview
-                # tick (a real edit) — only the exact release point failed,
-                # so the table/chip still need to catch up to what the map
-                # already shows.
-                self._on_consolidation_model_changed(moved_pi=pi_index)
+                # The model still reflects the last accepted live tick — a
+                # real edit the map already shows; the table/chip catch up
+                # and the marker snaps back to it.
+                self._on_consolidation_model_changed(moved_pi=pi_index,
+                                                     render_map=False)
+                self.element_table.select_pi_curve(pi_index)
+            else:
+                self._edit_history.discard_last_push()
+                self._show_pi_overlay(self._pi_model, moved_only=pi_index)
             return
         self._on_consolidation_model_changed(moved_pi=pi_index)
+        self.element_table.select_pi_curve(pi_index)
         self.log_panel.log(msg, "ok")
+        self._log_new_geometry_notes(n0)
 
     def _on_pi_drag_start(self, pi_index: int):
         """First event of a drag gesture (live preview only) — push the
@@ -838,10 +900,122 @@ class App(QMainWindow):
         xy = wgs84_to_projected([(lat, lon)], self._work_epsg)[0]
         ok, _msg = move_pi(self._pi_model, pi_index, xy)
         if not ok:
-            return   # e.g. dragged past a neighbour mid-gesture — dragend reports it properly
+            # C1 would break here: the alignment stays at the last valid
+            # position while the marker (ringed red) keeps following the
+            # mouse; releasing here snaps it back (see _on_pi_dragged).
+            self.map_widget.set_pi_marker_state(pi_index, "invalid")
+            return
         self._elements = list(self._pi_model.elements)
         self._render_elements_on_map(self._elements, splice=self._pi_model.last_splice)
         self._show_pi_overlay(self._pi_model, moved_only=pi_index)
+        squeezed = self._curve_warnings((pi_index - 1, pi_index, pi_index + 1))
+        self.map_widget.set_pi_marker_state(pi_index, "warn" if squeezed else "")
+
+    # -- Edit mode: add a PI (ghost handle on a polygon leg) ----------------
+
+    def _on_pi_add_preview(self, leg: int, lat: float, lon: float):
+        """A live, throttled tick of a ghost-handle drag on polygon leg
+        `leg` — coalesced exactly like `_on_pi_drag_preview`."""
+        if self._pi_model is None:
+            return
+        self._pending_add = (leg, lat, lon)
+        if self._add_preview_timer is None:
+            t = QTimer(self)
+            t.setSingleShot(True)
+            t.setInterval(0)
+            t.timeout.connect(self._apply_pending_add)
+            self._add_preview_timer = t
+        if not self._add_preview_timer.isActive():
+            self._add_preview_timer.start()
+
+    def _apply_pending_add(self):
+        """The latest coalesced add tick. The first accepted one inserts the
+        PI (ONE history entry for the whole gesture); later ones move it
+        with its curve re-fitted to the new corner (`auto_curve`). A map-
+        only refresh like `_apply_pending_drag`, and only the stubs/polygon
+        of the PI overlay — the markers' ids are stale (renumbered) until
+        the full redraw on release."""
+        if self._pending_add is None or self._pi_model is None:
+            return
+        leg, lat, lon = self._pending_add
+        self._pending_add = None
+        from geometry.candidates import add_pi, move_pi
+        from geometry.projection import wgs84_to_projected
+        xy = wgs84_to_projected([(lat, lon)], self._work_epsg)[0]
+        if self._adding_pi is None:
+            self._history_push(f"add PI {leg + 1}")
+            ok, _msg = add_pi(self._pi_model, leg, xy)
+            if ok:
+                self._adding_pi = leg + 1
+            else:
+                self._edit_history.discard_last_push()
+        else:
+            ok, _msg = move_pi(self._pi_model, self._adding_pi, xy,
+                               auto_curve=True)
+        if not ok:
+            self.map_widget.set_ghost_state("invalid")
+            return
+        self._elements = list(self._pi_model.elements)
+        self._render_elements_on_map(self._elements, splice=self._pi_model.last_splice)
+        self._show_pi_overlay(self._pi_model, tangents_only=True)
+        k = self._adding_pi
+        squeezed = self._curve_warnings((k - 1, k, k + 1), adding=k)
+        self.map_widget.set_ghost_state("warn" if squeezed else "")
+
+    def _on_pi_added(self, leg: int, lat: float, lon: float):
+        """The ghost handle was released at (lat, lon): finalize the add.
+
+        Locks in the new PI's curve at the release point (or, without live
+        preview, adds the PI right there). A PI released (nearly) back on
+        its tangent builds no curve — that is no PI at all, so the gesture
+        is undone without leaving an undo entry. Otherwise the whole PI
+        overlay is redrawn (the PIs were renumbered) with every padlock's
+        state kept and the new PI unlocked, and its arc row is selected —
+        without moving the camera."""
+        from geometry.candidates import add_pi, move_pi
+        from geometry.projection import wgs84_to_projected
+        if self._pi_model is None:
+            return
+        self._pending_add = None
+        model = self._pi_model
+        xy = wgs84_to_projected([(lat, lon)], self._work_epsg)[0]
+        n0 = len(model.log)
+        k, self._adding_pi = self._adding_pi, None
+        if k is None:
+            self._history_push(f"add PI {leg + 1}")
+            ok, msg = add_pi(model, leg, xy)
+            if not ok:
+                self._edit_history.discard_last_push()
+                self.log_panel.log(f"Add PI: {msg}", "warn")
+                self.map_widget.invalidate_pi_overlay()
+                self._show_pi_overlay(model)        # the ghost back on its leg
+                return
+            k = leg + 1
+        else:
+            ok, msg = move_pi(model, k, xy, auto_curve=True)
+            if not ok:
+                self.log_panel.log(
+                    f"Add PI {k}: {msg} It stays at its last valid "
+                    "position.", "warn")
+        if not any(e.get("type") == "Arc" and e.get("_pi") == k
+                   for e in model.elements):
+            self._edit_history.cancel_last(model)
+            self.log_panel.log(
+                "No curve there (released on the tangent) — PI not added.",
+                "info")
+            self.map_widget.invalidate_pi_overlay()
+            self._on_consolidation_model_changed()
+            return
+        self.map_widget.shift_pi_locks(k, 1, unlock=k)
+        self.map_widget.invalidate_pi_overlay()
+        self._on_consolidation_model_changed(splice=model.last_splice)
+        self.element_table.select_pi_curve(k)
+        p = model.pis[k - 1]
+        spiral = (f", spirals {p.spiral_len_applied:.0f} m"
+                  if model.use_spirals else "")
+        self.log_panel.log(
+            f"PI {k} added (R={p.radius_applied:.0f} m{spiral}).", "ok")
+        self._log_new_geometry_notes(n0)
 
     def _on_radius_spiral_preview(self, elements: list, splice: dict | None):
         """A live radius/spiral-length preview tick (element_table's own
@@ -1375,8 +1549,9 @@ class App(QMainWindow):
         self.step5_design.model_changed.connect(
             self._on_consolidation_model_changed)
         self.step5_design.log_message.connect(self.log_panel.log)
+        # a consolidation row click is a fresh user selection → may pan
         self.step5_design.highlight_span.connect(
-            self.map_widget.highlight_elements)
+            lambda ids: self.map_widget.highlight_elements(ids, pan=True))
         self.step5_design.on_before_edit = self._history_push
         self.step5_design.on_edit_failed = self._edit_history.discard_last_push
 
@@ -1397,6 +1572,8 @@ class App(QMainWindow):
         self.map_widget.pi_restore_requested.connect(self._on_pi_restore)
         self.map_widget.pi_drag_start.connect(self._on_pi_drag_start)
         self.map_widget.pi_drag_preview.connect(self._on_pi_drag_preview)
+        self.map_widget.pi_add_preview.connect(self._on_pi_add_preview)
+        self.map_widget.pi_added.connect(self._on_pi_added)
         # Map element click (Ctrl = toggle into multiselect) → table selection
         self.map_widget.element_clicked.connect(self.element_table.select_element)
         # Metrics chip click (Req 9a) → highlight + pan to the worst element,
@@ -2143,7 +2320,7 @@ class App(QMainWindow):
         """Metrics chip clicked (Req 9a) — highlight + select the worst-
         deviation element, same round trip a table-row click already does
         (`highlightElements` pans to it automatically when off-screen)."""
-        self.map_widget.highlight_elements([element_id])
+        self.map_widget.highlight_elements([element_id], pan=True)
         self.element_table.select_element(element_id)
 
     def _sample_segments(self, elements: list, interval: float,
@@ -2276,14 +2453,21 @@ class App(QMainWindow):
         except Exception as exc:
             self.statusBar().showMessage(f"⚠ Map update failed: {exc}")
 
-    def _show_pi_overlay(self, pi_model, moved_only: int | None = None):
-        """Draw PI markers + dashed virtual tangent stubs for the model.
+    def _show_pi_overlay(self, pi_model, moved_only: int | None = None,
+                         tangents_only: bool = False):
+        """Draw PI markers + dashed virtual tangent stubs for the model, and
+        the whole tangent polygon (Edit mode draws it with its "add a PI"
+        ghost handles).
 
         moved_only=k: only PI k's position changed (a drag/restore) and no
-        PI was added/removed/reindexed — patch just that marker + the
-        tangent stubs in place instead of tearing down and rebuilding every
-        marker on the map (which also made the dragged marker itself
-        visibly snap)."""
+        PI was added/removed/reindexed — patch just that marker, the δ of it
+        and its neighbours, the tangent stubs and the polygon in place
+        instead of tearing down and rebuilding every marker on the map
+        (which also made the dragged marker itself visibly snap).
+
+        tangents_only: an add gesture is in progress — the PIs were just
+        renumbered under markers that still carry the old ids, so patch
+        only the stubs + polygon; the release redraws everything."""
         from geometry.projection import projected_to_wgs84
         if pi_model is None or len(getattr(pi_model, "V", [])) < 3:
             self.map_widget.clear_pi_overlay()
@@ -2295,34 +2479,44 @@ class App(QMainWindow):
             stubs   = list(getattr(pi_model, "tangent_stubs", []))
 
             # Collect every point first, then project ALL of them in one call
-            # (was one call per PI *and* one per stub).
-            ks   = list(range(1, len(pi_model.V) - 1))
-            flat = [(float(pi_model.V[k, 0]), float(pi_model.V[k, 1])) for k in ks]
+            # (was one call per PI *and* one per stub): every polygon vertex
+            # (PIs + the two endpoints), then three points per stub.
+            m = len(pi_model.V)
+            flat = [(float(pi_model.V[k, 0]), float(pi_model.V[k, 1]))
+                    for k in range(m)]
             for stub in stubs:
                 tc, pixy, ct = stub["tc"], stub["pi_xy"], stub["ct"]
                 flat.extend([(tc[0], tc[1]), (pixy[0], pixy[1]), (ct[0], ct[1])])
             wgs = projected_to_wgs84(flat, self._work_epsg) if flat else []
 
+            polygon = [[wgs[k][0], wgs[k][1]] for k in range(m)]
             pi_pts = [
-                {"id": k, "latlon": [wgs[i][0], wgs[i][1]],
+                {"id": k, "latlon": polygon[k],
                  "omitted": k in omitted,
                  "defl_deg": _m.degrees(defl.get(k, 0.0))}
-                for i, k in enumerate(ks)
+                for k in range(1, m - 1)
             ]
             tangents = []
-            base = len(ks)
+            base = m
             for j in range(len(stubs)):
                 a, b, c = wgs[base + 3 * j], wgs[base + 3 * j + 1], wgs[base + 3 * j + 2]
                 tangents.append({"from": list(a), "to": list(b)})
                 tangents.append({"from": list(b), "to": list(c)})
-            payload = {"pis": pi_pts, "tangents": tangents}
+            payload = {"pis": pi_pts, "tangents": tangents, "polygon": polygon}
 
+            if tangents_only:
+                self.map_widget.update_pi_tangents(tangents, polygon)
+                return
             if (moved_only is not None
                     and getattr(self.map_widget, "_last_pi_overlay", None) is not None):
                 moved = next((p for p in pi_pts if p["id"] == moved_only), None)
                 if moved is not None:
                     self.map_widget.move_pi_marker(moved_only, moved["latlon"])
-                    self.map_widget.update_pi_tangents(tangents)
+                    self.map_widget.set_pi_deflections(
+                        [{"id": p["id"], "defl_deg": p["defl_deg"]}
+                         for p in pi_pts
+                         if abs(p["id"] - moved_only) <= 1])
+                    self.map_widget.update_pi_tangents(tangents, polygon)
                     self.map_widget.sync_pi_overlay_cache(payload)
                     return
 
@@ -2376,8 +2570,10 @@ class App(QMainWindow):
                 f"{worst.get('a_id') or '?'} and {worst['b_type']} "
                 f"{worst.get('b_id') or '?'}.", "warn")
 
-    def _on_element_rows_selected(self, element_ids: list):
-        self.map_widget.highlight_elements(element_ids)
+    def _on_element_rows_selected(self, element_ids: list, pan: bool = True):
+        # pan=False for the table's re-push after an edit: restoring the
+        # glow must never drag the camera away from what is being edited.
+        self.map_widget.highlight_elements(element_ids, pan=pan)
         self._refresh_toolbar_edit_actions()
 
     def _on_step2_tracks_changed(self, tracks: list):
@@ -2470,7 +2666,7 @@ class App(QMainWindow):
             return
         self._render_elements_on_map(elements)
         self._show_pi_overlay(self._pi_model)
-        self.element_table._on_selection()   # re-push the halo
+        self.element_table._on_selection(reemit=True)   # re-push the halo
         self._update_metrics_chip()
         self.log_panel.log("Table, map and metrics resynced.", "ok")
 
@@ -2500,7 +2696,9 @@ class App(QMainWindow):
         self._mark_stale()
         self._goto_step(S_STATIONS)
 
-    def _on_consolidation_model_changed(self, moved_pi: int | None = None):
+    def _on_consolidation_model_changed(self, moved_pi: int | None = None, *,
+                                        splice: dict | None = None,
+                                        render_map: bool = True):
         """Consolidation applied/undone (or a PI moved) — refresh table, map
         and downstream.
 
@@ -2509,7 +2707,13 @@ class App(QMainWindow):
         produced `self._pi_model.last_splice` — every other caller here
         (restore-default, undo/redo, consolidation apply/undo) either
         replaces the model wholesale or applies several splices in one
-        call, so they always render the full alignment."""
+        call, so they always render the full alignment.
+
+        `splice`: an explicit splice to render when `moved_pi` is not set
+        (an Edit-mode add: span-local too, but it renumbered the PIs, so
+        the PI overlay is still redrawn in full). `render_map=False`: the
+        map already shows exactly this model (a refused drag release after
+        live preview) — refresh everything except the alignment layers."""
         if self._pi_model is None:
             return
         from geometry.candidates import metrics_from_stats
@@ -2521,8 +2725,10 @@ class App(QMainWindow):
             self._pi_model, self._elements,
             check_interval=self._settings.get("check_interval", 5.0))
         self.step5_design.set_elements(self._elements, metrics)
-        splice = self._pi_model.last_splice if moved_pi is not None else None
-        self._render_elements_on_map(self._elements, splice=splice)
+        if moved_pi is not None:
+            splice = self._pi_model.last_splice
+        if render_map:
+            self._render_elements_on_map(self._elements, splice=splice)
         self._show_pi_overlay(self._pi_model, moved_only=moved_pi)
         self._update_metrics_chip()
         self._mark_stale()

@@ -141,3 +141,227 @@ class TestMovePI:
                       zip(e1["start"], e2["start"]))
             assert all(abs(a - b) < 1e-9 for a, b in
                       zip(e1["end"], e2["end"]))
+
+
+# ---------------------------------------------------------------------------
+# Edit-mode contract: moving a PI keeps the tangent polygon and C1, or the
+# move is refused and the model is left exactly as it was.
+# ---------------------------------------------------------------------------
+
+from test_span_rebuild import build_model, RUN3  # noqa: E402
+from test_reflex_merge import _build_and_merge  # noqa: E402
+
+LITOVEL = (r"D:\COYPU_Karto\Input data\CZ\307 Litovel Mladeč"
+           r"\307 Litovel Mladeč.coypuf")
+
+
+def _perp(pt, a, b):
+    u = (b - a) / np.hypot(*(b - a))
+    r = np.asarray(pt, dtype=float) - a
+    return abs(r[0] * u[1] - r[1] * u[0])
+
+
+def _off_leg(model) -> float:
+    """Worst distance (m) of any curve's TC / CT from its polygon legs —
+    the effective polygon, i.e. omitted vertices skipped."""
+    V, worst = model.V, 0.0
+    for k, (i0, i1) in C._zone_spans(model.elements).items():
+        prev = k - 1
+        while prev >= 1 and model.pis[prev - 1].omitted:
+            prev -= 1
+        nxt = C._next_active(model, k)
+        worst = max(worst,
+                    _perp(model.elements[i0]["start"], V[prev], V[k]),
+                    _perp(model.elements[i1]["end"], V[k], V[nxt]))
+    return worst
+
+
+def _assert_c1_on_polygon(model, ctx="", leg_tol=1e-6):
+    rep = C._c1_junction_report(model.elements)
+    assert not rep, f"{ctx}: C1 breaks {rep}"
+    deg, _ = C._junction_defect(model.elements, 0, len(model.elements) - 1)
+    assert deg < C._EDIT_C1_TOL_DEG, f"{ctx}: junction defect {deg}°"
+    off = _off_leg(model)
+    assert off < leg_tol, f"{ctx}: TC/CT {off} m off the tangent polygon"
+
+
+def _exact_state(model):
+    """Everything an edit could touch, compared exactly (no rounding)."""
+    st = model.last_stats
+    return (
+        model.V.tolist(), list(model.idx),
+        [(p.index, p.xy, p.deflection, p.merged_turn, p.omitted,
+          p.radius, p.radius_auto, p.radius_applied,
+          p.spiral_len, p.spiral_len_auto, p.spiral_len_applied)
+         for p in model.pis],
+        [sorted((key, repr(v)) for key, v in e.items())
+         for e in model.elements],
+        [sorted((key, repr(v)) for key, v in s.items())
+         for s in model.tangent_stubs],
+        st["point_dist"].tolist(), st["point_elem"].tolist(),
+        st["max_deviation"], st["rmse"], list(model.log),
+    )
+
+
+def _merged_run3():
+    """RUN3 with its first two curves merged into one PI (fresh merge —
+    merged_turn set), so it has a merged PI with ordinary neighbours."""
+    model = build_model(RUN3)
+    ks = [p.index for p in model.pis if not p.omitted]
+    ok, msg = C.merge_pi_range(model, ks[0], ks[1])
+    assert ok, msg
+    k = ks[0]
+    assert model.pis[k - 1].merged_turn is not None
+    return model, k
+
+
+class TestMergedTurnFollowsPolygon:
+
+    def test_move_merged_pi_keeps_c1(self):
+        model, k = _merged_run3()
+        _assert_c1_on_polygon(model, "after merge")
+        ok, msg = C.move_pi(model, k, model.V[k] + np.array([25.0, -15.0]))
+        assert ok, msg
+        _assert_c1_on_polygon(model, "merged PI moved")
+
+    def test_move_neighbour_of_merged_pi_keeps_c1(self):
+        model, k = _merged_run3()
+        ok, msg = C.move_pi(model, k + 1,
+                            model.V[k + 1] + np.array([-20.0, 30.0]))
+        assert ok, msg
+        _assert_c1_on_polygon(model, "neighbour of merged PI moved")
+
+    def test_merged_turn_tracks_the_polygon(self):
+        model, k = _merged_run3()
+        C.move_pi(model, k, model.V[k] + np.array([25.0, -15.0]))
+        p = model.pis[k - 1]
+        assert abs(p.merged_turn - C._polygon_deflection(model.V, k)) < 1e-12
+
+    def test_stale_merged_turn_rebuilds_like_the_polygon(self):
+        """A file saved before the fix carries a stale merged_turn (the
+        Litovel project had six) — it must rebuild exactly as if the turn
+        were read from the polygon, i.e. C1."""
+        model, k = _merged_run3()
+        ref, _ = _merged_run3()
+        ref.pis[k - 1].merged_turn = None
+        C.rebuild_from_pi_model(ref)
+
+        model.pis[k - 1].merged_turn += math.radians(2.0)
+        C.rebuild_from_pi_model(model)
+        _assert_c1_on_polygon(model, "stale merged_turn")
+        assert len(model.elements) == len(ref.elements)
+        for a, b in zip(model.elements, ref.elements):
+            assert a["type"] == b["type"]
+            assert abs(a["length"] - b["length"]) < 1e-9
+
+    def test_reflex_merge_stays_reflex_when_moved(self):
+        model, xy, k, ok, msg = _build_and_merge(300.0, straight=2000.0)
+        assert ok, msg
+        ok, msg = C.move_pi(model, k, model.V[k] + np.array([4.0, 3.0]))
+        assert ok, msg
+        p = model.pis[k - 1]
+        assert abs(p.merged_turn) > math.pi
+        assert abs(math.degrees(p.merged_turn) - 300.0) < 2.0
+        assert any(e["type"] == "Arc" and e.get("_pi") == k
+                   for e in model.elements)
+        _assert_c1_on_polygon(model, "reflex merge moved")
+
+
+def _onto_next_pi(model, k):
+    """A target right on top of the next PI: no room left for a curve."""
+    return (model.V[k] + 0.995 * (model.V[k + 1] - model.V[k])
+            + np.array([0.0, 0.3]))
+
+
+class TestMoveRefusal:
+
+    def test_infeasible_move_is_refused_and_model_unchanged(self):
+        model = build_model(RUN3)
+        before = _exact_state(model)
+        ok, msg = C.move_pi(model, 5, _onto_next_pi(model, 5))
+        assert not ok
+        assert "can't go there" in msg and "C1" in msg
+        assert _exact_state(model) == before
+
+    def test_model_stays_usable_after_a_refusal(self):
+        model = build_model(RUN3)
+        assert not C.move_pi(model, 5, _onto_next_pi(model, 5))[0]
+        ok, msg = C.move_pi(model, 5, model.V[5] + np.array([8.0, 4.0]))
+        assert ok, msg
+        _assert_c1_on_polygon(model, "move after refusal")
+
+    def test_refused_live_tick_keeps_last_valid_position(self):
+        model = build_model(RUN3)
+        good = model.V[5] + np.array([5.0, 2.0])
+        assert C.move_pi(model, 5, good)[0]
+        assert not C.move_pi(model, 5, _onto_next_pi(model, 5))[0]
+        assert np.allclose(model.V[5], good)
+        _assert_c1_on_polygon(model, "after refused tick")
+
+
+class TestPIReadingsRefreshed:
+
+    def test_deflection_and_xy_follow_the_move(self):
+        model = build_model(RUN3)
+        k = 3
+        ok, msg = C.move_pi(model, k, model.V[k] + np.array([12.0, -9.0]))
+        assert ok, msg
+        for j in (k - 1, k, k + 1):
+            p = model.pis[j - 1]
+            assert p.xy == (float(model.V[j, 0]), float(model.V[j, 1]))
+            assert p.deflection == C._polygon_deflection(model.V, j)
+
+
+class TestMoveSweep:
+
+    def test_every_accepted_move_is_c1_and_on_polygon(self):
+        base = build_model(RUN3)
+        n_ok = 0
+        for k in range(1, len(base.V) - 1):
+            for mag in (5.0, 30.0, 120.0):
+                for ang in np.linspace(0.0, 2.0 * math.pi, 8, endpoint=False):
+                    model = build_model(RUN3)
+                    before = _exact_state(model)
+                    target = model.V[k] + mag * np.array([math.cos(ang),
+                                                          math.sin(ang)])
+                    ok, msg = C.move_pi(model, k, target)
+                    ctx = f"PI {k} {mag} m @ {math.degrees(ang):.0f}°"
+                    if ok:
+                        n_ok += 1
+                        assert len(model.V) == len(base.V), ctx
+                        # 1 cm: a PI dragged (near-)collinear loses its curve
+                        # and the straight cuts its vertex by < leg * 1e-4.
+                        _assert_c1_on_polygon(model, ctx, leg_tol=1e-2)
+                    else:
+                        assert _exact_state(model) == before, ctx
+        assert n_ok > 0
+
+
+@pytest.mark.skipif(not os.path.exists(LITOVEL),
+                    reason="Litovel–Mladeč sample project not available")
+class TestLitovelSample:
+    """Regression on the real project the edit-mode bug was found on."""
+
+    def _load(self):
+        import project_io
+        return project_io.load_project(LITOVEL)["pi_model"]
+
+    def test_loads_without_c1_breaks(self):
+        model = self._load()
+        assert not C._c1_junction_report(model.elements)
+
+    def test_drags_never_break_c1(self):
+        import copy
+        base = self._load()
+        for k in range(1, len(base.V) - 1):
+            for mag in (20.0, 200.0):
+                for ang in np.linspace(0.0, 2.0 * math.pi, 8, endpoint=False):
+                    model = copy.deepcopy(base)
+                    before = _exact_state(model)
+                    ok, _ = C.move_pi(model, k, model.V[k] + mag * np.array(
+                        [math.cos(ang), math.sin(ang)]))
+                    ctx = f"PI {k} {mag} m @ {math.degrees(ang):.0f}°"
+                    if ok:
+                        _assert_c1_on_polygon(model, ctx, leg_tol=1e-2)
+                    else:
+                        assert _exact_state(model) == before, ctx

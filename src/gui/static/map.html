@@ -15,6 +15,8 @@
     --ok:     #43a047;
     --muted:  #757575;
     --link:   #1e88e5;
+    --warn:   #d68f2e;
+    --bad:    #d64545;
   }
   html, body, #map { width:100%; height:100%; margin:0; padding:0; background:var(--bg); }
   .aln-tip {
@@ -63,6 +65,23 @@
   .pi-drag-icon .pi-lock-badge    { right: -2px; bottom: -2px; background: var(--muted); color: #fff; }
   .pi-drag-icon .pi-lock-badge.unlocked { background: var(--ok); }
   .pi-drag-icon .pi-restore-badge { right: -2px; top: -2px; background: var(--link); color: #fff; }
+
+  /* "Add a PI" handle at every tangent-polygon leg's midpoint (Edit mode):
+     small and faint until hovered, so the PIs themselves stay the focus. */
+  .pi-ghost-icon .pi-ghost {
+    position: absolute; left: 3px; top: 3px;
+    width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box;
+    cursor: copy; opacity: 0.6; transform-origin: center;
+  }
+  .pi-ghost-icon .pi-ghost:hover { opacity: 1; transform: scale(1.4); }
+
+  /* Edit-mode drag feedback (setPIMarkerState / setGhostState): amber — a
+     curve next to the PI got squeezed (allowed); red — C1 would break, the
+     PI snaps back to its last valid position on release. */
+  .pi-drag-icon .pi-dot.pi-warn,
+  .pi-ghost-icon .pi-ghost.pi-warn    { box-shadow: 0 0 0 3px var(--warn); opacity: 1; }
+  .pi-drag-icon .pi-dot.pi-invalid,
+  .pi-ghost-icon .pi-ghost.pi-invalid { box-shadow: 0 0 0 3px var(--bad); opacity: 1; }
 </style>
 <link rel="stylesheet" href="leaflet.css"/>
 <script src="leaflet.js"></script>
@@ -706,7 +725,13 @@ function patchAlignmentSegmented(start, deleteCount, newSegments, metas) {
    selection change). Accepts an array of ids or a single id string.
    Diff-based: only entries whose highlight state actually changes are
    touched — the old all-entries setStyle sweep grew the canvas redraw
-   bounds to the whole line on every selection change. */
+   bounds to the whole line on every selection change.
+
+   `pan` (only for a selection the user just made — a table row or metrics
+   chip click) brings the first element into view, and only when it is
+   ENTIRELY off-screen. Re-pushes after an edit (a drag, a radius commit)
+   never pan: panning to "the selection" after every edit was what threw
+   the camera away from the PI being edited. */
 var _highlightedIds = {};
 function _recomputeHighlighted() {
   _highlightedIds = {};
@@ -714,7 +739,7 @@ function _recomputeHighlighted() {
     if (e.selected && e.eid) _highlightedIds[e.eid] = true;
   });
 }
-function highlightElements(elementIds) {
+function highlightElements(elementIds, pan) {
   if (typeof elementIds === 'string') elementIds = [elementIds];
   var wanted = {};
   (elementIds || []).forEach(function(id) { wanted[id] = true; });
@@ -731,6 +756,7 @@ function highlightElements(elementIds) {
     }
   });
   _highlightedIds = wanted;
+  if (!pan) return;
   var firstSel = null;
   (elementIds || []).some(function(id){
     if (segIndex[id]) { firstSel = segIndex[id]; return true; }
@@ -739,14 +765,14 @@ function highlightElements(elementIds) {
   if (firstSel) {
     try {
       var b = firstSel.main.getBounds();
-      if (!map.getBounds().contains(b)) map.panTo(b.getCenter());
+      if (!map.getBounds().intersects(b)) map.panTo(b.getCenter());
     } catch(e){}
   }
 }
 
 /* Backwards-compatible single-element variant */
 function highlightElement(elementId) {
-  highlightElements(elementId ? [elementId] : []);
+  highlightElements(elementId ? [elementId] : [], true);
 }
 
 /* ── PI overlay: markers + dashed virtual tangent extensions ───── */
@@ -755,8 +781,14 @@ var _lastPIPayload = null; // re-rendered by setPIEditMode without a Python roun
 /* Part H: per-PI lock state, id -> bool. Absent/true = locked (default —
    every re-entry into Edit mode starts fully locked, see setPIEditMode).
    Only an UNLOCKED PI is actually draggable; locked ones still bounce on
-   hover (pure CSS) as a "this is interactive, unlock me" affordance. */
+   hover (pure CSS) as a "this is interactive, unlock me" affordance.
+   The map survives every overlay redraw while Edit mode stays on (a table
+   edit, undo or consolidation used to re-lock everything). It is dropped
+   when Edit mode is left, and when the PI count changes under it — an
+   insert/delete/merge renumbers PIs — except for an Edit-mode add, which
+   remaps it itself (shiftPILocks). */
 var _piLocked = {};
+var _piLockCount = -1;     // the PI count _piLocked's ids refer to
 
 /* Part I: live preview while dragging. Throttled to ~20/sec in the 'drag'
    handler above; setLiveDragPreview(false) turns it off entirely (Python
@@ -765,6 +797,12 @@ var _piLocked = {};
 var _liveDragPreviewEnabled = true;
 var _lastDragPreview = 0;
 function setLiveDragPreview(on) { _liveDragPreviewEnabled = !!on; }
+
+/* The ghost handle of an "add a PI" gesture in progress (from its dragstart
+   until the next full showPIOverlay). While it is set, the polygon may
+   already hold the new vertex Python inserted — the PI markers' ids are
+   stale until the redraw on release, so only stubs/polygon are patched. */
+var _ghostDragging = null;
 
 /* Small divIcon standing in for a draggable marker — Leaflet's CircleMarker
    has no built-in drag support, only L.marker does. Composed of a dot (the
@@ -784,6 +822,14 @@ function _piDragIcon(omitted, locked) {
   }
   return L.divIcon({ className: 'pi-drag-icon', html: html,
                      iconSize: [22, 22], iconAnchor: [11, 11] });
+}
+
+function _piTip(pi, locked) {
+  var d = (pi.defl_deg === undefined || pi.defl_deg === null)
+          ? "" : " · δ=" + Number(pi.defl_deg).toFixed(1) + "°";
+  var tip = "PI " + pi.id + d + (pi.omitted ? " (omitted)" : "");
+  if (!_piEditMode) return tip;
+  return tip + (locked ? " — click the lock to unlock" : " — drag to move");
 }
 
 /* (Re)bind the lock/restore badge click handlers on a marker's CURRENT DOM
@@ -817,21 +863,155 @@ function _bindPIMarkerBadges(mk, pi) {
    a single padlock click. */
 function _setPILocked(mk, pi, newLocked) {
   _piLocked[pi.id] = newLocked;
-  var omitted = !!pi.omitted;
-  mk.setIcon(_piDragIcon(omitted, newLocked));
+  mk.setIcon(_piDragIcon(!!pi.omitted, newLocked));
   if (mk.dragging) { newLocked ? mk.dragging.disable() : mk.dragging.enable(); }
-  var d = (pi.defl_deg === undefined || pi.defl_deg === null)
-          ? "" : " · δ=" + Number(pi.defl_deg).toFixed(1) + "°";
-  var tip = "PI " + pi.id + d + (omitted ? " (omitted)" : "") +
-            (newLocked ? " — click the lock to unlock" : " — drag to move");
-  if (mk.setTooltipContent) mk.setTooltipContent(tip);
+  if (mk.setTooltipContent) mk.setTooltipContent(_piTip(pi, newLocked));
   _bindPIMarkerBadges(mk, pi);
 }
 
+/* An Edit-mode add inserted PI `at`: every id >= at moved up by `delta`.
+   Remap the lock map so the other PIs keep their padlock state, and leave
+   the new PI (`unlockId`) unlocked — the user is holding it. Call BEFORE
+   the showPIOverlay of the new layout. */
+function shiftPILocks(at, delta, unlockId) {
+  var next = {};
+  Object.keys(_piLocked).forEach(function(key) {
+    var id = Number(key);
+    next[id >= at ? id + delta : id] = _piLocked[key];
+  });
+  if (unlockId !== undefined && unlockId !== null) next[unlockId] = false;
+  _piLocked = next;
+  if (_piLockCount >= 0) _piLockCount += delta;
+}
+
+/* Edit-mode drag feedback, set from Python on every live tick:
+   ''        normal;
+   'warn'    a curve next to the PI got squeezed (radius below the minimum,
+             or no room for its transition spiral) — allowed;
+   'invalid' C1 would break here: the alignment stays at the last valid
+             position and the PI snaps back to it on release. */
+function _applyMarkerState(el, state) {
+  if (!el) return;
+  el.classList.toggle('pi-warn', state === 'warn');
+  el.classList.toggle('pi-invalid', state === 'invalid');
+}
+function setPIMarkerState(id, state) {
+  for (var i = 0; i < piLayers.length; i++) {
+    var l = piLayers[i];
+    if (l._piId === id && !(l instanceof L.CircleMarker) && l.getElement) {
+      var el = l.getElement();
+      _applyMarkerState(el && el.querySelector('.pi-dot'), state);
+      return;
+    }
+  }
+}
+function setGhostState(state) {
+  if (!_ghostDragging || !_ghostDragging.getElement) return;
+  var el = _ghostDragging.getElement();
+  _applyMarkerState(el && el.querySelector('.pi-ghost'), state);
+}
+
+/* ── Edit mode: the whole tangent polygon + "add a PI" ghost handles ──
+   The polygon is drawn as one thin dashed line (non-interactive: its legs
+   lie right on top of the alignment's Lines, whose hover/click must keep
+   working). Every leg carries a small hollow handle at its midpoint;
+   dragging one adds a PI there (backend.on_pi_add_preview / on_pi_added). */
+function _ghostIcon() {
+  return L.divIcon({
+    className: 'pi-ghost-icon',
+    html: '<div class="pi-ghost" style="border:1.5px solid ' + MAP_COLORS.piBorder +
+          ';background:' + MAP_COLORS.piFill + ';"></div>',
+    iconSize: [14, 14], iconAnchor: [7, 7] });
+}
+
+function _legMid(polygon, i) {
+  return [(polygon[i][0] + polygon[i + 1][0]) / 2.0,
+          (polygon[i][1] + polygon[i + 1][1]) / 2.0];
+}
+
+function _addGhost(leg, latlon) {
+  var g = L.marker(latlon, {
+    icon: _ghostIcon(), draggable: true, pane: 'piPane', autoPan: true,
+    keyboard: false, zIndexOffset: -1000,
+  }).addTo(map);
+  g._isGhost = true;
+  g._ghostLeg = leg;
+  g.on('dragstart', function() {
+    _ghostDragging = g;
+    g.closeTooltip();
+    g.unbindTooltip();
+  });
+  g.on('drag', function() {
+    if (!_liveDragPreviewEnabled) return;
+    var now = Date.now();
+    if (now - _lastDragPreview < 50) return;   // ~20 updates/sec cap
+    _lastDragPreview = now;
+    var ll = g.getLatLng();
+    if (backend && backend.on_pi_add_preview)
+      backend.on_pi_add_preview(g._ghostLeg, ll.lat, ll.lng);
+  });
+  g.on('dragend', function() {
+    var ll = g.getLatLng();
+    if (backend && backend.on_pi_added)
+      backend.on_pi_added(g._ghostLeg, ll.lat, ll.lng);
+  });
+  g.bindTooltip('Drag to add a PI on this tangent',
+                {direction: 'top', className: 'aln-tip'});
+  piLayers.push(g);
+}
+
+function _addPolygonLine(polygon) {
+  var pl = L.polyline(polygon, {
+    color: MAP_COLORS.piOmitted, weight: 1.5, opacity: 0.75,
+    dashArray: '2 5', pane: 'piPane', renderer: _piRenderer,
+    interactive: false,
+  }).addTo(map);
+  pl._isPolygon = true;
+  piLayers.push(pl);
+}
+
+function _addPolygonLayers(polygon) {
+  if (!polygon || polygon.length < 2) return;
+  _addPolygonLine(polygon);
+  for (var i = 0; i + 1 < polygon.length; i++) _addGhost(i, _legMid(polygon, i));
+}
+
+/* A drag moved one vertex: redraw the polygon line and move the ghosts of
+   the legs whose midpoint changed. During an add gesture the polygon has
+   one vertex more than there are ghosts — leave the ghosts alone until the
+   full redraw on release. */
+function _updatePolygonLayers(polygon) {
+  if (!_piEditMode || !polygon || polygon.length < 2) return;
+  var ghosts = [], kept = [];
+  piLayers.forEach(function(l) {
+    if (l._isPolygon) { try { map.removeLayer(l); } catch(e){} return; }
+    if (l._isGhost) ghosts.push(l);
+    kept.push(l);
+  });
+  piLayers = kept;
+  _addPolygonLine(polygon);
+  if (_ghostDragging || ghosts.length !== polygon.length - 1) return;
+  ghosts.forEach(function(g) {
+    var mid = _legMid(polygon, g._ghostLeg);
+    var cur = g.getLatLng();
+    if (cur.lat !== mid[0] || cur.lng !== mid[1]) g.setLatLng(mid);
+  });
+}
+
+function _removePILayers() {
+  piLayers.forEach(function(l){ try{ map.removeLayer(l); }catch(e){} });
+  piLayers = [];
+}
+
 function showPIOverlay(payload) {
-  clearPIOverlay();
+  _removePILayers();
+  _ghostDragging = null;
   _lastPIPayload = payload || null;
   if (!payload) return;
+  var n = (payload.pis || []).length;
+  if (n !== _piLockCount) _piLocked = {};
+  _piLockCount = n;
+  if (_piEditMode) _addPolygonLayers(payload.polygon);
   (payload.tangents || []).forEach(function(t) {
     var pl = L.polyline([t.from, t.to], {
       color: MAP_COLORS.piOmitted, weight: 2, opacity: 0.55,
@@ -842,13 +1022,9 @@ function showPIOverlay(payload) {
   });
   (payload.pis || []).forEach(function(pi) {
     var omitted = !!pi.omitted;
-    var d = (pi.defl_deg === undefined || pi.defl_deg === null)
-            ? "" : " · δ=" + Number(pi.defl_deg).toFixed(1) + "°";
     var mk;
     if (_piEditMode) {
       var locked = _piLocked[pi.id] !== false;
-      var tip = "PI " + pi.id + d + (omitted ? " (omitted)" : "") +
-                (locked ? " — click the lock to unlock" : " — drag to move");
       mk = L.marker(pi.latlon, {
         icon: _piDragIcon(omitted, locked), draggable: !locked,
         pane: 'piPane', autoPan: true,
@@ -872,7 +1048,7 @@ function showPIOverlay(payload) {
         if (backend && backend.on_pi_dragged)
           backend.on_pi_dragged(pi.id, ll.lat, ll.lng);
       });
-      mk.bindTooltip(tip, {direction: 'top', className: 'aln-tip'});
+      mk.bindTooltip(_piTip(pi, locked), {direction: 'top', className: 'aln-tip'});
       _bindPIMarkerBadges(mk, pi);
       piLayers.push(mk);
       return;
@@ -883,8 +1059,7 @@ function showPIOverlay(payload) {
       fillOpacity: omitted ? 0.0 : 0.9, pane: 'piPane', renderer: _piRenderer,
     }).addTo(map);
     mk._piId = pi.id;
-    mk.bindTooltip("PI " + pi.id + d + (omitted ? " (omitted)" : ""),
-                   {direction: 'top', className: 'aln-tip'});
+    mk.bindTooltip(_piTip(pi, true), {direction: 'top', className: 'aln-tip'});
     piLayers.push(mk);
   });
 }
@@ -907,8 +1082,27 @@ function movePIMarker(id, latlon) {
   }
 }
 
-/* Rebuild only the dashed virtual-tangent stubs, leaving PI markers alone. */
-function updatePITangents(tangents) {
+/* A move changes the deflection of the moved PI and both neighbours —
+   refresh their tooltips (δ) and the cached payload in place. */
+function setPIDeflections(items) {
+  (items || []).forEach(function(it) {
+    var pi = null;
+    if (_lastPIPayload) {
+      (_lastPIPayload.pis || []).forEach(function(p) {
+        if (p.id === it.id) { p.defl_deg = it.defl_deg; pi = p; }
+      });
+    }
+    if (!pi) return;
+    piLayers.forEach(function(l) {
+      if (l._piId === it.id && l.setTooltipContent)
+        l.setTooltipContent(_piTip(pi, _piLocked[pi.id] !== false));
+    });
+  });
+}
+
+/* Rebuild only the dashed virtual-tangent stubs (and, in Edit mode, the
+   polygon line + ghost positions), leaving PI markers alone. */
+function updatePITangents(tangents, polygon) {
   var kept = [];
   piLayers.forEach(function(l) {
     if (l._isTangent) { try { map.removeLayer(l); } catch(e){} }
@@ -923,14 +1117,19 @@ function updatePITangents(tangents) {
     pl._isTangent = true;
     piLayers.push(pl);
   });
-  if (_lastPIPayload) _lastPIPayload.tangents = tangents;
+  if (polygon) _updatePolygonLayers(polygon);
+  if (_lastPIPayload) {
+    _lastPIPayload.tangents = tangents;
+    if (polygon) _lastPIPayload.polygon = polygon;
+  }
 }
 
 function clearPIOverlay() {
-  piLayers.forEach(function(l){ try{ map.removeLayer(l); }catch(e){} });
-  piLayers = [];
+  _removePILayers();
+  _ghostDragging = null;
   _lastPIPayload = null;
   _piLocked = {};
+  _piLockCount = -1;
 }
 
 /* Toggling edit mode re-renders the CURRENT PI set with the appropriate

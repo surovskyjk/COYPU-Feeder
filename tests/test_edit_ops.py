@@ -116,6 +116,27 @@ class TestDeletePi:
         C.rebuild_pi_span(m_omit, k, k)
         assert len(m_omit.V) == n_v_before   # vertex still present, just skipped
 
+    def test_omit_keeps_c1(self):
+        """An omitted PI is skipped by the construction: its neighbours'
+        curves meet one straight from the previous to the next active PI,
+        so no kink is left behind (it used to be the omitted deflection)."""
+        for segs in (RUN3, SOAK):
+            base = build_model(segs)
+            for i in range(len(base.pis)):
+                m = build_model(segs)
+                k = m.pis[i].index
+                m.pis[i].omitted = True
+                C.rebuild_pi_span(m, k, k)
+                _check_c0_c1_endpoints(m, f"omit PI {k}")
+                assert not any(e.get("_pi") == k for e in m.elements)
+
+    def test_omit_two_in_a_row_keeps_c1(self):
+        m = build_model(SOAK)
+        for i in (3, 4):
+            m.pis[i].omitted = True
+            C.rebuild_pi_span(m, m.pis[i].index, m.pis[i].index)
+        _check_c0_c1_endpoints(m, "omit PIs 4+5")
+
     def test_reject_out_of_bounds(self):
         model = build_model(RUN3)
         ok, msg = C.delete_pi(model, 0)

@@ -126,5 +126,7 @@ class TestAppRoutesMetricClick:
 
         fake = MagicMock()
         App._on_metric_clicked(fake, "A2")
-        fake.map_widget.highlight_elements.assert_called_once_with(["A2"])
+        # a chip click is a fresh user selection — the one case that pans
+        fake.map_widget.highlight_elements.assert_called_once_with(
+            ["A2"], pan=True)
         fake.element_table.select_element.assert_called_once_with("A2")

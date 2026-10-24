@@ -3349,6 +3349,23 @@ def _polygon_deflection(V: np.ndarray, k: int) -> float:
     return _wrap_pi(phi_b - phi_a)
 
 
+def _turn_on_branch(delta: float, ref: float) -> float:
+    """`delta` shifted by whole turns (2π) onto the branch nearest `ref` —
+    how a merged PI's unwrapped turn follows its (wrapped) polygon
+    deflection when the polygon changes."""
+    return delta + 2.0 * math.pi * round((ref - delta) / (2.0 * math.pi))
+
+
+def _next_active(model: "PIAlignment", k: int) -> int:
+    """Vertex index of the first non-omitted PI after vertex k, or the end
+    vertex — where the curve at k exits to in the effective polygon."""
+    m = len(model.V)
+    j = k + 1
+    while j <= m - 2 and model.pis[j - 1].omitted:
+        j += 1
+    return j
+
+
 def _fresh_pis(V: np.ndarray) -> list:
     """One auto-everything PIData per interior polygon vertex."""
     return [
@@ -3451,7 +3468,13 @@ def _build_zone_range(model: "PIAlignment", k_lo: int, k_hi: int,
                             and getattr(model.pis[k - 2], "chain_next", False)
                             and not model.pis[k - 2].omitted)
 
-        PI, B = V[k], V[k + 1]
+        # Omitted PIs are skipped by the construction (the "effective
+        # polygon"): this curve exits towards the next NON-omitted vertex,
+        # so the next curve's incoming leg is that same straight and the
+        # junction stays C1. Aiming at the omitted vertex instead left a
+        # kink the size of its deflection at this curve's CT.
+        k_next = _next_active(model, k)
+        PI, B = V[k], V[k_next]
         # Incoming direction from the ACTUAL current position (not the
         # polygon segment): this makes the construction self-healing —
         # any deflection lost at a skipped/omitted PI, or the mm-level
@@ -3468,14 +3491,20 @@ def _build_zone_range(model: "PIAlignment", k_lo: int, k_hi: int,
         delta   = _wrap_pi(phi_out - phi_in)
 
         # A merge stores the SIGNED, UNWRAPPED total turn on merged_turn —
-        # for |total| <= 180 deg this is numerically identical to the
-        # wrapped delta above (both derived from the same PI/A/B), so the
-        # override is a no-op there; for a reflex/major-arc merge (>180 deg)
-        # it carries information the wrapped reading cannot (see
-        # _build_pi_zone module docs / merge_pi_range).
+        # for a reflex/major-arc merge (>180 deg) it carries the branch the
+        # wrapped reading cannot (see merge_pi_range). The stored value only
+        # PICKS that branch: the magnitude always comes from the polygon,
+        # because a drag of this PI or a neighbour (or an insert/delete/omit
+        # next to it) changes the true deflection, and building the stale
+        # value would exit the curve off its outgoing leg — a C1 kink at CT.
+        # While the polygon is unchanged since the merge both agree to
+        # ~1e-15, and mt itself is kept (bit-identical to the old builder).
         is_reflex = False
         if pi_data.merged_turn is not None:
             mt = float(pi_data.merged_turn)
+            turn = _turn_on_branch(delta, mt)
+            if abs(turn - mt) > 1e-9:
+                mt = turn
             if abs(abs(mt) - math.pi) < math.radians(_REFLEX_SINGULAR_DEG):
                 model.log.append(
                     f"⚠ PI {k}: merged turn {math.degrees(mt):+.1f}° is too "
@@ -3631,7 +3660,7 @@ def _build_zone_range(model: "PIAlignment", k_lo: int, k_hi: int,
         if pi_data.merged_with_next or chained_next:
             d_out = d_seg_out
         else:
-            d_out = d_seg_out * (0.5 if k < m - 2 else 1.0) - 0.1
+            d_out = d_seg_out * (0.5 if k_next < m - 1 else 1.0) - 0.1
         d_in_eff = d_in if (pi_data.merged_with_prev or chained_prev) \
             else d_in - 0.1
         T_max = min(d_in_eff, d_out)
@@ -3681,7 +3710,7 @@ def _build_zone_range(model: "PIAlignment", k_lo: int, k_hi: int,
                 # fair half-share used for auto radii), so larger radii that are
                 # still geometrically valid are accepted. Relax T_max to match
                 # so the downstream spiral guard does not shrink R back.
-                if k < m - 2:
+                if k_next < m - 1:
                     reserve  = min(0.30 * d_seg_out, 60.0)
                     d_out_ov = max(0.5, d_seg_out - reserve)
                 else:
@@ -4211,9 +4240,14 @@ def rebuild_pi_span(model: "PIAlignment", k_lo: int, k_hi: int, *,
     snap = _span_snapshot(model)
     old_zones = _zone_spans(old_elements)
 
-    # ── upstream boundary: zone k_lo-1 must be rebuilt (its outgoing leg
-    # may have moved); zone k_lo-2 is provably unchanged ────────────────────
-    a = max(1, k_lo - 1)
+    # ── upstream boundary: the last non-omitted zone before k_lo must be
+    # rebuilt (its outgoing leg aims at the first active vertex from k_lo
+    # on — see _next_active — which may have moved or been (un)omitted);
+    # every zone before it is provably unchanged ───────────────────────────
+    a = k_lo - 1
+    while a >= 1 and model.pis[a - 1].omitted:
+        a -= 1
+    a = max(1, a)
     prev_tags = [t for t in old_zones if t < a]     # a < old_lo ⇒ same tags
     if prev_tags:
         i_prev_last = old_zones[max(prev_tags)][1]
@@ -5310,17 +5344,170 @@ def undo_merge(model: "PIAlignment", pi_a: int) -> tuple[bool, str]:
 
 
 # ---------------------------------------------------------------------------
-# Split / delete / trim — direct edits to the tangent polygon
+# Split / add / move / delete / trim — direct edits to the tangent polygon
 # ---------------------------------------------------------------------------
-# insert_pi / delete_pi follow the merge_pi_range template (vertex array
-# edit + PI reindex + span rebuild); trim_alignment is rare enough that a
-# full rebuild is fine.
+# insert_pi / add_pi / move_pi / delete_pi share one contract (the edit-mode
+# rule): the element chain must keep following the tangent polygon and stay
+# C1. Each mutates V/idx/pis, rebuilds only the affected span, and is
+# REFUSED — rolled back to the exact prior state — when that rebuild would
+# break C1 (a curve that no longer fits between its tangents is dropped,
+# which leaves a kink). trim_alignment is rare enough that a full rebuild
+# is fine.
+
+_EDIT_C1_TOL_DEG = 0.05   # = _c1_junction_report's default threshold
+
 
 def nearest_xy_ref_index(model: "PIAlignment", point_xy) -> int:
     """Index into model.xy_ref of the OSM point closest to `point_xy`."""
     xy = model.xy_ref
     d2 = (xy[:, 0] - point_xy[0]) ** 2 + (xy[:, 1] - point_xy[1]) ** 2
     return int(np.argmin(d2))
+
+
+def _refresh_pi_geometry(model: "PIAlignment", ks) -> None:
+    """
+    Re-derive the per-PI polygon readings (`xy`, `deflection`) for the
+    vertices `ks` after V changed at or next to them, and keep a merged
+    PI's unwrapped `merged_turn` on its branch (so a reflex merge stays
+    reflex across a drag, and the value saved to .coypuf stays true).
+    """
+    m = len(model.V)
+    for k in ks:
+        if not (1 <= k <= m - 2):
+            continue
+        p = model.pis[k - 1]
+        d = _polygon_deflection(model.V, k)
+        p.xy = (float(model.V[k, 0]), float(model.V[k, 1]))
+        p.deflection = d
+        if p.merged_turn is not None:
+            p.merged_turn = _turn_on_branch(d, float(p.merged_turn))
+
+
+def _junction_defect(elements: list[dict], i_lo: int, i_hi: int
+                     ) -> tuple[float, int]:
+    """
+    Worst C1 defect (degrees, element index) in elements[i_lo : i_hi+1]:
+    the heading jump at every junction inside the window, and every Line
+    whose own start→end bearing disagrees with its stored `direction_rad`
+    — a connector running backwards because its TC fell behind the
+    previous CT. `_c1_junction_report` reads a Line's heading from
+    `direction_rad`, so it cannot see the latter. Lines under 1 mm are
+    skipped (their bearing is numerical noise).
+    """
+    n = len(elements)
+    i_lo, i_hi = max(0, i_lo), min(n - 1, i_hi)
+    worst, at = 0.0, i_lo
+    for i in range(i_lo, i_hi + 1):
+        e = elements[i]
+        if e.get("type") == "Line" and float(e.get("length", 0.0)) > 1e-3:
+            sx, sy = e["start"]
+            ex, ey = e["end"]
+            bearing = math.atan2(ey - sy, ex - sx)
+            dev = abs(_wrap_pi(bearing - float(e.get("direction_rad", bearing))))
+            if dev > worst:
+                worst, at = dev, i
+        if i < i_hi:
+            ha, hb = _heading_at_end(e), _heading_at_start(elements[i + 1])
+            if ha is not None and hb is not None:
+                dev = abs(_wrap_pi(hb - ha))
+                if dev > worst:
+                    worst, at = dev, i
+    return math.degrees(worst), at
+
+
+def _defect_reason(model: "PIAlignment", k_lo: int, k_hi: int,
+                   at: int, deg: float) -> str:
+    """Human-readable cause of a refused polygon edit."""
+    m = len(model.V)
+    sp = model.last_splice
+    if sp is not None:
+        w0 = max(0, sp["start"] - 6)
+        w1 = min(len(model.elements), sp["start"] + sp["added"] + 6)
+    else:
+        w0, w1 = 0, len(model.elements)
+    built = {e.get("_pi") for e in model.elements[w0:w1]}
+    for j in range(max(1, k_lo - 1), min(m - 2, k_hi + 1) + 1):
+        p = model.pis[j - 1]
+        if (not p.omitted and j not in built
+                and abs(_polygon_deflection(model.V, j)) >= _PI_EPS_ANG):
+            return (f"the curve at PI {j} no longer fits between its "
+                    "tangents (C1 would break)")
+    els = model.elements
+    a = els[at].get("element_id", "?") if at < len(els) else "?"
+    b = els[at + 1].get("element_id", "?") if at + 1 < len(els) else "?"
+    return f"C1 would break between {a} and {b} ({deg:.2f}°)"
+
+
+def _guarded_polygon_edit(model: "PIAlignment", mutate, k_lo: int, k_hi: int,
+                          *, old_lo: int | None = None,
+                          old_hi: int | None = None,
+                          k_shift: int = 0) -> str | None:
+    """
+    Run `mutate()` (edits model.V / idx / pis in place or by reassignment)
+    followed by `rebuild_pi_span(model, k_lo, k_hi, ...)`, and keep the
+    result only if it is still C1 around the edit: the worst junction
+    defect in the spliced window must stay within `_EDIT_C1_TOL_DEG`, or
+    not get worse than it already was (an old break nearby must not block
+    every edit). Otherwise everything — V, idx, the pis list, every
+    PIData field, elements, stats, log — is restored exactly.
+
+    Returns None on success, else the refusal reason (model unchanged).
+    """
+    old_V, old_idx, old_pis = model.V.copy(), list(model.idx), list(model.pis)
+    fields = [(p, p.index, p.xy, p.deflection, p.merged_turn,
+               p.radius, p.radius_auto, p.radius_applied,
+               p.spiral_len, p.spiral_len_auto, p.spiral_len_applied)
+              for p in model.pis]
+    old_log = list(model.log)
+    # A full-rebuild fallback inside rebuild_pi_span builds NEW element /
+    # stub / stats objects and leaves these untouched, so putting them back
+    # is an exact rollback (rebuilding again would only match to ~1e-12).
+    old_elements, old_stubs = model.elements, model.tangent_stubs
+    old_stats = model.last_stats
+
+    mutate()
+    snap = rebuild_pi_span(model, k_lo, k_hi, old_lo=old_lo, old_hi=old_hi,
+                           k_shift=k_shift)
+    sp = model.last_splice
+    if sp is not None:
+        after, at = _junction_defect(model.elements, sp["start"] - 1,
+                                     sp["start"] + sp["added"])
+        before, _ = _junction_defect(old_elements, sp["start"] - 1,
+                                     sp["start"] + sp["removed"])
+    else:
+        after, at = _junction_defect(model.elements, 0, len(model.elements) - 1)
+        before, _ = _junction_defect(old_elements, 0, len(old_elements) - 1)
+    if after <= max(_EDIT_C1_TOL_DEG, before + 1e-6):
+        return None
+
+    reason = _defect_reason(model, k_lo, k_hi, at, after)
+    model.V, model.idx, model.pis = old_V, old_idx, old_pis
+    if snap is not None:
+        restore_span_snapshot(model, snap)   # splice-back, no rebuild
+    else:
+        model.elements, model.tangent_stubs = old_elements, old_stubs
+        model.last_stats, model.last_splice = old_stats, None
+    model.log = old_log
+    for (p, index, xy, defl, mt, r, ra, rapp, sl, sla, slapp) in fields:
+        p.index, p.xy, p.deflection, p.merged_turn = index, xy, defl, mt
+        p.radius, p.radius_auto, p.radius_applied = r, ra, rapp
+        p.spiral_len, p.spiral_len_auto, p.spiral_len_applied = sl, sla, slapp
+    return reason
+
+
+def _insert_vertex(model: "PIAlignment", k: int, xy, j_anchor: int) -> None:
+    """Insert polygon vertex `xy` (OSM anchor `j_anchor`) after vertex k as
+    a fresh auto PI k+1; every later PI's index shifts up by one."""
+    xy = np.asarray(xy, dtype=float)
+    model.V = np.vstack([model.V[:k + 1], xy[None, :], model.V[k + 1:]])
+    model.idx = model.idx[:k + 1] + [j_anchor] + model.idx[k + 1:]
+    for p in model.pis:
+        if p.index > k:
+            p.index += 1
+    new_pi = PIData(index=k + 1, xy=(float(xy[0]), float(xy[1])),
+                    deflection=_polygon_deflection(model.V, k + 1))
+    model.pis = model.pis[:k] + [new_pi] + model.pis[k:]
+    _refresh_pi_geometry(model, (k, k + 2))
 
 
 def insert_pi(model: "PIAlignment", j_ref: int) -> tuple[bool, str]:
@@ -5330,7 +5517,8 @@ def insert_pi(model: "PIAlignment", j_ref: int) -> tuple[bool, str]:
     and spiral length — this is how a curve Douglas-Peucker smoothed away
     inside a Line can be picked back up.
 
-    Returns (ok, message); on failure the model is unchanged.
+    Returns (ok, message); on failure (including a refused C1 break) the
+    model is unchanged.
     """
     m = len(model.V)
     idx = model.idx
@@ -5345,29 +5533,44 @@ def insert_pi(model: "PIAlignment", j_ref: int) -> tuple[bool, str]:
     if idx[k] == j_ref or idx[k + 1] == j_ref:
         return False, "That point already is a PI."
 
-    new_xy = model.xy_ref[j_ref]
-    old_pis = model.pis
-
-    model.V = np.vstack([model.V[:k + 1], new_xy[None, :], model.V[k + 1:]])
-    model.idx = model.idx[:k + 1] + [j_ref] + model.idx[k + 1:]
-
-    new_pis: list = []
-    for p in old_pis:
-        if p.index <= k:
-            new_pis.append(p)
-        else:
-            p.index += 1
-            new_pis.append(p)
-    new_pi = PIData(index=k + 1, xy=(float(new_xy[0]), float(new_xy[1])),
-                    deflection=_polygon_deflection(model.V, k + 1))
-    new_pis.insert(k, new_pi)
-    model.pis = new_pis
-
-    rebuild_pi_span(model, k + 1, k + 1, k_shift=1)
+    reason = _guarded_polygon_edit(
+        model, lambda: _insert_vertex(model, k, model.xy_ref[j_ref], j_ref),
+        k + 1, k + 1, k_shift=1)
+    if reason is not None:
+        return False, f"No PI inserted: {reason}."
     return True, f"PI {k + 1} inserted."
 
 
-def move_pi(model: "PIAlignment", k: int, xy_proj) -> tuple[bool, str]:
+def add_pi(model: "PIAlignment", leg: int, xy_proj) -> tuple[bool, str]:
+    """
+    Edit mode's "add a PI": insert a new vertex at a FREE position `xy_proj`
+    (projected coords) on polygon leg `leg` — between V[leg] and V[leg+1] —
+    as PI leg+1, with an auto radius and spiral length (Spiral–Arc–Spiral at
+    Level 3, a plain Arc at Level 2). Unlike `insert_pi` the vertex is not
+    snapped to an OSM point; only its OSM anchor `idx` is, clamped between
+    the neighbouring anchors exactly like `move_pi`.
+
+    Returns (ok, message); on failure (including a refused C1 break) the
+    model is unchanged.
+    """
+    m = len(model.V)
+    if not (0 <= leg <= m - 2):
+        return False, "Leg index out of bounds."
+    xy = np.asarray(xy_proj, dtype=float)
+    lo, hi = model.idx[leg], model.idx[leg + 1]
+    j = nearest_xy_ref_index(model, xy)
+    j = max(lo + 1, min(hi - 1, j)) if hi - lo > 1 else lo
+
+    reason = _guarded_polygon_edit(
+        model, lambda: _insert_vertex(model, leg, xy, j),
+        leg + 1, leg + 1, k_shift=1)
+    if reason is not None:
+        return False, f"No PI added: {reason}."
+    return True, f"PI {leg + 1} added."
+
+
+def move_pi(model: "PIAlignment", k: int, xy_proj, *,
+            auto_curve: bool = False) -> tuple[bool, str]:
     """
     Drag PI `k` to a new position (projected coords) — the "edit mode" map
     interaction (Part C). Unlike merge/insert/delete this never changes the
@@ -5378,22 +5581,35 @@ def move_pi(model: "PIAlignment", k: int, xy_proj) -> tuple[bool, str]:
     anchor would invert the monotonic OSM-index ordering the deviation-
     window code (`_build_zone_range`'s masked Kasa fit, span rebuild) relies
     on. A PI dragged onto (near-)collinear with its neighbours simply loses
-    its curve, like any other tiny-deflection PI — not a failure.
+    its curve, like any other tiny-deflection PI — not a failure. A position
+    where a curve no longer fits between its tangents (C1 would break) is
+    refused.
+
+    `auto_curve=True` resets this PI's radius / spiral length to auto first,
+    so the curve is re-fitted at the new position — used while a just-added
+    PI is still being dragged; the final call locks the fitted values in.
 
     Returns (ok, message); on failure the model is unchanged.
     """
     m = len(model.V)
     if not (1 <= k <= m - 2):
         return False, "PI index out of bounds."
+    xy = np.asarray(xy_proj, dtype=float)
 
-    model.V[k] = np.asarray(xy_proj, dtype=float)
+    def _mutate():
+        model.V[k] = xy
+        j = nearest_xy_ref_index(model, xy)
+        lo, hi = model.idx[k - 1], model.idx[k + 1]
+        model.idx[k] = max(lo + 1, min(hi - 1, j)) if hi - lo > 1 else lo
+        _refresh_pi_geometry(model, (k - 1, k, k + 1))
+        if auto_curve:
+            p = model.pis[k - 1]
+            p.radius = -1.0
+            p.spiral_len = -1.0
 
-    j = nearest_xy_ref_index(model, xy_proj)
-    lo, hi = model.idx[k - 1], model.idx[k + 1]
-    j = max(lo + 1, min(hi - 1, j)) if hi - lo > 1 else lo
-    model.idx[k] = j
-
-    rebuild_pi_span(model, k, k)
+    reason = _guarded_polygon_edit(model, _mutate, k, k)
+    if reason is not None:
+        return False, f"PI {k} can't go there: {reason}."
     return True, f"PI {k} moved."
 
 
@@ -5403,7 +5619,8 @@ def delete_pi(model: "PIAlignment", k: int) -> tuple[bool, str]:
     just skips its curve), the tangent polygon loses the vertex entirely
     and its neighbours connect directly.
 
-    Returns (ok, message); on failure the model is unchanged.
+    Returns (ok, message); on failure (including a refused C1 break) the
+    model is unchanged.
     """
     m = len(model.V)
     if not (1 <= k <= m - 2):
@@ -5411,21 +5628,22 @@ def delete_pi(model: "PIAlignment", k: int) -> tuple[bool, str]:
     if m <= 3:
         return False, "Cannot delete the only remaining PI."
 
-    old_pis = model.pis
+    def _mutate():
+        model.V = np.vstack([model.V[:k], model.V[k + 1:]])
+        model.idx = model.idx[:k] + model.idx[k + 1:]
+        new_pis: list = []
+        for p in model.pis:
+            if p.index == k:
+                continue
+            if p.index > k:
+                p.index -= 1
+            new_pis.append(p)
+        model.pis = new_pis
+        _refresh_pi_geometry(model, (k - 1, k))
 
-    model.V = np.vstack([model.V[:k], model.V[k + 1:]])
-    model.idx = model.idx[:k] + model.idx[k + 1:]
-
-    new_pis: list = []
-    for p in old_pis:
-        if p.index == k:
-            continue
-        if p.index > k:
-            p.index -= 1
-        new_pis.append(p)
-    model.pis = new_pis
-
-    rebuild_pi_span(model, k, k - 1, k_shift=-1)
+    reason = _guarded_polygon_edit(model, _mutate, k, k - 1, k_shift=-1)
+    if reason is not None:
+        return False, f"PI {k} can't be deleted: {reason}."
     return True, f"PI {k} deleted."
 
 

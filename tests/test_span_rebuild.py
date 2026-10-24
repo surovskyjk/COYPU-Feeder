@@ -348,6 +348,10 @@ class TestSoak:
                 assert ok_a == ok_b, f"{ctx}: ok {ok_a} != {ok_b} ({msg_a} | {msg_b})"
             applied += 1
             assert_identical(m_span, m_full, ctx)
+            # Omitted PIs are skipped by the construction, so every op in
+            # the soak — omit/restore included — must stay C1.
+            jump = math.degrees(C._max_heading_jump_rad(m_span.elements))
+            assert jump < 0.05, f"{ctx}: C1 break {jump:.3f}°"
         assert applied >= 30
 
 

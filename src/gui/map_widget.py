@@ -171,6 +171,8 @@ class MapBridge(QObject):
     pi_restore_requested = Signal(int)           # pi index (edit-mode restore badge)
     pi_drag_start      = Signal(int)                # pi index — drag gesture began
     pi_drag_preview     = Signal(int, float, float)  # pi index, lat, lon — live, throttled
+    pi_add_preview     = Signal(int, float, float)  # polygon leg, lat, lon — ghost drag, throttled
+    pi_added           = Signal(int, float, float)  # polygon leg, lat, lon — ghost released
     alignment_hovered  = Signal(float)              # station under the mouse, -1 = off
 
     @Slot(float, float, float, float)
@@ -209,6 +211,14 @@ class MapBridge(QObject):
     def on_pi_drag_preview(self, pi_index, lat, lon):
         self.pi_drag_preview.emit(pi_index, lat, lon)
 
+    @Slot(int, float, float)
+    def on_pi_add_preview(self, leg, lat, lon):
+        self.pi_add_preview.emit(leg, lat, lon)
+
+    @Slot(int, float, float)
+    def on_pi_added(self, leg, lat, lon):
+        self.pi_added.emit(leg, lat, lon)
+
     @Slot(float)
     def on_alignment_hover(self, station):
         self.alignment_hovered.emit(station)
@@ -228,6 +238,10 @@ class MapWidget(QWidget):
     pi_restore_requested = Signal(int)            # pi index (edit-mode restore badge)
     pi_drag_start       = Signal(int)                # pi index — drag gesture began
     pi_drag_preview     = Signal(int, float, float)  # pi index, lat, lon — live, throttled
+    # Edit mode's "add a PI" ghost handle on polygon leg `leg` (V[leg] →
+    # V[leg+1]): throttled live ticks while dragged, then the release point.
+    pi_add_preview      = Signal(int, float, float)  # leg, lat, lon
+    pi_added            = Signal(int, float, float)  # leg, lat, lon
     # Vertical-profile link: the station under the mouse while it is near
     # the alignment, -1 once it leaves (see set_profile_link).
     alignment_hovered   = Signal(float)
@@ -323,6 +337,8 @@ class MapWidget(QWidget):
         self._bridge.pi_restore_requested.connect(self.pi_restore_requested)
         self._bridge.pi_drag_start.connect(self.pi_drag_start)
         self._bridge.pi_drag_preview.connect(self.pi_drag_preview)
+        self._bridge.pi_add_preview.connect(self.pi_add_preview)
+        self._bridge.pi_added.connect(self.pi_added)
         self._bridge.alignment_hovered.connect(self.alignment_hovered)
 
         # Serve gui/static/ (which contains map.html) over a local HTTP
@@ -485,7 +501,8 @@ class MapWidget(QWidget):
     def _push_page_theme(self):
         """Hand the page its colour variables and the element palette."""
         from gui.theme import current_tokens
-        from gui.palette import ELEMENT_COLORS, MAP_COLORS, LEGEND_ENTRIES
+        from gui.palette import (ELEMENT_COLORS, MAP_COLORS, LEGEND_ENTRIES,
+                                 DEVIATION_RAMP_STOPS)
         t = getattr(self, "_tokens", None) or current_tokens()
         panel = "rgba(43,43,43,0.94)" if self._dark else "rgba(255,255,255,0.94)"
         theme = {
@@ -497,6 +514,11 @@ class MapWidget(QWidget):
             "ok":     t["accentDone"],
             "muted":  t["disabledText"],
             "link":   t["highlight"],
+            # Edit-mode drag feedback rings — the deviation ramp's own
+            # amber / red, so "squeezed" and "breaks" read the same way
+            # everywhere on the map.
+            "warn":   DEVIATION_RAMP_STOPS[1][1],
+            "bad":    DEVIATION_RAMP_STOPS[-1][1],
         }
         self._run_js(f"setElementColors({json.dumps(ELEMENT_COLORS)})")
         self._run_js(f"setMapColors({json.dumps(MAP_COLORS)})")
@@ -697,10 +719,14 @@ class MapWidget(QWidget):
         Draw Points of Intersection + dashed virtual tangent extensions.
 
         payload = {"pis":      [{"id", "latlon", "omitted", "defl_deg"}, …],
-                   "tangents": [{"from": [lat,lon], "to": [lat,lon]}, …]}
+                   "tangents": [{"from": [lat,lon], "to": [lat,lon]}, …],
+                   "polygon":  [[lat,lon], …]}   # every vertex; Edit mode
+                                                  # draws it + ghost handles
 
         Skipped entirely when the payload is identical to the one currently
-        displayed (edits far from any PI leave the overlay untouched).
+        displayed (edits far from any PI leave the overlay untouched) —
+        `invalidate_pi_overlay()` first when the page may have drifted from
+        that cache (a ghost handle left where it was dropped).
         """
         js = json.dumps(payload)
         if js == getattr(self, "_last_pi_overlay", None):
@@ -721,10 +747,39 @@ class MapWidget(QWidget):
         """
         self._run_js_call("movePIMarker", pi_id, [float(latlon[0]), float(latlon[1])])
 
-    def update_pi_tangents(self, tangents: list):
+    def update_pi_tangents(self, tangents: list, polygon: list | None = None):
         """Rebuild only the dashed virtual-tangent stub polylines (few of
-        them per PI) without touching the PI markers themselves."""
-        self._run_js_call("updatePITangents", tangents)
+        them per PI) without touching the PI markers themselves; with
+        `polygon`, also the Edit-mode polygon line and ghost positions."""
+        self._run_js_call("updatePITangents", tangents, polygon)
+
+    def set_pi_deflections(self, items: list):
+        """Refresh the δ shown in the tooltips of a few PIs in place —
+        items = [{"id": k, "defl_deg": d}, …] (a drag changes the moved PI
+        and both neighbours)."""
+        self._run_js_call("setPIDeflections", items)
+
+    def set_pi_marker_state(self, pi_id: int, state: str):
+        """Edit-mode drag feedback ring on one PI marker: "" (none), "warn"
+        (a curve next to it got squeezed) or "invalid" (C1 would break —
+        it snaps back on release)."""
+        self._run_js_call("setPIMarkerState", pi_id, state)
+
+    def set_ghost_state(self, state: str):
+        """Same feedback ring for the ghost handle of an add in progress."""
+        self._run_js_call("setGhostState", state)
+
+    def shift_pi_locks(self, at: int, delta: int, unlock: int | None = None):
+        """An Edit-mode add renumbered the PIs from `at` on by `delta` —
+        remap the page's padlock states (and unlock the new PI `unlock`)
+        before the next `show_pi_overlay`, which would otherwise drop them
+        on the changed PI count."""
+        self._run_js_call("shiftPILocks", at, delta, unlock)
+
+    def invalidate_pi_overlay(self):
+        """Forget the cached overlay payload, so the next `show_pi_overlay`
+        redraws even when the payload is unchanged."""
+        self._last_pi_overlay = None
 
     def sync_pi_overlay_cache(self, payload: dict):
         """Record `payload` as the currently-displayed PI overlay without a
@@ -741,17 +796,23 @@ class MapWidget(QWidget):
         """Emphasize (glow) one alignment element by its stable id."""
         self._run_js(f"highlightElement({json.dumps(element_id)})")
 
-    def highlight_elements(self, element_ids: list):
+    def highlight_elements(self, element_ids: list, pan: bool = False):
         """Emphasize (glow) several alignment elements (table multiselect).
 
-        Consecutive identical requests are dropped Python-side (table
-        repopulates re-emit the same selection); the cache is invalidated
-        whenever the alignment layer set is rebuilt below."""
+        `pan=True` only for a selection the user just made (a table row or
+        metrics chip click): the map then brings it into view if it is
+        entirely off-screen. Every other call — a re-push after an edit —
+        leaves the camera alone.
+
+        Consecutive identical non-panning requests are dropped Python-side
+        (table repopulates re-emit the same selection); the cache is
+        invalidated whenever the alignment layer set is rebuilt below."""
         ids = list(element_ids)
-        if ids == self._last_highlight_ids:
+        if not pan and ids == self._last_highlight_ids:
             return
         self._last_highlight_ids = ids
-        self._run_js(f"highlightElements({json.dumps(ids)})")
+        self._run_js(f"highlightElements({json.dumps(ids)}, "
+                     f"{'true' if pan else 'false'})")
 
     def emphasize_candidate(self, algo_id: str):
         """Thicken one Step-4 candidate polyline (empty string resets)."""

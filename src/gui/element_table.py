@@ -48,7 +48,9 @@ MIN_SPLIT_LINE_LENGTH = 15.0
 
 class ElementTableDock(QWidget):
     rebuilt                  = Signal(list, dict, object)  # (elements, metrics, splice|None)
-    elements_selected        = Signal(list)        # selected element_ids (map highlight)
+    # (selected element_ids, pan) → map highlight; pan only for a selection
+    # the user just made, never for a re-push after an edit
+    elements_selected        = Signal(list, bool)
     log_message              = Signal(str, str)    # (text, level) → log panel
     show_alignment_requested = Signal()            # re-draw alignment on the map
     sync_parameters_requested = Signal()           # force a full table↔map↔metrics resync
@@ -589,12 +591,15 @@ class ElementTableDock(QWidget):
             # update_alignment_segmented reset _last_highlight_ids), so the
             # selected row's halo would silently vanish on every radius/
             # spiral commit unless the selection is re-pushed — same reason
-            # _update_diff below re-emits deliberately.
-            self._on_selection()
+            # _update_diff below re-emits deliberately. reemit: restore the
+            # glow only, never move the camera mid-edit.
+            self._on_selection(reemit=True)
             return
         if self._table.rowCount() and self._update_diff():
-            self._on_selection()   # rows were removed — re-emit the (possibly
-            return                 # shrunken) selection once, deliberately
+            # rows were removed — re-emit the (possibly shrunken) selection
+            # once, deliberately
+            self._on_selection(reemit=True)
+            return
 
         # Preserve the current selection (blue rows) across the repopulation
         # that follows every value edit / rebuild.
@@ -631,7 +636,7 @@ class ElementTableDock(QWidget):
                                   | QItemSelectionModel.SelectionFlag.Rows)
             finally:
                 self._table.blockSignals(False)
-            self._on_selection()   # single re-emit → map glow restored
+            self._on_selection(reemit=True)   # single re-emit → glow restored
 
     def _type_label(self, el: dict) -> str:
         et = el.get("type", "?")
@@ -1311,11 +1316,14 @@ class ElementTableDock(QWidget):
                 return _m.radians(c.total_deg)
         return None
 
-    def _on_selection(self):
+    def _on_selection(self, reemit: bool = False):
         # Row teardown during (re)population fires selectionChanged too —
         # without this guard every repopulate leaked 2-3 spurious
         # highlightElements IPCs (each a whole-canvas repaint on the map).
         # The tail of _populate re-emits once deliberately.
+        # `reemit`: a re-push of the existing selection after an edit —
+        # restores the map glow but must not pan the map (a fresh user
+        # selection, via itemSelectionChanged, does).
         if self._populating:
             return
         rows = self._table.selectionModel().selectedRows()
@@ -1332,7 +1340,7 @@ class ElementTableDock(QWidget):
             meta = it.data(Qt.ItemDataRole.UserRole) or {}
             if meta.get("etype") not in (None, "omitted"):
                 ids.append(it.text())
-        self.elements_selected.emit(ids)
+        self.elements_selected.emit(ids, not reemit)
 
     def _selected_single_element(self) -> dict | None:
         """The one selected row's element dict, or None (0/2+ selected,
@@ -1376,3 +1384,31 @@ class ElementTableDock(QWidget):
                 else QItemSelectionModel.SelectionFlag.ClearAndSelect)
         sel_model.select(idx, flag | QItemSelectionModel.SelectionFlag.Rows)
         self._table.scrollTo(idx)
+
+    def select_pi_curve(self, pi_index: int) -> bool:
+        """Select (and scroll the table to) the arc row of PI `pi_index` —
+        after an Edit-mode drag/add, so the curve's applied R/L are on
+        screen. The map glow follows, but the camera never moves (the user
+        is looking at the PI they just edited). False if the PI carries no
+        curve (dragged collinear) — the selection is then left alone."""
+        from PySide6.QtCore import QItemSelectionModel
+        row = None
+        for r in range(self._table.rowCount()):
+            it = self._table.item(r, COL_ID)
+            meta = (it.data(Qt.ItemDataRole.UserRole) or {}) if it else {}
+            if meta.get("etype") == "Arc" and meta.get("pi") == pi_index:
+                row = r
+                break
+        if row is None:
+            return False
+        idx = self._table.model().index(row, 0)
+        self._table.blockSignals(True)
+        try:
+            self._table.selectionModel().select(
+                idx, QItemSelectionModel.SelectionFlag.ClearAndSelect
+                | QItemSelectionModel.SelectionFlag.Rows)
+        finally:
+            self._table.blockSignals(False)
+        self._table.scrollTo(idx)
+        self._on_selection(reemit=True)
+        return True
