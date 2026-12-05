@@ -10,6 +10,11 @@ Line → Transition Spiral (Clothoid) → Circular Arc → Transition Spiral →
 
 Elevation is sampled from [ČÚZK DMR 5G](https://cuzk.gov.cz/) (Czech national lidar terrain model, ~0.2 m accuracy) by default, with [OpenTopoData](https://www.opentopodata.org/) (EU-DEM/SRTM/ASTER, ~25–30 m) as a selectable alternative and automatic per-point fallback — sampled along the fitted centreline, then smoothed in a dedicated **Vertical Profile** step into constant-grade tangents under a hard maximum gradient, with parabolic vertical curves.
 
+## Documentation
+
+The **user manual** in English and Czech (*uživatelská příručka* v angličtině a češtině) is in
+[docs/manual](docs/manual/README.md).
+
 ---
 
 ## Download
