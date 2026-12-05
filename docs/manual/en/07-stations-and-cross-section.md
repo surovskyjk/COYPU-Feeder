@@ -10,8 +10,9 @@
 example instead of a live OpenStreetMap query. Municipality and population are empty because the
 lookup was not run.*
 
-The chainage of every station is measured along the fitted alignment, so it is identical to the
-stationing in the LandXML file. The station table is in the wide panel under the map; the step
+The chainage of every station is measured along the fitted alignment, on the same chainage axis
+as the alignment and its vertical profile (in the LandXML file exactly so when it is exported in the
+working UTM system — see [chapter 9](09-export.md#output-coordinate-system)). The station table is in the wide panel under the map; the step
 panel on the right holds the buttons and the stopping-pattern rules.
 
 ### Adding stations
