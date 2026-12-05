@@ -7,8 +7,8 @@ the endpoints only, hand-set Sp/Ex kept as overrides — and writes COYPU's
 stops CSV. What matters is that COYPU reads the file back exactly as the
 Feeder showed it: same flags, and no spurious manual overrides. The parity
 tests at the bottom check that against COYPU's own stops_model when the
-COYPU repository is checked out next to this one (COYPU_REPO, default
-D:/MT/thesis-railway); they are skipped otherwise.
+COYPU repository is checked out locally and the COYPU_REPO environment
+variable points to it; they are skipped otherwise.
 """
 
 from __future__ import annotations
@@ -166,10 +166,10 @@ class TestStopsCsv:
 # ---------------------------------------------------------------------------
 
 def _coypu_stops_model():
-    path = os.path.join(os.environ.get("COYPU_REPO", "D:/MT/thesis-railway"),
-                        "stops_model.py")
-    if not os.path.isfile(path):
-        pytest.skip("COYPU repository not available")
+    repo = os.environ.get("COYPU_REPO", "")
+    path = os.path.join(repo, "stops_model.py")
+    if not repo or not os.path.isfile(path):
+        pytest.skip("COYPU repository not available (set COYPU_REPO)")
     spec = importlib.util.spec_from_file_location("coypu_stops_model", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
