@@ -307,7 +307,7 @@ Everything is committed and pushed to `surovskyjk/Coypu-Feeder`. Here's a summar
 
 **To launch the app:**
 ```bash
-cd "D:/COYPU_Feeder/Claude Code/src"
+cd "<project folder>/src"
 ../venv/Scripts/python.exe main.py
 ```
 

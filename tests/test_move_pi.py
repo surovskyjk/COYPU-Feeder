@@ -151,8 +151,10 @@ class TestMovePI:
 from test_span_rebuild import build_model, RUN3  # noqa: E402
 from test_reflex_merge import _build_and_merge  # noqa: E402
 
-LITOVEL = (r"D:\COYPU_Karto\Input data\CZ\307 Litovel Mladeč"
-           r"\307 Litovel Mladeč.coypuf")
+# The real sample project lives in the user's data folder (COYPU_DATA), outside the repository
+_COYPU_DATA = os.environ.get("COYPU_DATA", "")
+LITOVEL = (os.path.join(_COYPU_DATA, "CZ", "307 Litovel Mladeč", "307 Litovel Mladeč.coypuf")
+           if _COYPU_DATA else "")
 
 
 def _perp(pt, a, b):
@@ -337,8 +339,8 @@ class TestMoveSweep:
         assert n_ok > 0
 
 
-@pytest.mark.skipif(not os.path.exists(LITOVEL),
-                    reason="Litovel–Mladeč sample project not available")
+@pytest.mark.skipif(not LITOVEL or not os.path.exists(LITOVEL),
+                    reason="Litovel–Mladeč sample project not available (set COYPU_DATA)")
 class TestLitovelSample:
     """Regression on the real project the edit-mode bug was found on."""
 

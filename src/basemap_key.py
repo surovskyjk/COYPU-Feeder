@@ -1,6 +1,6 @@
 # CARTO basemap key storage, kept in the operating system credential vault and never in a project
 #
-# Ported near-verbatim from COYPU (D:\MT\thesis-railway\basemap_key.py); the camelCase API is kept
+# Ported near-verbatim from COYPU (basemap_key.py in the COYPU repository); the camelCase API is kept
 # deliberately so re-syncing the two copies stays a plain diff. Feeder differences: its own vault
 # entry, COYPU's entry read as a fallback (a key entered once in COYPU works here too), and no
 # legacy settings key (the Feeder never stored the key in its settings).
