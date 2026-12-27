@@ -121,8 +121,9 @@ pak překreslí až po dokončení úpravy, nikoli průběžně.
 | **No data** (Žádná data) — *No tracks to export.* / *No alignment to preview.* (Žádné koleje k exportu. / Žádná osa k náhledu.) | osa ještě neexistuje | nejprve vyberte variantu v kroku 4 |
 | **Export failed** / **Preview failed** (Export / Náhled se nezdařil) | chyba při sestavení nebo zápisu souboru, například neexistující kód EPSG nebo složka, do které nelze zapisovat | přečtěte si první řádek hlášení; zvolte jiný kód nebo jinou složku |
 
-**Délky v souboru vypadají chybně.** S volbou **WGS 84 (EPSG:4326)** se délky a poloměry zapisují
-ve stupních — použijte projekční systém, například S-JTSK. Viz
+**COYPU vykreslí osu ze souboru WGS 84 chybně.** S volbou **WGS 84 (EPSG:4326)** jsou souřadnice
+ve stupních, zatímco délky a poloměry zůstávají v metrech; COYPU potřebuje obojí ve stejné
+jednotce. Exportujte v projekčním systému, například S-JTSK. Viz
 [kapitola 9](09-export.md#výstupní-souřadnicový-systém).
 
 **Staničení v LandXML a v CSV se mírně liší.** Staničení v LandXML se měří ve výstupním systému,

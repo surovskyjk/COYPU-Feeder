@@ -427,6 +427,46 @@ def _fit_spiral(
     }
 
 
+def spiral_tangent_pi(el: dict) -> list[float] | None:
+    """
+    Point of Intersection of a spiral's start and end tangents, in the
+    element's own coordinates (LandXML ``<Spiral><PI>``).
+
+    Tangent headings from the chord using the clothoid chord relations
+    (α ≈ θs/3 = L/(6R)):
+      entry (∞→R): h_start = chord − sign·L/(6R), h_end = chord + sign·L/(3R)
+      exit  (R→∞): h_start = chord − sign·L/(3R), h_end = chord + sign·L/(6R)
+
+    Only meaningful in a planar CRS whose units match the length and radius.
+    Returns None when the spiral has no finite radius or no length.
+    """
+    try:
+        r_start = float(el.get("radius_start", float("inf")))
+        r_end   = float(el.get("radius_end",   float("inf")))
+        sx, sy = float(el["start"][0]), float(el["start"][1])
+        ex, ey = float(el["end"][0]),   float(el["end"][1])
+        L = float(el.get("length", 0.0))
+        R = min((r for r in (r_start, r_end) if not math.isinf(r)), default=0.0)
+        if L <= 0.0 or R <= 0.0:
+            return None
+        chord = math.atan2(ey - sy, ex - sx)
+        sign  = 1.0 if el.get("rot", "ccw") == "ccw" else -1.0
+        if math.isinf(r_start):                       # entry spiral
+            h_start = chord - sign * L / (6.0 * R)
+            h_end   = chord + sign * L / (3.0 * R)
+        else:                                         # exit spiral
+            h_start = chord - sign * L / (3.0 * R)
+            h_end   = chord + sign * L / (6.0 * R)
+        det = math.sin(h_end - h_start)
+        if abs(det) < 1e-12:
+            return [(sx + ex) / 2.0, (sy + ey) / 2.0]
+        dx, dy = ex - sx, ey - sy
+        t = (dx * math.sin(h_end) - dy * math.cos(h_end)) / det
+        return [sx + t * math.cos(h_start), sy + t * math.sin(h_start)]
+    except Exception:
+        return None
+
+
 # ---------------------------------------------------------------------------
 # Radius continuity enforcement
 # ---------------------------------------------------------------------------

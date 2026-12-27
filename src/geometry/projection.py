@@ -7,6 +7,7 @@ import math
 from functools import lru_cache
 
 from pyproj import Transformer, CRS
+from pyproj.exceptions import CRSError
 
 
 def utm_epsg_for_lon(lon: float) -> int:
@@ -25,6 +26,20 @@ def make_transformer(source_epsg: int, target_epsg: int) -> Transformer:
     `transform`, so caching them is safe.
     """
     return Transformer.from_crs(source_epsg, target_epsg, always_xy=True)
+
+
+@lru_cache(maxsize=64)
+def is_geographic_epsg(epsg: int) -> bool:
+    """
+    True when *epsg* is a geographic CRS — coordinates are latitude/longitude
+    angles (WGS 84, EPSG:4326; ETRS89, EPSG:4258; …), so it has no length
+    unit. False for projected (planar, metric) systems such as S-JTSK or UTM,
+    and for a code pyproj does not know (the transform itself reports that).
+    """
+    try:
+        return bool(CRS.from_epsg(epsg).is_geographic)
+    except CRSError:
+        return False
 
 
 def wgs84_to_projected(
@@ -87,6 +102,10 @@ def transform_elements(
     Reproject the projected coordinates stored inside element dicts from
     *from_epsg* to *to_epsg*.
 
+    A geographic *to_epsg* (WGS 84, …) only moves the points — see
+    `_transform_elements_geographic`. A projected *to_epsg* re-measures the
+    elements in the target grid:
+
     Element point fields transformed:
       Line   — start, end  →  direction_rad and length recomputed
       Arc    — start, end, center  →  radius, chord, length recomputed
@@ -104,6 +123,10 @@ def transform_elements(
 
     if from_epsg == to_epsg and not force_positive:
         return elements
+
+    if is_geographic_epsg(to_epsg):
+        return _transform_elements_geographic(
+            elements, from_epsg, to_epsg, force_positive)
 
     tr = Transformer.from_crs(from_epsg, to_epsg, always_xy=True)
 
@@ -181,6 +204,62 @@ def transform_elements(
         result.append(e)
 
     # Recompute sta_start sequentially
+    sta = 0.0
+    for e in result:
+        e["sta_start"] = sta
+        sta += float(e.get("length", 0.0))
+
+    return result
+
+
+def _transform_elements_geographic(
+    elements: list[dict],
+    from_epsg: int,
+    to_epsg: int,
+    force_positive: bool,
+) -> list[dict]:
+    """
+    `transform_elements` for a geographic target: only the points change.
+
+    A geographic CRS has no length unit, so measuring the transformed points
+    (as the projected path does) would give lengths, radii and stations in
+    degrees. Instead every length, radius, chord, spiral constant and station
+    stays exactly as computed in the projected working CRS — metres — and so
+    does a Line's `direction_rad` (a grid bearing in that CRS). The
+    coordinates `start`, `end` and `center` become (lon, lat) in degrees.
+
+    A spiral's tangent PI is computed in the working CRS and transformed like
+    any other point, into `pi_point` (the builder writes it as `<PI>`): built
+    from degree coordinates, its tangents would be bent by the lon/lat aspect
+    ratio (cos φ).
+    """
+    from .alignment import spiral_tangent_pi
+
+    # Every point of every element in one batched transform call.
+    slots: list[tuple[int, str]] = []
+    xs: list[float] = []
+    ys: list[float] = []
+    for i, el in enumerate(elements):
+        pts = [(key, el.get(key)) for key in ("start", "end", "center")]
+        if el.get("type") == "Spiral":
+            pts.append(("pi_point", spiral_tangent_pi(el)))
+        for key, pt in pts:
+            if pt is not None:
+                slots.append((i, key))
+                xs.append(float(pt[0]))
+                ys.append(float(pt[1]))
+
+    result = [dict(el) for el in elements]
+    if slots:
+        lons, lats = make_transformer(from_epsg, to_epsg).transform(xs, ys)
+        for (i, key), x, y in zip(slots, lons, lats):
+            x, y = float(x), float(y)
+            if force_positive:
+                x, y = abs(x), abs(y)
+            result[i][key] = [x, y]
+
+    # Stations from the unchanged metre lengths, exactly as the projected
+    # path recomputes them from its re-measured ones.
     sta = 0.0
     for e in result:
         e["sta_start"] = sta

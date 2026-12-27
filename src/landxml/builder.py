@@ -15,6 +15,9 @@ import math
 from datetime import datetime, timezone
 from lxml import etree
 
+from geometry.alignment import spiral_tangent_pi
+from geometry.projection import is_geographic_epsg
+
 LANDXML_NS = "http://www.landxml.org/schema/LandXML-1.2"
 XSD_LOC = (
     "http://www.landxml.org/schema/LandXML-1.2 "
@@ -61,7 +64,15 @@ def build_landxml(
     elevation_source: which DEM was used ("cuzk_dmr5g" or "opentopodata") —
                     credited in Project desc when ČÚZK data was used, since
                     an exported file may travel outside the app.
+
+    With a geographic *output_epsg* (e.g. WGS 84) the element coordinates
+    are latitude/longitude in decimal degrees, while every length, radius,
+    spiral constant and station stays in metres from the projected working
+    CRS (see ``geometry.projection.transform_elements``). ``<Units>`` then
+    states both: ``linearUnit="meter"`` and
+    ``latLongAngularUnit="decimal degrees"``.
     """
+    geographic = is_geographic_epsg(output_epsg)
     XSI_NS = "http://www.w3.org/2001/XMLSchema-instance"
     nsmap = {None: LANDXML_NS, "xsi": XSI_NS}
     root = etree.Element("LandXML", nsmap=nsmap)
@@ -89,6 +100,13 @@ def build_landxml(
             f" Coordinates exported as absolute values (signs stripped) "
             f"for EPSG:{output_epsg} — numeric values are unchanged."
         )
+    if geographic:
+        desc += (
+            f" Coordinates are geographic (latitude longitude, decimal "
+            f"degrees) in EPSG:{output_epsg}; lengths, radii, spiral "
+            f"constants and stations are in metres, as computed in the "
+            f"projected working coordinate system."
+        )
     if elevation_source == "cuzk_dmr5g":
         desc += " Elevation: © ČÚZK DMR 5G, ČÚZK – on-line (cuzk.gov.cz)."
     proj_el.set("desc", desc)
@@ -100,6 +118,8 @@ def build_landxml(
     metric_el.set("volumeUnit", "cubicMeter")
     metric_el.set("temperatureUnit", "celsius")
     metric_el.set("pressureUnit", "HPA")
+    if geographic:
+        metric_el.set("latLongAngularUnit", "decimal degrees")
 
     cs_el = etree.SubElement(root, "CoordinateSystem")
     cs_el.set("epsgCode", str(output_epsg))
@@ -200,44 +220,15 @@ def _add_spiral(parent: etree._Element, el: dict) -> None:
     spiral.set("constant", NUM_FMT.format(a))
 
     _add_point(spiral, "Start", el["start"])
-    pi = _spiral_pi(el, r_start, r_end)
+    # A geographic export brings its PI along, computed in the projected
+    # working CRS (see transform_elements): from degree coordinates the
+    # tangents would be bent by the lon/lat aspect ratio.
+    pi = el.get("pi_point")
+    if pi is None:
+        pi = spiral_tangent_pi(el)
     if pi is not None:
         _add_point(spiral, "PI", pi)
     _add_point(spiral, "End", el["end"])
-
-
-def _spiral_pi(el: dict, r_start: float, r_end: float) -> list[float] | None:
-    """
-    Point of Intersection of the spiral's start and end tangents.
-
-    Tangent headings from the chord using the clothoid chord relations
-    (α ≈ θs/3 = L/(6R)):
-      entry (∞→R): h_start = chord − sign·L/(6R), h_end = chord + sign·L/(3R)
-      exit  (R→∞): h_start = chord − sign·L/(3R), h_end = chord + sign·L/(6R)
-    """
-    try:
-        sx, sy = float(el["start"][0]), float(el["start"][1])
-        ex, ey = float(el["end"][0]),   float(el["end"][1])
-        L = float(el.get("length", 0.0))
-        R = min((r for r in (r_start, r_end) if not math.isinf(r)), default=0.0)
-        if L <= 0.0 or R <= 0.0:
-            return None
-        chord = math.atan2(ey - sy, ex - sx)
-        sign  = 1.0 if el.get("rot", "ccw") == "ccw" else -1.0
-        if math.isinf(r_start):                       # entry spiral
-            h_start = chord - sign * L / (6.0 * R)
-            h_end   = chord + sign * L / (3.0 * R)
-        else:                                         # exit spiral
-            h_start = chord - sign * L / (3.0 * R)
-            h_end   = chord + sign * L / (6.0 * R)
-        det = math.sin(h_end - h_start)
-        if abs(det) < 1e-12:
-            return [(sx + ex) / 2.0, (sy + ey) / 2.0]
-        dx, dy = ex - sx, ey - sy
-        t = (dx * math.sin(h_end) - dy * math.cos(h_end)) / det
-        return [sx + t * math.cos(h_start), sy + t * math.sin(h_start)]
-    except Exception:
-        return None
 
 
 def _add_point(parent: etree._Element, tag: str, xy: list[float]) -> None:
