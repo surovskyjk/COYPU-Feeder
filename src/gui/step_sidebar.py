@@ -80,7 +80,10 @@ class StepButton(QPushButton):
             bg = (f"background:transparent; color:{t['disabledText']};"
                   f" border-color:transparent;")
         self.setStyleSheet(f"QPushButton {{ {base} {bg} }} {hover}")
-        self.setText(f"{prefix}{self._number}  {self._label}")
+        # A lone "&" marks a mnemonic on a QPushButton ("Refine & Consolidate"
+        # rendered as "Refine _Consolidate"); "&&" is a literal ampersand.
+        label = self._label.replace("&", "&&")
+        self.setText(f"{prefix}{self._number}  {label}")
 
 
 class StepSidebar(QWidget):
