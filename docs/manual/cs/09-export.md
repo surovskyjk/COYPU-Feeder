@@ -73,7 +73,7 @@ Pro česká data pracuje COYPU se systémem **S-JTSK / Krovak East North (EPSG:5
 6. Počkejte na **Export complete!** (Export dokončen). Stavový řádek výsledek zopakuje s kódem EPSG
    a cestou k souboru.
 
-Během exportu jsou tlačítka **▶ Start Export** a **← Back to Refine** neaktivní. Pokud se něco
+Během exportu jsou tlačítka **▶ Start Export** a **← Back to Vertical Profile** neaktivní. Pokud se něco
 nepovede, dialog **Export failed** (Export se nezdařil) uvede důvod (viz
 [Řešení potíží](12-troubleshooting.md)).
 
@@ -136,7 +136,7 @@ mapy); po najetí myší na prvek se zobrazí jeho parametry. Objeví se dvě tl
 Poznámka nad tlačítky stále popisuje vrstvy jako červenou plnou a azurovou čárkovanou čáru; ve
 verzi 1.3.0 však mapa používá barvy podle legendy.
 
-**← Back to Refine** (Zpět k úpravám) se vrátí o jeden krok, na **Step 8 — Vertical Profile**.
+**← Back to Vertical Profile** (Zpět na niveletu) se vrátí o jeden krok, na **Step 8 — Vertical Profile**.
 Chcete-li upravit osu, klikněte v bočním panelu na **5 Refine & Consolidate**. Po úpravě se krok 9
 při dalším otevření obnoví z nové geometrie; soubory aktualizujete opětovným exportem.
 

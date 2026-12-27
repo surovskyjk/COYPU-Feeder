@@ -75,7 +75,7 @@ For Czech data, COYPU works with **S-JTSK / Krovak East North (EPSG:5514)**.
 6. Wait for **Export complete!**. The status bar repeats the result with the EPSG code and the
    path of the file.
 
-While the export runs, **▶ Start Export** and **← Back to Refine** are disabled. If something
+While the export runs, **▶ Start Export** and **← Back to Vertical Profile** are disabled. If something
 goes wrong, a dialog **Export failed** shows the reason (see
 [Troubleshooting](12-troubleshooting.md)).
 
@@ -137,7 +137,7 @@ element colours (see the map legend); hover an element to see its parameters. Tw
 The note above the buttons still describes the overlays as a red solid line and a cyan dashed
 line; in version 1.3.0 the map uses the colours of the legend instead.
 
-**← Back to Refine** goes back one step, to **Step 8 — Vertical Profile**. To edit the alignment,
+**← Back to Vertical Profile** goes back one step, to **Step 8 — Vertical Profile**. To edit the alignment,
 click **5 Refine & Consolidate** in the sidebar. After an edit, Step 9 is refreshed from the new
 geometry the next time you open it; export again to update the files.
 
