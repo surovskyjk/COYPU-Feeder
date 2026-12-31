@@ -1,9 +1,8 @@
 """
-Log / console panel — bottom-left of the window.
+Log — a drawer under the map, opened in the ribbon (View, Log).
 
-A lightweight, always-visible activity log. Steps push short instructions
-and results here (e.g. why a radius edit was clamped), so the user has a
-running history instead of only the transient status-bar message.
+Steps push short instructions and results here (e.g. why a radius edit was
+clamped), so the user has a history behind the one message in the status bar.
 
 Severity colours resolve from the active theme tokens. Entries are kept as
 (timestamp, message, level) so a theme switch can re-render the whole
@@ -18,6 +17,7 @@ from datetime import datetime
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QPlainTextEdit,
 )
+from PySide6.QtCore import Signal
 from PySide6.QtGui import QFontDatabase
 
 from gui.theme import current_tokens
@@ -35,6 +35,9 @@ def _level_color(level: str, tokens: dict) -> str:
 
 
 class LogPanel(QWidget):
+    # Every entry, so the status bar can show the last one while the log is hidden
+    logged = Signal(str, str)    # message, level
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self._tokens = current_tokens()
@@ -94,6 +97,7 @@ class LogPanel(QWidget):
             del self._entries[:-self._view.maximumBlockCount()]
         self._view.appendHtml(self._html(ts, message, level))
         self._scroll_to_end()
+        self.logged.emit(message, level)
 
     def _html(self, ts: str, message: str, level: str) -> str:
         t = self._tokens or current_tokens()

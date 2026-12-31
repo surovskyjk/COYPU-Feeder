@@ -12,9 +12,9 @@ What is being protected:
     query — the whole point of moving sampling out of the export worker;
   * a project with no vertical block (new, or pre-2.0) still gets a bound
     profile rather than an empty panel;
-  * the bottom panel shows one page at a time (element table, stations
-    table, profile canvas) in a slot that starts open — the profile used to
-    start collapsed behind a splitter handle;
+  * the strip under the map shows one page at a time (the alignment or the
+    profile) in a slot that starts open — the profile used to start collapsed
+    behind a splitter handle;
   * the profile ↔ map hover link only runs in the Vertical Profile step.
 """
 
@@ -60,7 +60,7 @@ class _FakeApp:
         self._work_epsg = 5514
         self._level = ""
         self._stale = set()
-        self._done_steps = set()
+        self._outdated = set()
         self._current_step = S_CROSSSEC
         self._suggested_step = None
         self.step8_vertical = MagicMock()
@@ -69,6 +69,7 @@ class _FakeApp:
         self.step6_crosssec = MagicMock()
         self.profile_canvas = MagicMock()
         self.element_table = MagicMock()
+        self.line_strip = MagicMock()
         self.map_widget = MagicMock()
         self.log_panel = MagicMock()
         self.sidebar = MagicMock()
@@ -87,6 +88,9 @@ class _FakeApp:
     def _goto_step(self, idx):
         self.goto_calls.append(idx)
 
+    def _refresh_nav(self):
+        pass
+
     def statusBar(self):
         bar = MagicMock()
         bar.showMessage.side_effect = self.status_calls.append
@@ -98,7 +102,7 @@ class _FakeApp:
     _on_profile_confirmed = App._on_profile_confirmed
     _collect_state = App._collect_state
     _refresh_downstream = App._refresh_downstream
-    _bottom_page = App._bottom_page
+    _strip_page = App._strip_page
     _get_chainage_lookup = App._get_chainage_lookup
     _sync_profile_link = App._sync_profile_link
     _on_profile_hover = App._on_profile_hover
@@ -227,10 +231,10 @@ class TestStateAndOrdering:
         assert S_VERTICAL in App._ALIGNMENT_STEPS
 
     def test_back_routing_threads_through_the_new_step(self):
-        """Built in _build_toolbar, so read it off a real instance's method
+        """Built in _build_ribbon, so read it off a real instance's method
         source rather than constructing App."""
         import inspect
-        src = inspect.getsource(App._build_toolbar)
+        src = inspect.getsource(App._build_ribbon)
         assert "S_VERTICAL:    lambda: self._goto_step(S_CROSSSEC)" in src
         assert "S_EXPORT:      lambda: self._goto_step(S_VERTICAL)" in src
 
@@ -240,25 +244,22 @@ class TestStateAndOrdering:
         for name in ("S_STATIONS", "S_CROSSSEC", "S_VERTICAL", "S_EXPORT"):
             assert name in src
 
-    def test_the_bottom_slot_shows_one_page_per_step(self):
-        fake = _FakeApp(pi_model=object())
-        assert fake._bottom_page(S_VERTICAL) is fake.profile_canvas
-        assert fake._bottom_page(S_STATIONS) is fake.step6_stations.table_panel()
-        assert fake._bottom_page(S_DESIGN) is fake.element_table
-        assert fake._bottom_page(S_EXPORT) is fake.element_table
+    def test_the_strip_shows_one_page_per_step(self):
+        fake = _FakeApp()
+        assert fake._strip_page(S_VERTICAL) is fake.profile_canvas
+        for step in (S_DESIGN, S_STATIONS, S_CROSSSEC, S_EXPORT):
+            assert fake._strip_page(step) is fake.line_strip
 
-    def test_without_a_pi_model_only_stations_and_profile_have_a_page(self):
-        fake = _FakeApp(pi_model=None)
-        assert fake._bottom_page(S_DESIGN) is None
-        assert fake._bottom_page(S_CROSSSEC) is None
-        assert fake._bottom_page(S_STATIONS) is fake.step6_stations.table_panel()
-        assert fake._bottom_page(S_VERTICAL) is fake.profile_canvas
+    def test_without_an_alignment_only_the_profile_has_a_page(self):
+        fake = _FakeApp(elements=[])
+        assert fake._strip_page(S_DESIGN) is None
+        assert fake._strip_page(S_VERTICAL) is fake.profile_canvas
 
-    def test_goto_step_drives_the_slot_from_bottom_page(self):
+    def test_goto_step_drives_the_strip(self):
         import inspect
-        src = inspect.getsource(App._goto_step)
-        assert "self._bottom_page(idx)" in src
-        assert "self._detail_stack.setCurrentWidget(page)" in src
+        assert "self._show_strip_page()" in inspect.getsource(App._goto_step)
+        src = inspect.getsource(App._show_strip_page)
+        assert "self._strip_page(self._current_step)" in src
 
     def test_cross_section_hands_off_to_vertical_not_export(self):
         import inspect
@@ -268,57 +269,40 @@ class TestStateAndOrdering:
 
 
 # ---------------------------------------------------------------------------
-# The bottom row's splitter (regression: the profile started collapsed)
+# The splitter over the strip (regression: the profile started collapsed)
 # ---------------------------------------------------------------------------
 
 _KEEP: list = []
 
 
-class TestBottomSplitter:
+class TestStripSplitter:
 
-    def _row(self):
+    def test_the_profile_is_open_the_first_time_it_is_shown(self):
+        from PySide6.QtCore import Qt
         from PySide6.QtWidgets import QApplication, QStackedWidget, QWidget
-        from gui.app import _make_bottom_splitter
-        from gui.log_panel import LogPanel
+        from gui.app import _make_splitter
         from gui.profile_canvas import ProfileCanvas
         QApplication.instance() or QApplication([])
-        log = LogPanel()
-        log.setMinimumWidth(220)
         table, canvas = QWidget(), ProfileCanvas()
         stack = QStackedWidget()
-        stack.setMinimumWidth(460)
         stack.addWidget(table)
         stack.addWidget(canvas)
         stack.setVisible(False)
-        splitter = _make_bottom_splitter(log, stack)
-        splitter.resize(1100, 300)
+        splitter = _make_splitter(
+            Qt.Orientation.Vertical, [QWidget(), stack], [1, 0], [600, 0])
+        _KEEP.append(splitter)
+        splitter.resize(1100, 800)
         splitter.show()
         QApplication.processEvents()
-        _KEEP.append(splitter)
-        return splitter, stack, table, canvas
-
-    def test_the_profile_is_open_the_first_time_it_is_shown(self):
-        from PySide6.QtWidgets import QApplication
-        splitter, stack, _table, canvas = self._row()
+        assert not splitter.childrenCollapsible()
         stack.setCurrentWidget(canvas)
         stack.setVisible(True)
         QApplication.processEvents()
         assert canvas.isVisible()
-        assert canvas.width() >= 460
-        # The 1:3 split, not just the minimum width.
-        assert canvas.width() > 2 * splitter.widget(0).width()
-        assert not splitter.childrenCollapsible()
-
-    def test_switching_pages_keeps_the_width(self):
-        from PySide6.QtWidgets import QApplication
-        _splitter, stack, table, canvas = self._row()
-        stack.setCurrentWidget(table)
-        stack.setVisible(True)
+        assert canvas.height() >= canvas.minimumSizeHint().height()
+        splitter.setSizes([540, 260])
         QApplication.processEvents()
-        width = table.width()
-        stack.setCurrentWidget(canvas)
-        QApplication.processEvents()
-        assert canvas.width() == width >= 460
+        assert canvas.height() == 260
 
 
 # ---------------------------------------------------------------------------

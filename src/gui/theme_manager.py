@@ -177,6 +177,7 @@ class ThemeManager(QObject):
         tokens = self.currentTokens
         sizes, accent, line = tokens["size"], tokens["accent"], tokens["line"]
         arrow, arrowOff = tokens["inkSoft"], tokens["inkOff"]
+        pictures = (design_look.manualRoot() / "qt").as_posix()
         return coypu_tokens.style_sheet(tokens) + f"""
 * {{
     font-size: {sizes['label']}px;
@@ -244,24 +245,122 @@ QListView::item, QTreeView::item {{
 QScrollArea, QScrollArea > QWidget > QWidget {{
     background: transparent;
 }}
-QWidget#MainToolbarRow {{
+#ribbonBar {{
+    background: {tokens['surface']};
+}}
+#ribbonBar QTabBar::tab {{
+    padding: 11px 11px 9px;
+}}
+#ribbonRow {{
     background: {tokens['sunken']};
-    border-bottom: 1px solid {line};
+    border-top: 1px solid {line};
+    border-bottom: 1px solid {tokens['lineStrong']};
 }}
-QWidget#MainToolbarRow QToolBar {{
+QFrame[ribbonSeparator="true"] {{
+    background: {line};
     border: none;
 }}
-QLabel[stepName="true"] {{
-    font-weight: 600;
-    padding: 0px 10px;
+QLabel[appName="true"] {{
+    font-size: {sizes['title']}px;
 }}
-QLabel#brandLabel {{
-    font-weight: 600;
-    padding: 0px 10px;
+QToolButton[ribbonCommand="true"] {{
+    font-size: {sizes['label']}px;
+    padding: 4px 6px;
 }}
-QToolButton#ToolbarScrollArrow {{
+QToolButton[ribbonCommand="true"]:focus {{
+    padding: 3px 5px;
+}}
+QToolButton[ribbonCommand="true"][popupMode="2"] {{
+    padding-right: 22px;
+}}
+QToolButton[ribbonCommand="true"][popupMode="2"]:focus {{
+    padding-right: 21px;
+}}
+QToolButton[ribbonCommand="true"]::menu-indicator {{
+    image: url("{pictures}/down-{tokens['side']}.svg");
+    subcontrol-origin: padding;
+    subcontrol-position: bottom right;
+    width: 14px;
+    height: 14px;
+    right: 8px;
+    bottom: 10px;
+}}
+QToolButton[square="true"] {{
+    background: {tokens['surface']};
+    border: 1px solid {tokens['lineStrong']};
+    padding: 2px 3px;
+}}
+QToolButton[square="true"]:hover {{
+    background: {tokens['hover']};
+}}
+QToolButton[square="true"]:disabled {{
+    border-color: {line};
+}}
+QToolButton[square="true"]:focus {{
+    border: 2px solid {accent};
+    padding: 1px 2px;
+}}
+QPushButton[segment][compact="true"] {{
+    padding: 2px 7px;
+}}
+QPushButton[segment][compact="true"]:focus {{
+    padding: 1px 6px;
+}}
+QLabel[columnTitle="true"] {{
+    font-weight: 600;
+}}
+QWidget[panelBody="true"] {{
+    background: {tokens['surface']};
+}}
+QStackedWidget#sidePanel {{
+    background: {tokens['surface']};
+}}
+QLabel[soft="true"] {{
+    color: {tokens['inkSoft']};
+}}
+QSplitter::handle {{
+    background: {tokens['lineStrong']};
+}}
+QSplitter::handle:hover {{
+    background: {accent};
+}}
+QTableView[frameless="true"] {{
     border: none;
-    padding: 2px;
+    gridline-color: transparent;
+}}
+QTableView QDoubleSpinBox[resting="true"] {{
+    background: transparent;
+    border: 1px solid transparent;
+    font-weight: 400;
+}}
+QTableView QDoubleSpinBox[resting="true"]:focus {{
+    background: {tokens['surface']};
+    border: 2px solid {accent};
+}}
+QStatusBar {{
+    background: {tokens['sunken']};
+    border-top: 1px solid {tokens['lineStrong']};
+}}
+QStatusBar::item {{
+    border: none;
+}}
+QStatusBar QLabel[saveState="true"] {{
+    color: {tokens['ink']};
+    font-weight: 600;
+}}
+QStatusBar QLabel[tone="warn"] {{
+    color: {tokens['warning']};
+}}
+QStatusBar QLabel[tone="error"] {{
+    color: {tokens['error']};
+}}
+QStatusBar QPushButton {{
+    background: transparent;
+    border: 1px solid transparent;
+    color: {tokens['warning']};
+}}
+QStatusBar QPushButton:hover {{
+    background: {tokens['hover']};
 }}
 QStatusBar QLabel {{
     padding: 0px 10px;
@@ -283,6 +382,9 @@ QSpinBox:focus, QDoubleSpinBox:focus {{
 QTableView QDoubleSpinBox, QTableView QDoubleSpinBox:focus {{
     font-size: {sizes['note']}px;
     padding: 1px 16px 1px 4px;
+}}
+QTableView QDoubleSpinBox[resting="true"], QTableView QDoubleSpinBox[resting="true"]:focus {{
+    padding: 1px 3px 1px 4px;
 }}
 QSpinBox::up-button, QDoubleSpinBox::up-button {{
     subcontrol-origin: border;

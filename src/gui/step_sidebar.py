@@ -1,88 +1,113 @@
 """
-9-step numbered sidebar, always visible.
+Workflow — the left column with the nine steps, each with a sign of its state
+and a line saying what it gave.
 
 Steps *suggest* an order rather than gating it: any step whose prerequisites
-are satisfied can be clicked at any time (including going back to Refine after
-consolidating or exporting). Locked steps explain why in their tooltip.
+are met can be clicked at any time. A step that cannot be opened yet says why
+in its tooltip.
 
-Every colour comes from the active theme tokens (see gui.theme_manager), so the
-sidebar reads correctly in both light and dark themes; call `applyTheme` after a
-theme switch to restyle in place.
+The drawing of a step comes from COYPU Speed (workflow_dock.py). A state is
+always told by the sign and the words, never by the colour alone.
 """
 
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QPainter, QPen
+from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QPushButton, QLabel, QSizePolicy,
+    QAbstractButton, QFrame, QLabel, QScrollArea, QSizePolicy, QVBoxLayout,
+    QWidget,
 )
-from PySide6.QtCore import Signal, Qt
 
-from gui.theme import current_tokens
+from gui import design_look
 
 
 STEPS = [
-    ("1", "Find railway"),
+    ("1", "Find line"),
     ("2", "Select section"),
-    ("3", "Configure"),
+    ("3", "Settings"),
     ("4", "Candidates"),
-    ("5", "Refine and consolidate"),
+    ("5", "Edit alignment"),
     ("6", "Stations"),
-    ("7", "Cross-section"),
+    ("7", "Cross-sections"),
     ("8", "Vertical alignment"),
     ("9", "Export"),
 ]
 
+# State of a step, named after the sign of the manual, and the colour of it
+STATE_DONE = "done"
+STATE_WAITING = "waiting"
+STATE_WARNING = "warning"
+STATE_OUTDATED = "outdated"
+STATE_COLOURS = {STATE_DONE: "accent", STATE_WAITING: "lineStrong",
+                 STATE_WARNING: "warning", STATE_OUTDATED: "ink"}
 
-class StepButton(QPushButton):
-    def __init__(self, number: str, label: str, parent=None):
+STEP_HEIGHT = 46
+STEP_HEIGHT_COMPACT = 39
+COLUMN_WIDTH = 208
+SIGN_SIZE = 16
+
+
+def draw_sign(painter: QPainter, sign: str, rect: QRectF, colour: str = ""):
+    """One of the signs of the manual, in the colour that belongs to it."""
+    colour = colour or design_look.currentTokens()[STATE_COLOURS[sign]]
+    QSvgRenderer(design_look.iconMarkup(f"signs/{sign}", colour).encode("utf-8")
+                 ).render(painter, rect)
+
+
+class StepButton(QAbstractButton):
+    def __init__(self, label: str, is_last: bool, parent=None):
         super().__init__(parent)
-        self._number = number
-        self._label = label
-        self._state = "inactive"
-        self._tokens: dict = {}
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.setMinimumHeight(46)
+        self.setText(label)
+        self._is_last = is_last
+        self._state = STATE_WAITING
+        self._result = ""
+        self._current = False
+        self._height = STEP_HEIGHT
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
-    def set_tokens(self, tokens: dict):
-        self._tokens = tokens or {}
-        self._set_style(self._state)
+    def sizeHint(self):
+        return QSize(180, self._height)
 
-    def set_state(self, state: str):
-        """state: 'inactive' | 'active' | 'done' | 'available' | 'suggested'"""
-        self._state = state
-        self._set_style(state)
+    def set_height(self, height: int):
+        if height != self._height:
+            self._height = height
+            self.updateGeometry()
 
-    def _set_style(self, state: str):
-        t = self._tokens or current_tokens()
-        # Every state carries a 1px border so switching state never nudges the
-        # text by a pixel; only its colour changes.
-        base = ("border-radius:3px; border:1px solid; text-align:left;"
-                " padding:6px 10px;")
-        prefix = "  "
-        hover = ""
-        if state == "active":
-            bg = (f"background:{t['fill']}; color:{t['onFill']};"
-                  f" border-color:{t['fill']}; font-weight:600;")
-        elif state == "done":
-            bg = (f"background:{t['soft']}; color:{t['ink']};"
-                  f" border-color:{t['accent']};")
-            hover = f"QPushButton:hover {{ border-color:{t['accent']}; }}"
-        elif state == "suggested":
-            # Reachable and the natural next move - accented outline
-            bg = (f"background:{t['surface']}; color:{t['ink']};"
-                  f" border-color:{t['accent']};")
-            hover = f"QPushButton:hover {{ background:{t['hover']}; }}"
-            prefix = "▸ "
-        elif state == "available":
-            bg = (f"background:{t['surface']}; color:{t['ink']};"
-                  f" border-color:{t['line']};")
-            hover = f"QPushButton:hover {{ background:{t['hover']}; }}"
-        else:   # inactive / locked
-            bg = (f"background:transparent; color:{t['inkOff']};"
-                  f" border-color:transparent;")
-        # The button has its own sheet, so it draws its own focus frame too
-        focus = f"QPushButton:focus {{ border:2px solid {t['ink']}; padding:5px 9px; }}"
-        self.setStyleSheet(f"QPushButton {{ {base} {bg} }} {hover} {focus}")
-        self.setText(f"{prefix}{self._number}  {self._label}")
+    def set_step(self, state: str, result: str, current: bool):
+        self._state, self._result, self._current = state, result, current
+        self.setAccessibleDescription(result)
+        self.update()
+
+    def paintEvent(self, event):
+        t = design_look.currentTokens()
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        if self._current or (self.underMouse() and self.isEnabled()):
+            p.fillRect(self.rect(), QColor(t["soft" if self._current else "hover"]))
+        sign = QRectF(14, 6, SIGN_SIZE, SIGN_SIZE)
+        if not self._is_last:
+            p.setPen(QPen(QColor(t["lineStrong"]), 2))
+            p.drawLine(QPointF(22, sign.bottom() + 3), QPointF(22, self.height() - 1))
+        draw_sign(p, self._state, sign)
+
+        name, note = QFont(self.font()), QFont(self.font())
+        name.setPixelSize(t["size"]["text"])
+        name.setWeight(QFont.Weight.DemiBold if self._current else QFont.Weight.Normal)
+        note.setPixelSize(t["size"]["note"])
+        left, width = 42, self.width() - 48
+        middle = Qt.AlignmentFlag.AlignVCenter
+        p.setFont(name)
+        p.setPen(QColor(t["ink" if self.isEnabled() else "inkSoft"]))
+        p.drawText(QRectF(left, 3, width, 20), middle, self.text())
+        p.setFont(note)
+        p.setPen(QColor(t["inkSoft"]))
+        p.drawText(QRectF(left, 21, width, 17), middle, p.fontMetrics().elidedText(
+            self._result, Qt.TextElideMode.ElideRight, int(width)))
+        if self.hasFocus():
+            p.setPen(QPen(QColor(t["accent"]), 2))
+            p.drawRect(QRectF(self.rect()).adjusted(1, 1, -1, -1))
 
 
 class StepSidebar(QWidget):
@@ -93,77 +118,64 @@ class StepSidebar(QWidget):
         self._current = 0
         self._buttons: list[StepButton] = []
         self._available: set[int] = {0}
-        self._done: set[int] = set()
-        self._suggested: int | None = None
-        self._tokens: dict = current_tokens()
+        self._reasons: dict = {}
+        self._results: dict = {}
+        self.setProperty("panelBody", True)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._build()
 
     def _build(self):
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(8, 12, 8, 12)
-        layout.setSpacing(5)
-
-        # Font family/size are left to the application font so the Settings
-        # dialog's font-size preference governs here too.
-        self._title = QLabel("COYPU Feeder")
-        self._title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        content = QWidget()
+        layout = QVBoxLayout(content)
+        layout.setContentsMargins(0, 8, 0, 4)
+        layout.setSpacing(0)
+        self._title = QLabel("Workflow")
+        self._title.setProperty("columnTitle", True)
+        self._title.setContentsMargins(12, 0, 0, 4)
         layout.addWidget(self._title)
-
-        self._sub = QLabel("OSM to LandXML")
-        self._sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(self._sub)
-
-        for i, (num, label) in enumerate(STEPS):
-            btn = StepButton(num, label)
+        for i, (_num, label) in enumerate(STEPS):
+            btn = StepButton(label, i == len(STEPS) - 1)
             btn.clicked.connect(lambda checked=False, idx=i: self._on_clicked(idx))
             layout.addWidget(btn)
             self._buttons.append(btn)
-
-        self._hint = QLabel("Steps are suggestions —\nany unlocked step is clickable.")
-        self._hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._hint.setWordWrap(True)
-        layout.addWidget(self._hint)
-
         layout.addStretch()
-        self.applyTheme(None, self._tokens)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        scroll.setWidget(content)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.addWidget(scroll)
+        self._refresh()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        room = self.height() - self._title.sizeHint().height() - 16
+        fits = room >= STEP_HEIGHT * len(STEPS)
+        for btn in self._buttons:
+            btn.set_height(STEP_HEIGHT if fits else STEP_HEIGHT_COMPACT)
 
     def _on_clicked(self, idx: int):
         # Gate on availability, not on how far the user has walked before.
         if idx in self._available:
             self.step_clicked.emit(idx)
 
-    def _update_styles(self):
+    def _refresh(self):
         for i, btn in enumerate(self._buttons):
-            if i == self._current:
-                btn.set_state("active")
-            elif i in self._done:
-                btn.set_state("done")
-            elif i == self._suggested and i in self._available:
-                btn.set_state("suggested")
-            elif i in self._available:
-                btn.set_state("available")
-            else:
-                btn.set_state("inactive")
+            state, result = self._results.get(i, (STATE_WAITING, ""))
+            btn.set_step(state, result, i == self._current)
             btn.setEnabled(i in self._available or i == self._current)
-
-    # ------------------------------------------------------------------
-    # Theming
-    # ------------------------------------------------------------------
+            tip = (result if i in self._available
+                   else self._reasons.get(i, "Not available yet."))
+            btn.setToolTip(tip)
 
     def applyTheme(self, isDark=None, tokens: dict | None = None):
-        """Restyle in place after a theme switch (COYPU's dock convention)."""
-        self._tokens = tokens or current_tokens()
-        t = self._tokens
-        self._title.setStyleSheet(
-            f"color:{t['ink']}; font-size:{t['size']['title']}px; font-weight:600;"
-            " margin-bottom:6px;")
-        self._sub.setStyleSheet(
-            f"color:{t['inkSoft']}; font-size:{t['size']['note']}px; margin-bottom:8px;")
-        self._hint.setStyleSheet(
-            f"color:{t['inkSoft']}; font-size:{t['size']['note']}px; margin-top:6px;")
+        """The steps read the colours while painting."""
         for btn in self._buttons:
-            btn.set_tokens(t)
-        self._update_styles()
+            btn.update()
 
     # ------------------------------------------------------------------
     # Public API
@@ -171,30 +183,22 @@ class StepSidebar(QWidget):
 
     def set_step(self, idx: int):
         self._current = idx
-        self._update_styles()
+        self._refresh()
 
-    def set_states(self, available: set, done: set,
-                   suggested: int | None = None, reasons: dict | None = None):
+    def set_states(self, available: set, results: dict,
+                   reasons: dict | None = None):
         """
         available : step indices the user may open now
-        done      : steps already completed (tinted)
-        suggested : the natural next step (accented, never forced)
+        results   : {idx: (state, text)} — the sign and what the step gave
         reasons   : {idx: text} shown as the tooltip of a locked step
         """
         self._available = set(available)
-        self._done = set(done)
-        self._suggested = suggested
-        reasons = reasons or {}
-        for i, btn in enumerate(self._buttons):
-            if i in self._available:
-                btn.setToolTip(f"Go to step {i + 1}")
-            else:
-                btn.setToolTip(reasons.get(i, "Not available yet."))
-        self._update_styles()
+        self._results = dict(results)
+        self._reasons = reasons or {}
+        self._refresh()
 
     def reset(self):
         self._current = 0
         self._available = {0}
-        self._done = set()
-        self._suggested = None
-        self._update_styles()
+        self._results = {}
+        self._refresh()

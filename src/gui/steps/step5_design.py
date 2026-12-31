@@ -1,28 +1,27 @@
 """
-Step 5 — Refine and consolidate.
+Step 5 — Edit alignment.
 
-The unified alignment-design workspace: manual editing (curve radius,
-spiral length, omitting PIs, merging spirals, PI drag on the map) happens
-in the element-table dock below the map, exactly as before; this panel
-carries the summary metrics, a collapsible "Consolidate curve runs" tool
-(Scan → tick/untick rows → Apply, replacing runs of same-direction curves
-with a single transition curve – circular curve – transition curve curve), and the Back/Accept
-navigation.
+The step itself is the element table beside the map (handed over by App with
+``set_table``), where radii and transition lengths are edited. What works on
+many curves at once stands in two windows opened from the ribbon:
 
-Automatic consolidation already runs during candidate generation (see
-`geometry.candidates.auto_consolidate`), so by the time this step opens
-most curve runs are already merged — the tool here exists to push the
-straight/deviation thresholds wider than the automatic pass allowed. It
-starts collapsed for that reason: available, not front-and-center.
+* Curve runs — scan, tick rows, apply: runs of same-direction curves joined by
+  short straights become one curve with transition curves.
+* Transition curves — lengthen the transition curves of the whole alignment.
+
+Both windows stay open beside the map, so the result can be watched while the
+limits are being tuned. Automatic consolidation already runs during candidate
+generation (see `geometry.candidates.auto_consolidate`), the first window is
+there to push its limits further.
 """
 
 from __future__ import annotations
 
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QFrame,
-    QToolButton, QGroupBox, QFormLayout, QDoubleSpinBox, QTableWidget,
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QDialog,
+    QGroupBox, QFormLayout, QTableWidget,
     QTableWidgetItem, QHeaderView, QAbstractItemView, QProgressBar,
-    QComboBox, QCheckBox, QMessageBox, QScrollArea,
+    QComboBox, QCheckBox, QMessageBox,
 )
 from PySide6.QtCore import Signal, Qt
 
@@ -39,13 +38,11 @@ COL_CHK, COL_PIS, COL_N, COL_R, COL_DEV, COL_STATUS = range(6)
 class Step5Design(ThemedPanel, QWidget):
     design_done    = Signal(list)   # final list[dict] elements → Stations
     model_changed  = Signal()       # consolidation applied/undone → App refresh
-    back_requested = Signal()       # user wants to go back to Candidates
     log_message    = Signal(str, str)
     highlight_span = Signal(list)   # element_ids to emphasize on the map
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._candidate = None
         self._model = None
         self._working_elements: list[dict] = []
         self._groups: list = []
@@ -63,122 +60,37 @@ class Step5Design(ThemedPanel, QWidget):
     # ------------------------------------------------------------------
 
     def _build(self):
-        # Req 7 (1080p clipping): this panel lives in the main window's
-        # FIXED-width step stack. Its content — the info blurb, metrics
-        # frame, and two collapsible sections — can add up to more height
-        # than a 1080p-tall window leaves for it; without a scroll area the
-        # Back/Accept buttons at the bottom become unreachable. They're kept
-        # OUTSIDE the scroll area (pinned) so they're always visible; only
-        # the middle content scrolls.
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.setSpacing(0)
+        self._layout = QVBoxLayout(self)
+        self._layout.setContentsMargins(0, 0, 0, 0)
+        self.runs_window = self._build_runs_window()
+        self.transitions_window = self._build_transitions_window()
 
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    def set_table(self, table: QWidget):
+        """The element table fills this step (App owns it)."""
+        self._layout.addWidget(table)
 
-        content = QWidget()
-        content_l = QVBoxLayout(content)
-        content_l.setContentsMargins(10, 10, 10, 10)
-        content_l.setSpacing(8)
-
-        self._title_lbl = QLabel("Refine and consolidate")
-        self.bolded(self._title_lbl, 4)
-        content_l.addWidget(self._title_lbl)
-
-        self._algo_lbl = QLabel("")
-        self.themed(self._algo_lbl, sk.muted_label)
-        content_l.addWidget(self._algo_lbl)
-
-        sep = QFrame()
-        sep.setFrameShape(QFrame.Shape.HLine)
-        sk.set_role(sep, "separator")
-        content_l.addWidget(sep)
-
-        info = QLabel(
-            "All elements are in the table below the map.\n\n"
-            "• Edit the radius or the transition length, the map follows.\n"
-            "• Omit PI removes a curve, its neighbours take over the angle. "
-            "Omitted PIs can be restored at the end of the table.\n"
-            "• Join curves replaces a short straight between two curves by "
-            "longer transition curves.\n"
-            "• Click a row or an element on the map to select it, Ctrl+click "
-            "adds more. Rest on an element for 3 s to see its values.\n\n"
-            "The markers are the points of intersection (PI), the dashed "
-            "lines are the tangents that meet there."
-        )
-        self.themed(info, sk.muted_label)
-        info.setWordWrap(True)
-        content_l.addWidget(info)
-
-        # Metrics (persistent deviation numbers also live in the status-bar
-        # chip; this panel keeps its own copy for readability inside Step 5)
-        metrics_frame = QFrame()
-        self.themed(metrics_frame, sk.panel_frame)
-        mf = QVBoxLayout(metrics_frame)
-        mf.setContentsMargins(8, 6, 8, 6)
-        self._metrics_lbl = QLabel("No candidate selected.")
-        self.themed(self._metrics_lbl, sk.muted_label)
-        mf.addWidget(self._metrics_lbl)
-        content_l.addWidget(metrics_frame)
-
-        content_l.addWidget(self._build_consolidate_section())
-        content_l.addWidget(self._build_batch_spiral_section())
-
-        content_l.addStretch()
-
-        scroll.setWidget(content)
-        outer.addWidget(scroll, 1)
-
-        nav_row = QHBoxLayout()
-        nav_row.setContentsMargins(10, 8, 10, 10)
-        nav_row.setSpacing(6)
-
-        self._back_btn = QPushButton("Back")
-        self._back_btn.setFixedWidth(70)
-        self._back_btn.clicked.connect(self.back_requested.emit)
-        nav_row.addWidget(self._back_btn)
-
-        self._accept_btn = QPushButton("Next")
-        self._accept_btn.setMinimumHeight(36)
-        self._accept_btn.setProperty("primary", True)
-        self._accept_btn.setEnabled(False)
-        self._accept_btn.clicked.connect(self._on_accept)
-        nav_row.addWidget(self._accept_btn)
-
-        outer.addLayout(nav_row)
-
-    def _build_consolidate_section(self) -> QWidget:
-        """A collapsed-by-default section — the Rules/Scan/Apply tool moved
-        verbatim from the old standalone Consolidate step."""
-        section = QWidget()
-        sv = QVBoxLayout(section)
-        sv.setContentsMargins(0, 0, 0, 0)
-        sv.setSpacing(4)
-
-        self._consolidate_toggle = QToolButton()
-        self._consolidate_toggle.setCheckable(True)
-        self._consolidate_toggle.setChecked(False)
-        self._consolidate_toggle.setToolButtonStyle(
-            Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self._consolidate_toggle.setArrowType(Qt.ArrowType.RightArrow)
-        self._consolidate_toggle.setText("Consolidate curve runs")
-        self._consolidate_toggle.setProperty("header", True)
-        self._consolidate_toggle.toggled.connect(self._on_consolidate_toggled)
-        sv.addWidget(self._consolidate_toggle)
-
-        self._consolidate_body = QWidget()
-        self._consolidate_body.setVisible(False)
-        body = QVBoxLayout(self._consolidate_body)
-        body.setContentsMargins(0, 4, 0, 0)
+    def _tool_window(self, title: str, size: tuple) -> tuple[QDialog, QVBoxLayout]:
+        window = QDialog(self)
+        window.setWindowTitle(title)
+        window.resize(*size)
+        body = QVBoxLayout(window)
+        body.setContentsMargins(12, 12, 12, 12)
         body.setSpacing(8)
+        return window, body
+
+    @staticmethod
+    def open_window(window: QDialog):
+        window.show()
+        window.raise_()
+        window.activateWindow()
+
+    def _build_runs_window(self) -> QDialog:
+        window, body = self._tool_window("Curve runs", (520, 560))
 
         info = QLabel(
             "Replaces runs of consecutive curves that turn the same way — "
             "connected directly or by a short straight — with a single "
-            "transition curve – circular curve – transition curve curve. Only runs whose merged "
+            "curve that has a transition curve on both sides. Only runs whose merged "
             "curve stays within the deviation limit are offered. Runs are "
             "already auto-merged during fitting where possible — use this "
             "to push the thresholds further."
@@ -252,42 +164,13 @@ class Step5Design(ThemedPanel, QWidget):
         hdr.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         hdr.setSectionResizeMode(COL_STATUS, QHeaderView.ResizeMode.Stretch)
         self._table.verticalHeader().setDefaultSectionSize(28)
-        self._table.setMaximumHeight(180)
         self._table.itemSelectionChanged.connect(self._on_row_selected)
         body.addWidget(self._table)
 
-        sv.addWidget(self._consolidate_body)
-        return section
+        return window
 
-    def _on_consolidate_toggled(self, on: bool):
-        self._consolidate_toggle.setArrowType(
-            Qt.ArrowType.DownArrow if on else Qt.ArrowType.RightArrow)
-        self._consolidate_body.setVisible(on)
-
-    def _build_batch_spiral_section(self) -> QWidget:
-        """Sibling collapsible tool to Consolidate — same toggle/body/
-        progress-bar shape, whole-alignment scope instead of a picked run."""
-        section = QWidget()
-        sv = QVBoxLayout(section)
-        sv.setContentsMargins(0, 0, 0, 0)
-        sv.setSpacing(4)
-
-        self._batch_spiral_toggle = QToolButton()
-        self._batch_spiral_toggle.setCheckable(True)
-        self._batch_spiral_toggle.setChecked(False)
-        self._batch_spiral_toggle.setToolButtonStyle(
-            Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self._batch_spiral_toggle.setArrowType(Qt.ArrowType.RightArrow)
-        self._batch_spiral_toggle.setText("Extend transition curves")
-        self._batch_spiral_toggle.setProperty("header", True)
-        self._batch_spiral_toggle.toggled.connect(self._on_batch_spiral_toggled)
-        sv.addWidget(self._batch_spiral_toggle)
-
-        self._batch_spiral_body = QWidget()
-        self._batch_spiral_body.setVisible(False)
-        body = QVBoxLayout(self._batch_spiral_body)
-        body.setContentsMargins(0, 4, 0, 0)
-        body.setSpacing(8)
+    def _build_transitions_window(self) -> QDialog:
+        window, body = self._tool_window("Transition curves", (420, 400))
 
         info = QLabel(
             "Lengthens every eligible curve's transition curves toward a "
@@ -356,13 +239,8 @@ class Step5Design(ThemedPanel, QWidget):
         self._batch_status_lbl.setWordWrap(True)
         body.addWidget(self._batch_status_lbl)
 
-        sv.addWidget(self._batch_spiral_body)
-        return section
-
-    def _on_batch_spiral_toggled(self, on: bool):
-        self._batch_spiral_toggle.setArrowType(
-            Qt.ArrowType.DownArrow if on else Qt.ArrowType.RightArrow)
-        self._batch_spiral_body.setVisible(on)
+        body.addStretch()
+        return window
 
     # ------------------------------------------------------------------
     # Public API
@@ -370,21 +248,9 @@ class Step5Design(ThemedPanel, QWidget):
 
     def prepare(self, candidate, pi_model, xy, chainages, settings: dict):
         """Called by App when the user selects a candidate in Step 4."""
-        self._candidate = candidate
         self._model = pi_model
         self._working_elements = list(getattr(candidate, "elements", []) or [])
-        label = getattr(candidate, "label", "Unknown")
-        self._title_lbl.setText("Refine and consolidate")
         editable = pi_model is not None
-        self._algo_lbl.setText(
-            f"{label}" + ("" if editable else "  (read-only — no PI model)"))
-        self._accept_btn.setEnabled(len(self._working_elements) > 0)
-        self._refresh_metrics({
-            "max_deviation":        getattr(candidate, "max_deviation", 0.0),
-            "rmse":                 getattr(candidate, "rmse", 0.0),
-            "mean_deviation":       getattr(candidate, "mean_deviation", 0.0),
-            "max_heading_jump_deg": getattr(candidate, "max_heading_jump_deg", 0.0),
-        })
 
         self._groups = []
         self._table.setRowCount(0)
@@ -413,17 +279,14 @@ class Step5Design(ThemedPanel, QWidget):
         self._batch_run_btn.setEnabled(enabled)
         self._batch_status_lbl.setText("")
 
-    def set_elements(self, elements: list, metrics: dict | None = None):
+    def set_elements(self, elements: list):
         """Called by App after every table-driven rebuild."""
         self._working_elements = list(elements or [])
-        self._accept_btn.setEnabled(len(self._working_elements) > 0)
-        if metrics:
-            self._refresh_metrics(metrics)
 
     def bind(self, pi_model):
         """Rebind the working PI model without a full `prepare()` — used by
         project load, where there is no `CandidateAlignment` to read a
-        label/deviation snapshot from. Also resets the Consolidate section's
+        snapshot from. Also resets the Consolidate section's
         transient scan state, matching `prepare()`'s behaviour there."""
         self._model = pi_model
         self._groups = []
@@ -443,14 +306,11 @@ class Step5Design(ThemedPanel, QWidget):
 
     def reset(self):
         """Called by App's Start Over."""
-        self._candidate = None
         self._model = None
         self._working_elements = []
         self._groups = []
-        self._title_lbl.setText("Refine and consolidate")
-        self._algo_lbl.setText("")
-        self._metrics_lbl.setText("No candidate selected.")
-        self._accept_btn.setEnabled(False)
+        self.runs_window.close()
+        self.transitions_window.close()
         self._table.setRowCount(0)
         self._progress_bar.setVisible(False)
         self._scan_btn.setEnabled(False)
@@ -458,21 +318,7 @@ class Step5Design(ThemedPanel, QWidget):
         self._status_lbl.setText("Press Scan to look for mergeable runs.")
         self._reset_batch_spiral_ui(False)
 
-    # ------------------------------------------------------------------
-    # Internal — metrics
-    # ------------------------------------------------------------------
-
-    def _refresh_metrics(self, metrics: dict):
-        n = len(self._working_elements)
-        self._metrics_lbl.setText(
-            f"Elements: {nf.number(n)}\n"
-            f"Mean deviation: {nf.number(metrics.get('mean_deviation', 0.0), 2)} m\n"
-            f"Largest deviation: {nf.number(metrics.get('max_deviation', 0.0), 2)} m\n"
-            f"RMS deviation: {nf.number(metrics.get('rmse', 0.0), 2)} m\n"
-            f"Largest kink: {nf.number(metrics.get('max_heading_jump_deg', 0.0), 3)}°"
-        )
-
-    def _on_accept(self):
+    def accept(self):
         if self._working_elements:
             self.design_done.emit(list(self._working_elements))
 

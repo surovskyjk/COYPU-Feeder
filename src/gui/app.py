@@ -1,18 +1,21 @@
 """
 Main application window — PySide6.
-3-column layout: StepSidebar | MapWidget | QStackedWidget (step panels).
+
+Header and ribbon at the top; the workflow, the map and the panel of the step
+side by side; the strip along the line under them; the status bar.
+
 """
 
 from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import Qt, QSettings, QTimer
-from PySide6.QtGui import QGuiApplication, QAction, QActionGroup, QKeySequence
+from PySide6.QtCore import QPoint, Qt, QSettings, QTimer
+from PySide6.QtGui import QAction, QActionGroup, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QStackedWidget,
-    QSizePolicy, QMessageBox, QApplication, QSplitter,
-    QToolBar, QLabel, QScrollArea, QFrame, QToolButton, QComboBox,
+    QSizePolicy, QMessageBox, QApplication, QSplitter, QMenu, QToolButton, QFrame,
+    QScrollArea, QStyle,
 )
 
 from gui import number_format as nf
@@ -28,7 +31,14 @@ from .metrics_chip import MetricsChip
 from .edit_history import EditHistory
 from .log_panel import LogPanel
 from .dialogs import AboutDialog, SettingsDialog
-from .step_sidebar import StepSidebar
+from .command_field import CommandField
+from .line_strip import DEFAULT_HEIGHT, LineStrip
+from .ribbon import RibbonBar
+from .status_bar import StatusBar
+from .step_sidebar import (
+    COLUMN_WIDTH, STATE_DONE, STATE_OUTDATED, STATE_WAITING, STATE_WARNING,
+    STEPS, StepSidebar,
+)
 from .steps.step1_find import Step1Find
 from .steps.step2_section import Step2Section
 from .steps.step3_configure import Step3Configure
@@ -63,41 +73,52 @@ def _replay_tail(log: list, already_replayed: int) -> tuple[list, int]:
     return log[already_replayed:], len(log)
 
 
-def _make_bottom_splitter(log_panel: QWidget, detail: QWidget) -> QSplitter:
-    """The bottom row under the map: log (left) + the shared detail slot.
+# Width of the panel right of the map: a form, or the element table
+FORM_WIDTH = 340
+TABLE_WIDTH = 592
+TABLE_MIN_WIDTH = 440
+PROFILE_HEIGHT = 300
+
+# What the chosen candidate is, said beside its step
+_LEVEL_NOTES = {
+    "level1": "Track as drawn in OSM",
+    "level2": "Without transition curves",
+    "level3": "With transition curves",
+}
+
+
+def _make_splitter(orientation, panes: list, stretch: list, sizes: list) -> QSplitter:
+    """A splitter whose panes never collapse.
 
     Children must be made non-collapsible BEFORE the first setSizes():
     a pane that setSizes() gives 0 px while collapsing is still allowed is
     flagged collapsed, and that flag survives setChildrenCollapsible(False)
     — which is how the profile canvas used to start hidden behind a
-    splitter handle at the right edge."""
-    splitter = QSplitter(Qt.Orientation.Horizontal)
-    splitter.addWidget(log_panel)
-    splitter.addWidget(detail)
-    # Never let a drag collapse either panel to zero (unrecoverable).
+    splitter handle."""
+    splitter = QSplitter(orientation)
+    for pane in panes:
+        splitter.addWidget(pane)
     splitter.setChildrenCollapsible(False)
-    splitter.setStretchFactor(0, 1)
-    splitter.setStretchFactor(1, 3)
-    splitter.setSizes([280, 800])
+    splitter.setHandleWidth(1)
+    for i, factor in enumerate(stretch):
+        splitter.setStretchFactor(i, factor)
+    splitter.setSizes(sizes)
     return splitter
 
 
-class _ToolbarScrollArea(QScrollArea):
-    """Horizontally-scrollable host for the main toolbar (Part C).
+def _scrolling(form: QWidget) -> QScrollArea:
+    """*form* behind a vertical scroll bar that is there only when needed."""
+    area = QScrollArea()
+    area.setWidgetResizable(True)
+    area.setFrameShape(QFrame.Shape.NoFrame)
+    area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    area.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+    area.setWidget(form)
+    return area
 
-    A plain QScrollArea only reacts to wheel events along the axis the
-    wheel itself reports; there's nothing to scroll vertically in a
-    single-row bar, so any wheel tick over it (Shift-held or not) pans the
-    toolbar horizontally instead of doing nothing."""
 
-    def wheelEvent(self, event):
-        delta = event.angleDelta().y() or event.angleDelta().x()
-        if delta:
-            bar = self.horizontalScrollBar()
-            bar.setValue(bar.value() - delta)
-            event.accept()
-        else:
-            super().wheelEvent(event)
+def _count(n: int, one: str, many: str) -> str:
+    return f"{nf.number(n)} {one if n == 1 else many}"
 
 
 class App(QMainWindow):
@@ -162,8 +183,12 @@ class App(QMainWindow):
         self._work_epsg: int        = 32633
         self._current_step: int     = 0
         self._suggested_step: int | None = None
-        self._done_steps: set       = set()
         self._stale: set            = set()
+        # Results the user has already seen that no longer match the alignment.
+        # Narrower than _stale, which a freshly opened project sets as well.
+        self._outdated: set         = set()
+        self._n_cross_sections      = 0
+        self._export_path           = ""
         self._project_path          = None
         self._dirty                 = False
         self._split_pick_target: str | None = None   # "line" | "track" | None
@@ -180,15 +205,13 @@ class App(QMainWindow):
         self._prefs = self._load_prefs()
 
         self._build_layout()
-        self._build_menu()
-        self._build_toolbar()
-        self._finish_menu_toolbar_wiring()
+        self._build_commands()
+        self._build_ribbon()
         self._wire_signals()
         self._connect_scheme_changes()
         self._apply_prefs()
         self._update_title()
-        self._step_label.setText(self._STEP_TIPS[S_FIND][0])
-        self._refresh_nav()
+        self._goto_step(S_FIND)
 
     # ------------------------------------------------------------------
     # Preferences (persisted via QSettings)
@@ -205,9 +228,11 @@ class App(QMainWindow):
             "theme_series":  s.value("theme_series",
                                      design_look.DEFAULT_SERIES_PALETTE, str),
             "font_pt":    int(s.value("font_pt", 9, int)),
-            "show_log":   s.value("show_log", True, bool),
-            "show_toolbar": s.value("show_toolbar", True, bool),
-            "show_metrics_chip": s.value("show_metrics_chip", True, bool),
+            # Keys of their own: the older show_log, show_toolbar and
+            # show_metrics_chip belong to the former layout and stay as they
+            # are for a user who goes back to an older version.
+            "show_log_drawer": s.value("show_log_drawer", False, bool),
+            "show_deviations": s.value("show_deviations", False, bool),
             "show_map_legend": s.value("show_map_legend", True, bool),
             # Req 9b: "type" (Line/Arc/Spiral colours) or "deviation" (green
             # -> yellow -> red heatmap against the project's max-deviation
@@ -261,115 +286,174 @@ class App(QMainWindow):
         # This emits themeChanged, which drives _on_theme_changed below.
         apply_colours(self._prefs["theme_accent"], self._prefs["theme_series"])
         apply_theme_mode(self._prefs["theme_mode"], self._prefs["theme_variant"])
-        self.log_panel.setVisible(self._prefs["show_log"])
+        self.log_panel.setVisible(self._prefs["show_log_drawer"])
         self.map_widget.set_osm_reference_style(
             self._prefs["osm_ref_visible"], self._prefs["osm_ref_color"],
             self._prefs["osm_ref_opacity"])
         self.map_widget.set_legend_visible(self._prefs["show_map_legend"])
         self.map_widget.set_live_drag_preview(self._prefs["live_drag_preview"])
         self.element_table.set_live_preview(self._prefs["live_drag_preview"])
-        combo = getattr(self, "_color_mode_combo", None)
-        if combo is not None:
-            i = combo.findData(self._prefs.get("map_color_mode", "type"))
-            if i >= 0:
-                combo.blockSignals(True)
-                combo.setCurrentIndex(i)
-                combo.blockSignals(False)
-                self.map_widget.set_legend_mode(combo.currentData())
+        self.map_widget.set_legend_mode(self._prefs["map_color_mode"])
 
     # ------------------------------------------------------------------
-    # Layout
+    # Commands
     # ------------------------------------------------------------------
 
-    # ------------------------------------------------------------------
-    # Menu bar
-    # ------------------------------------------------------------------
+    def _command(self, key: str, text: str, icon: str, slot=None, tip: str = "",
+                 shortcut=None, checkable: bool = False, checked: bool = False,
+                 menu: QMenu | None = None) -> QAction:
+        """One command. The ribbon, the header and the command field all use
+        the same action, so its state is the same everywhere."""
+        act = QAction(icons.makeIcon(icon) if icon else QIcon(), text, self)
+        if tip:
+            act.setToolTip(tip)
+        if shortcut is not None:
+            act.setShortcut(shortcut)
+        if checkable:
+            act.setCheckable(True)
+            act.setChecked(checked)
+            if slot is not None:
+                act.toggled.connect(slot)
+        elif slot is not None:
+            act.triggered.connect(lambda _=False: slot())
+        if menu is not None:
+            act.setMenu(menu)
+        self.addAction(act)       # shortcuts work whatever tab is open
+        self._cmd[key] = act
+        self._cmd_icons[key] = icon
+        return act
 
-    def _build_menu(self):
-        mb = self.menuBar()
+    def _build_commands(self):
+        self._cmd: dict[str, QAction] = {}
+        self._cmd_icons: dict[str, str] = {}
+        c, prefs = self._command, self._prefs
 
-        style = self.style()
-        file_menu = mb.addMenu("&File")
-        new_act = QAction(icons.makeIcon("newProject"), "New project", self)
-        new_act.setShortcut("Ctrl+N")
-        new_act.setToolTip(
-            "Start over with a blank project — clears the current "
-            "tracks, alignment and edit history.")
-        new_act.triggered.connect(self._on_new_project)
-        file_menu.addAction(new_act)
-        self._act_file_new = new_act
-        open_act = QAction(icons.makeIcon("open"), "Open project…", self)
-        open_act.setShortcut("Ctrl+O")
-        open_act.setToolTip("Open a saved .coypuf project file.")
-        open_act.triggered.connect(self._on_open_project)
-        file_menu.addAction(open_act)
-        self._act_file_open = open_act
-        file_menu.addSeparator()
-        save_act = QAction(icons.makeIcon("save"), "Save project", self)
-        save_act.setShortcut("Ctrl+S")
-        save_act.setToolTip(
-            "Save tracks, alignment and edit state to the current .coypuf "
-            "file (or prompts for a location the first time).")
-        save_act.triggered.connect(self._on_save_project)
-        file_menu.addAction(save_act)
-        self._act_file_save = save_act
-        saveas_act = QAction("Save project as…", self)
-        saveas_act.setShortcut("Ctrl+Shift+S")
-        saveas_act.triggered.connect(self._on_save_project_as)
-        file_menu.addAction(saveas_act)
-        file_menu.addSeparator()
-        self._recent_menu = file_menu.addMenu("Recent projects")
+        # Undo / Redo are dual-purpose: while the alignment is edited they
+        # drain the edit history first; everywhere else (and once it is
+        # empty) they step through the workflow — see _on_toolbar_back.
+        c("back", "Undo", "undo", self._on_toolbar_back,
+          shortcut=QKeySequence.StandardKey.Undo)
+        c("forward", "Redo", "redo", self._on_toolbar_forward,
+          shortcut=QKeySequence.StandardKey.Redo)
+
+        # Project
+        c("new", "New", "newProject", self._on_new_project,
+          "Start with an empty project.", "Ctrl+N")
+        c("open", "Open…", "open", self._on_open_project,
+          "Open a saved .coypuf project.", "Ctrl+O")
+        self._recent_menu = QMenu(self)
+        self._recent_menu.setToolTipsVisible(True)
+        c("recent", "Recent", "time", tip="Projects opened lately",
+          menu=self._recent_menu)
         self._rebuild_recent_menu()
-        file_menu.addSeparator()
-        quit_act = QAction("Exit", self)
-        quit_act.setShortcut("Alt+F4")
-        quit_act.triggered.connect(self.close)
-        file_menu.addAction(quit_act)
+        c("save", "Save", "save", self._on_save_project,
+          "Save the project to its .coypuf file.", "Ctrl+S")
+        c("save_as", "Save as…", "copy", self._on_save_project_as,
+          "Save the project to another file.", "Ctrl+Shift+S")
+        c("preferences", "Preferences…", "settings", self._open_settings,
+          "Theme, text size, base map key and default values")
+        c("manual", "Manual", "guide", self._open_readme, "Open the README.")
+        c("versions", "New versions", "download", self._open_releases,
+          "Open the list of released versions in the browser.")
+        c("speed", "COYPU Speed", "externalLink", self._open_coypu_repo,
+          "COYPU Speed calculates running times on the exported line. Opens "
+          "its page in the browser.")
+        c("about", "About…", "help", self._open_about, "About COYPU Feeder")
+        c("exit", "Exit", "exit", self.close, "Close COYPU Feeder", "Alt+F4")
 
-        view_menu = mb.addMenu("&View")
-        self._act_show_log = QAction("Show log panel", self, checkable=True)
-        self._act_show_log.setChecked(self._prefs["show_log"])
-        self._act_show_log.toggled.connect(self._on_toggle_log)
-        view_menu.addAction(self._act_show_log)
+        # Line
+        c("find", "Find line", "search", lambda: self._open_find(0),
+          "Find a line by its number, name or OSM relation.")
+        c("find_view", "In view", "viewMap", lambda: self._open_find(1),
+          "Find the lines in the part of the map that is shown.")
+        c("find_cz", "Czech lines", "library", lambda: self._open_find(2),
+          "Pick a line from the list of Czech lines.")
+        for key, text, icon, button in (
+            ("tracks_all", "Select all", "check", "_select_all_btn"),
+            ("tracks_none", "Clear selection", "close", "_clear_sel_btn"),
+            ("tracks_split", "Split on map", "split", "_split_track_btn"),
+            ("tracks_join", "Join tracks", "merge", "_merge_tracks_btn"),
+            ("tracks_remove", "Remove", "delete", "_remove_track_btn"),
+            ("tracks_show", "Highlight", "show", "_highlight_btn"),
+            ("tracks_reset", "Reset colours", "resetLayout", "_reset_hl_btn"),
+        ):
+            source = getattr(self.step2, button)
+            c(key, text, icon, source.click, " ".join(source.toolTip().split()))
+        c("fit", "Whole line", "resetView", self._on_fit_whole_line,
+          "Show the whole line on the map.")
 
-        self._metrics_chip = MetricsChip()
-        self.statusBar().addPermanentWidget(self._metrics_chip)
-        self._act_show_metrics = QAction(
-            "Show deviation metrics", self, checkable=True)
-        self._act_show_metrics.setChecked(self._prefs["show_metrics_chip"])
-        self._act_show_metrics.toggled.connect(self._on_toggle_metrics_chip)
-        view_menu.addAction(self._act_show_metrics)
+        # Alignment
+        c("edit_mode", "Edit mode", "edit", self._on_edit_mode_toggled,
+          "Move the vertices (PI) on the map or add new ones. Without it the "
+          "vertices are locked, the table can be edited in both cases.",
+          checkable=True)
+        c("merge", "Merge curves", "merge",
+          self.element_table.merge_selection,
+          "Replace the curves between the selected elements by one curve. "
+          "Select the first and the last straight of the section first.")
+        c("undo_merge", "Undo merge", "close",
+          self.element_table.undo_selected_merge,
+          "Take back the merge of the selected curve.")
+        c("insert_pi", "Insert vertex", "add", self._on_split_pick_mode,
+          "Click a point on the map to insert a vertex (PI) there. Stays on "
+          "for more points, press again to stop.", checkable=True)
+        c("trim_start", "Trim before", "trimStart",
+          lambda: self.element_table.trim("start"),
+          "Leave out everything before the selected element.")
+        c("trim_end", "Trim after", "trimEnd",
+          lambda: self.element_table.trim("end"),
+          "Leave out everything after the selected element.")
+        c("runs", "Curve runs…", "batch",
+          lambda: self.step5_design.open_window(self.step5_design.runs_window),
+          "Replace runs of curves in the same direction by single curves.")
+        c("transitions", "Transition curves…", "style",
+          lambda: self.step5_design.open_window(
+              self.step5_design.transitions_window),
+          "Lengthen the transition curves of the whole alignment.")
+        c("default", "Default alignment…", "resetLayout",
+          self._on_restore_default,
+          "Take back every edit and return to the alignment of the chosen "
+          "candidate.")
 
-        self._act_show_legend = QAction("Show map legend", self, checkable=True)
-        self._act_show_legend.setChecked(self._prefs["show_map_legend"])
-        self._act_show_legend.toggled.connect(self._on_toggle_map_legend)
-        view_menu.addAction(self._act_show_legend)
+        # View
+        c("base_map", "Base map", "layers", tip="Map under the line",
+          menu=self._build_base_map_menu())
+        c("rail_layer", "Railway layer", "railway",
+          self.map_widget._rail_chk.setChecked,
+          "Railway lines of OpenRailwayMap over the base map",
+          checkable=True, checked=self.map_widget._rail_chk.isChecked())
+        c("cadastre", "Cadastre", "grid",
+          self.map_widget._cadastre_chk.setChecked,
+          "Land register map of ČÚZK, for orientation only. It is drawn only "
+          "when zoomed in close.",
+          checkable=True, checked=self.map_widget._cadastre_chk.isChecked())
+        c("original", "Original track", "showAlignment",
+          tip="How the track from OSM is drawn under the alignment",
+          menu=self._build_original_menu())
+        c("colours", "Alignment colours", "highlight",
+          tip="What the colours of the alignment mean",
+          menu=self._build_colour_menu())
+        c("legend", "Legend", "panel", self._on_toggle_map_legend,
+          "Legend on the map", checkable=True,
+          checked=prefs["show_map_legend"])
+        c("deviations", "Deviations", "measure", self._on_toggle_deviations,
+          "Mean and largest deviation in the status bar", checkable=True,
+          checked=prefs["show_deviations"])
+        c("log", "Log", "report", self._on_toggle_log,
+          "Everything the program has done, under the map", checkable=True,
+          checked=prefs["show_log_drawer"])
+        c("live", "Live preview", "show", self._on_toggle_live_drag_preview,
+          "Change the map while a vertex is dragged or a value is tuned. "
+          "Turn it off when a very long line reacts slowly.", checkable=True,
+          checked=prefs["live_drag_preview"])
+        c("redraw", "Redraw alignment", "run", self._on_redraw_alignment,
+          "Draw the alignment again and bring the table, the map and the "
+          "strip into step.")
+        c("layout", "Default layout", "layout", self._reset_layout,
+          "Put the sizes of the panels back.")
 
-        self._act_live_drag_preview = QAction(
-            "Live preview while editing", self, checkable=True)
-        self._act_live_drag_preview.setChecked(self._prefs["live_drag_preview"])
-        self._act_live_drag_preview.setToolTip(
-            "Update the map continuously while dragging a PI or adjusting a "
-            "radius or transition length, instead of only once you release it/stop "
-            "typing. Turn off on very long alignments if edits feel laggy.")
-        self._act_live_drag_preview.toggled.connect(self._on_toggle_live_drag_preview)
-        view_menu.addAction(self._act_live_drag_preview)
-
-        view_menu.addSeparator()
-        reset_act = QAction("Reset panel layout", self)
-        reset_act.triggered.connect(self._reset_layout)
-        view_menu.addAction(reset_act)
-        self._view_menu = view_menu   # "Show toolbar" is appended once the
-                                       # toolbar itself exists — see _finish_menu_toolbar_wiring
-
-        settings_menu = mb.addMenu("&Settings")
-        self._settings_menu = settings_menu   # anchor for inserting the Edit
-                                               # menu once toolbar actions exist
-        prefs_act = QAction("Preferences…", self)
-        prefs_act.triggered.connect(self._open_settings)
-        settings_menu.addAction(prefs_act)
-
-        theme_menu = settings_menu.addMenu("Theme")
+    def _build_look_menu(self) -> QMenu:
+        menu = QMenu(self)
         self._theme_group = QActionGroup(self)
         self._theme_group.setExclusive(True)
         for label, choice in THEME_CHOICES:
@@ -377,179 +461,118 @@ class App(QMainWindow):
             a.setData(choice)
             a.triggered.connect(lambda _=False, c=choice: self._set_theme(c))
             self._theme_group.addAction(a)
-            theme_menu.addAction(a)
-        theme_menu.addSeparator()
+            menu.addAction(a)
+        menu.addSeparator()
         self._accent_group = self._add_look_menu(
-            theme_menu, "Accent", "theme_accent", ACCENT_CHOICES)
+            menu, "Accent", "theme_accent", ACCENT_CHOICES)
         self._series_group = self._add_look_menu(
-            theme_menu, "Chart colours", "theme_series", SERIES_CHOICES)
+            menu, "Chart colours", "theme_series", SERIES_CHOICES)
         self._sync_look_menu()
+        return menu
 
-        help_menu = mb.addMenu("&Help")
-        about_act = QAction("About COYPU Feeder…", self)
-        about_act.triggered.connect(self._open_about)
-        help_menu.addAction(about_act)
-        readme_act = QAction("Open README", self)
-        readme_act.triggered.connect(self._open_readme)
-        help_menu.addAction(readme_act)
-        rel_act = QAction("Check for updates (Releases)…", self)
-        rel_act.triggered.connect(self._open_releases)
-        help_menu.addAction(rel_act)
+    def _build_base_map_menu(self) -> QMenu:
+        """The same menu opens from the ribbon and from the map."""
+        from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidgetAction
+        from .map_widget import TILE_PROVIDERS
+        menu = QMenu(self)
+        menu.setToolTipsVisible(True)
+        group = QActionGroup(self)
+        providers = []
+        for i, provider in enumerate(TILE_PROVIDERS):
+            a = QAction(provider["label"], self, checkable=True)
+            a.triggered.connect(
+                lambda _=False, k=i: self.map_widget.choose_provider(k))
+            group.addAction(a)
+            menu.addAction(a)
+            providers.append(a)
+        menu.addSeparator()
+        opacity = QWidget()
+        v = QVBoxLayout(opacity)
+        v.setContentsMargins(12, 4, 12, 6)
+        v.setSpacing(2)
+        v.addWidget(QLabel("Opacity of the cadastre"))
+        v.addWidget(self.map_widget._cadastre_opacity_slider)
+        slider_act = QWidgetAction(menu)
+        slider_act.setDefaultWidget(opacity)
+        menu.addAction(slider_act)
+
+        def sync():
+            for i, a in enumerate(providers):
+                available, tip = self.map_widget.provider_state(i)
+                a.setEnabled(available)
+                a.setToolTip(tip)
+                a.setChecked(i == self.map_widget.current_provider())
+        menu.aboutToShow.connect(sync)
+        self._base_map_menu = menu
+        return menu
+
+    def _on_base_map_menu(self, x: float, y: float):
+        """The Base map button on the map asks for the menu at its corner."""
+        self._base_map_menu.popup(
+            self.map_widget.mapToGlobal(QPoint(round(x), round(y))))
+
+    def _build_colour_menu(self) -> QMenu:
+        menu = QMenu(self)
+        group = QActionGroup(self)
+        for label, mode in (("By type of element", "type"),
+                            ("By deviation from OSM", "deviation")):
+            a = QAction(label, self, checkable=True)
+            a.setChecked(self._prefs["map_color_mode"] == mode)
+            a.triggered.connect(lambda _=False, m=mode: self._set_color_mode(m))
+            group.addAction(a)
+            menu.addAction(a)
+        return menu
 
     # ------------------------------------------------------------------
-    # Toolbar — step navigation + file + quick edit actions
+    # Ribbon
     # ------------------------------------------------------------------
 
-    def _build_toolbar(self):
-        from PySide6.QtCore import QSize
-        tb = QToolBar("Main", self)
-        tb.setObjectName("MainToolbar")
-        tb.setMovable(False)
-        # Compact two-row buttons (icon above text) — denser than the
-        # previous single-row icon-beside-text layout.
-        tb.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
-        tb.setIconSize(QSize(18, 18))
-        self._toolbar = tb
+    _RIBBON = (
+        ("project", "Project", (
+            "new", "open", "recent", "save", "save_as", None, "preferences",
+            None, "manual", "versions", "speed", "about", None, "exit")),
+        ("line", "Line", (
+            "find", "find_view", "find_cz", None, "tracks_all", "tracks_none",
+            None, "tracks_split", "tracks_join", "tracks_remove", None,
+            "tracks_show", "tracks_reset", "fit")),
+        ("alignment", "Alignment", (
+            "edit_mode", None, "merge", "undo_merge", "insert_pi", None,
+            "trim_start", "trim_end", None, "runs", "transitions", None,
+            "default")),
+        ("view", "View", (
+            "base_map", "rail_layer", "cadastre", "original", "colours", None,
+            "legend", "deviations", "log", "live", None, "redraw", "layout")),
+    )
 
-        style = self.style()
+    # The tab that opens with a step. Other steps leave the open one alone.
+    _STEP_TABS = {S_FIND: "line", S_SELECT: "line", S_DESIGN: "alignment"}
 
-        brand = QLabel("COYPU Feeder")
-        brand.setObjectName("brandLabel")
-        brand.setToolTip(
-            "COYPU Feeder — converts OSM tracks into "
-            "LandXML alignments without kinks for COYPU.")
-        tb.addWidget(brand)
-        tb.addSeparator()
+    def _build_ribbon(self):
+        self.command_field = CommandField(self)
+        self.command_field.entries_provider = self._command_entries
+        self.command_field.chainage_requested.connect(self._on_chainage_picked)
+        self.command_field.nothing_found.connect(
+            lambda text: self.statusBar().showMessage(
+                f"Nothing found for “{text}”."))
+        look = QToolButton()
+        look.setText("Appearance")
+        look.setToolTip("Theme, accent and chart colours")
+        look.setMenu(self._build_look_menu())
+        self._look_button = look
+        self.ribbon = RibbonBar(self.command_field, look,
+                                (self._cmd["back"], self._cmd["forward"]))
+        for key, title, commands in self._RIBBON:
+            page = self.ribbon.addPage(key, title)
+            for name in commands:
+                if name is None:
+                    page.addSeparator()
+                else:
+                    page.addAction(self._cmd[name])
+        self.ribbon.orderFocus()
+        self._central_layout.insertWidget(0, self.ribbon)
 
-        # Undo / Redo are dual-purpose: inside Refine/Consolidate they drain
-        # the edit-history stack first; everywhere else (and once history is
-        # empty) they fall back to ordinary step navigation — see
-        # _on_toolbar_back/_on_toolbar_forward and _refresh_nav's dynamic
-        # tooltip. Always labelled Undo/Redo since step navigation is also
-        # freely reachable from the sidebar.
-        self._act_back = QAction(icons.makeIcon("undo"), "Undo", self)
-        self._act_back.setToolTip("Go to the previous step")
-        self._act_back.setShortcut(QKeySequence.StandardKey.Undo)   # Ctrl+Z
-        self._act_back.triggered.connect(self._on_toolbar_back)
-        tb.addAction(self._act_back)
-
-        self._act_forward = QAction(icons.makeIcon("redo"), "Redo", self)
-        self._act_forward.setToolTip("Go to the next suggested step")
-        self._act_forward.setShortcut(QKeySequence.StandardKey.Redo)  # Ctrl+Y
-        self._act_forward.triggered.connect(self._on_toolbar_forward)
-        tb.addAction(self._act_forward)
-
-        self._step_label = QLabel("")
-        self._step_label.setProperty("stepName", True)
-        self._step_label.setToolTip("The wizard step currently shown.")
-        tb.addWidget(self._step_label)
-
-        tb.addSeparator()
-        tb.addAction(self._act_file_new)
-        tb.addAction(self._act_file_open)
-        tb.addAction(self._act_file_save)
-        # These three are self-explanatory even icon-only — saves width for
-        # the domain-specific actions that need their text label.
-        for _act in (self._act_file_new, self._act_file_open, self._act_file_save):
-            _btn = tb.widgetForAction(_act)
-            if _btn is not None:
-                _btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
-
-        tb.addSeparator()
-        self._act_show_alignment = QAction(
-            icons.makeIcon("showAlignment"), "Show alignment", self)
-        self._act_show_alignment.setToolTip(
-            "Re-draw the edited alignment and PI overlay on the map.")
-        self._act_show_alignment.triggered.connect(
-            lambda: self.element_table.show_alignment_requested.emit())
-        tb.addAction(self._act_show_alignment)
-
-        self._act_merge_selection = QAction(
-            icons.makeIcon("merge"), "Merge selection", self)
-        self._act_merge_selection.setToolTip(
-            "Replace the curves of the selected rows by one curve (select rows spanning\n"
-            "two or more curves in the element table first).")
-        self._act_merge_selection.triggered.connect(
-            lambda: self.element_table._on_merge_range())
-        tb.addAction(self._act_merge_selection)
-
-        self._act_undo_merge = QAction(
-            icons.makeIcon("undo"), "Undo merge", self)
-        self._act_undo_merge.setToolTip(
-            "Undo the merge for the selected curve (select its row first).")
-        self._act_undo_merge.triggered.connect(
-            lambda: self.element_table.undo_selected_merge())
-        tb.addAction(self._act_undo_merge)
-
-        self._act_restore_default = QAction(
-            icons.makeIcon("resetLayout"), "Restore default", self)
-        self._act_restore_default.setToolTip(
-            "Discard every edit made in Refine/Consolidate and return to\n"
-            "the freshly-fitted alignment for the selected candidate.")
-        self._act_restore_default.triggered.connect(self._on_restore_default)
-        tb.addAction(self._act_restore_default)
-
-        tb.addSeparator()
-        self._act_edit_mode = QAction(icons.makeIcon("edit"), "Edit mode", self)
-        self._act_edit_mode.setCheckable(True)
-        self._act_edit_mode.setToolTip(
-            "Default mode keeps the tangent polygon locked (radius, transition curve,\n"
-            "merge, omit, split and delete all still work). Edit mode also\n"
-            "lets you drag PI markers on the map to reshape the alignment.")
-        self._act_edit_mode.toggled.connect(self._on_edit_mode_toggled)
-        tb.addAction(self._act_edit_mode)
-
-        tb.addSeparator()
-        self._build_original_appearance_action(tb, style)
-
-        # Map settings (Part J): owned/wired by MapWidget itself, laid out
-        # here instead of a separate row above the map.
-        tb.addSeparator()
-        map_label = QLabel("Map:")
-        map_label.setToolTip("Base map, overlays and layer opacity.")
-        tb.addWidget(map_label)
-        self.map_widget._provider_combo.setToolTip("Base map tile provider.")
-        tb.addWidget(self.map_widget._provider_combo)
-        self.map_widget._rail_chk.setToolTip(
-            "Overlay OSM railway lines on the base map.")
-        tb.addWidget(self.map_widget._rail_chk)
-        self.map_widget._cadastre_chk.setToolTip(
-            "Overlay the ČÚZK cadastre (land-register) map layer.")
-        tb.addWidget(self.map_widget._cadastre_chk)
-        self.map_widget._cadastre_opacity_slider.setToolTip(
-            "Cadastre layer opacity.")
-        tb.addWidget(self.map_widget._cadastre_opacity_slider)
-
-        # Req 9b: alignment colour mode — element type (default) or a
-        # deviation-from-baseline heatmap.
-        self._color_mode_combo = QComboBox()
-        self._color_mode_combo.addItem("Colour: type", "type")
-        self._color_mode_combo.addItem("Colour: deviation", "deviation")
-        self._color_mode_combo.setToolTip(
-            "How the alignment is coloured on the map.\n"
-            "Type: Line / Arc / Spiral, as usual.\n"
-            "Deviation: green -> yellow -> red heatmap against the "
-            "project's max-deviation tolerance — quickly spot the worst-\n"
-            "fitting sections of a long alignment."
-        )
-        self._color_mode_combo.currentIndexChanged.connect(
-            self._on_color_mode_changed)
-        tb.addWidget(self._color_mode_combo)
-
-        tb.addSeparator()
-        self._act_coypu_repo = QAction(
-            icons.makeIcon("externalLink"), "COYPU Speed", self)
-        self._act_coypu_repo.setToolTip(
-            "COYPU is a separate railway design application this Feeder "
-            "exports for — open its GitHub repository.")
-        self._act_coypu_repo.triggered.connect(self._open_coypu_repo)
-        tb.addAction(self._act_coypu_repo)
-
-        self._mount_toolbar_scroll(tb)
-
-        # Back routing: each step's OWN back handler (some do overlay
-        # cleanup) keyed by the step it goes back FROM — mirrors exactly
-        # what that step's in-page "← Back" button does.
+        # Where Back leads: each step's OWN way back (some clean up what they
+        # drew) keyed by the step it goes back FROM.
         self._toolbar_back_map = {
             S_SELECT:      lambda: self._goto_step(S_FIND),
             S_CONFIG:      lambda: self._goto_step(S_SELECT),
@@ -561,102 +584,42 @@ class App(QMainWindow):
             S_EXPORT:      lambda: self._goto_step(S_VERTICAL),
         }
 
-    def _mount_toolbar_scroll(self, tb: QToolBar):
-        """Host `tb` in a horizontally-scrollable row instead of
-        QMainWindow's native toolbar area (see _build_layout). A QScrollArea
-        with `setWidgetResizable(False)` never shrinks its child below its
-        natural size, so the toolbar's own internal overflow-chevron logic
-        (which only kicks in when it's GIVEN less width than it wants) never
-        triggers — the overflow becomes scrollable instead of hidden behind
-        a bare "»" button. Small `<`/`>` buttons flank the scroll area,
-        shown only while there's something to scroll to."""
-        row = QWidget()
-        row.setObjectName("MainToolbarRow")
-        row_l = QHBoxLayout(row)
-        row_l.setContentsMargins(0, 0, 0, 0)
-        row_l.setSpacing(0)
+    def _command_entries(self) -> list:
+        """What the command field can find right now."""
+        entries = []
+        for act in self._cmd.values():
+            if act.isEnabled() and act.menu() is None:
+                entries.append((act.text(), act.trigger))
+        locked = self._step_reasons()
+        for i, (_num, label) in enumerate(STEPS):
+            if i not in locked:
+                entries.append((f"Step: {label}",
+                                lambda k=i: self._on_step_clicked(k)))
+        for st in self._stations:
+            entries.append((f"{st.name}, km {nf.number(st.chainage_m / 1000.0, 3)}",
+                            lambda s=st.chainage_m: self._on_chainage_picked(s)))
+        return entries
 
-        left_arrow = QToolButton()
-        left_arrow.setObjectName("ToolbarScrollArrow")
-        left_arrow.setArrowType(Qt.ArrowType.LeftArrow)
-        left_arrow.setAutoRepeat(True)
-        left_arrow.setFixedWidth(16)
-        left_arrow.setVisible(False)
+    def _open_find(self, tab: int):
+        self._goto_step(S_FIND)
+        self.step1._tabs.setCurrentIndex(tab)
 
-        right_arrow = QToolButton()
-        right_arrow.setObjectName("ToolbarScrollArrow")
-        right_arrow.setArrowType(Qt.ArrowType.RightArrow)
-        right_arrow.setAutoRepeat(True)
-        right_arrow.setFixedWidth(16)
-        right_arrow.setVisible(False)
+    def _on_fit_whole_line(self):
+        if self._elements:
+            self.map_widget.fly_to_alignment()
+            self.line_strip.show_whole()
+        else:
+            self._on_fit_to_tracks()
 
-        scroll = _ToolbarScrollArea(self)
-        scroll.setObjectName("MainToolbarScroll")
-        scroll.setWidget(tb)
-        scroll.setWidgetResizable(False)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setFixedHeight(tb.sizeHint().height())
+    def _on_step_clicked(self, idx: int):
+        # Going back to the candidates shows them on the map again, whichever
+        # way the user takes.
+        if idx == S_CANDIDATES and self._current_step >= S_DESIGN:
+            self._on_refine_back()
+        else:
+            self._goto_step(idx)
 
-        bar = scroll.horizontalScrollBar()
-        step = 120
-
-        def _update_arrows(*_):
-            overflow = bar.maximum() > 0
-            left_arrow.setVisible(overflow)
-            right_arrow.setVisible(overflow)
-
-        left_arrow.clicked.connect(lambda: bar.setValue(bar.value() - step))
-        right_arrow.clicked.connect(lambda: bar.setValue(bar.value() + step))
-        bar.rangeChanged.connect(_update_arrows)
-
-        row_l.addWidget(left_arrow)
-        row_l.addWidget(scroll, 1)
-        row_l.addWidget(right_arrow)
-
-        self._toolbar_scroll = scroll
-        self._toolbar_row = row
-        self._central_layout.insertWidget(0, row)
-
-    def _finish_menu_toolbar_wiring(self):
-        """
-        A handful of menu entries mirror toolbar actions or control the
-        toolbar itself, so they can only be wired up once `_build_toolbar`
-        has run (it depends on `_build_menu`'s File actions, so it always
-        runs second — this is the follow-up third step).
-        """
-        mb = self.menuBar()
-
-        # "&Edit" — mirrors the toolbar's domain-specific actions using the
-        # SAME QAction objects, so enabled/checked state stays in sync
-        # automatically wherever they appear. Inserted before Settings
-        # (rather than appended after Help via addMenu) for a conventional
-        # File/View/Edit/Settings/Help ordering.
-        from PySide6.QtWidgets import QMenu
-        edit_menu = QMenu("&Edit", self)
-        mb.insertMenu(self._settings_menu.menuAction(), edit_menu)
-        for act in (self._act_show_alignment, self._act_merge_selection,
-                   self._act_undo_merge, self._act_restore_default,
-                   self._act_edit_mode, self._act_original_appearance):
-            edit_menu.addAction(act)
-
-        # "Show toolbar" — the toolbar is now a plain widget row (Part C's
-        # scrollable host, not QMainWindow's native toolbar area), so there's
-        # no ready-made toggleViewAction(); mirror the exact same
-        # checkable-action + _prefs["show_toolbar"] pattern by hand instead.
-        self._act_show_toolbar = QAction("Show toolbar", self, checkable=True)
-        self._act_show_toolbar.setChecked(self._prefs["show_toolbar"])
-        self._toolbar_row.setVisible(self._prefs["show_toolbar"])
-        self._act_show_toolbar.toggled.connect(self._on_toggle_toolbar)
-        self._view_menu.addAction(self._act_show_toolbar)
-
-    def _on_toggle_toolbar(self, on: bool):
-        self._prefs["show_toolbar"] = bool(on)
-        self._toolbar_row.setVisible(on)
-        self._save_prefs()
-
-    def _build_original_appearance_action(self, tb, style):
+    def _build_original_menu(self) -> QMenu:
         """
         Part E: a small popover (visible / opacity / colour) controlling the
         original (OSM reference) alignment overlay. Applied to the map via
@@ -664,15 +627,10 @@ class App(QMainWindow):
         and persisted in `_prefs` like the theme settings.
         """
         from PySide6.QtWidgets import (
-            QMenu, QWidgetAction, QCheckBox, QSlider, QPushButton, QLabel,
+            QWidgetAction, QCheckBox, QSlider, QPushButton, QLabel,
         )
         from PySide6.QtGui import QColor
         from gui.palette import contrast_text
-
-        act = QAction(icons.makeIcon("layers"), "Original…", self)
-        act.setToolTip(
-            "Visibility, opacity and colour of the original OSM alignment\n"
-            "overlay (the dashed reference line).")
 
         panel = QWidget()
         v = QVBoxLayout(panel)
@@ -729,12 +687,7 @@ class App(QMainWindow):
         wa = QWidgetAction(menu)
         wa.setDefaultWidget(panel)
         menu.addAction(wa)
-        act.setMenu(menu)
-        tb.addAction(act)
-        btn = tb.widgetForAction(act)
-        if btn is not None:
-            btn.setPopupMode(btn.ToolButtonPopupMode.InstantPopup)
-        self._act_original_appearance = act
+        return menu
 
     def _history_push(self, label: str):
         """Called by the element table just before it mutates the PI model —
@@ -1101,28 +1054,33 @@ class App(QMainWindow):
         msg = f"{verb}: {label}." if label else f"{verb} last edit."
         self.log_panel.log(msg, "info")
 
-    def _refresh_toolbar_edit_actions(self):
+    def _refresh_commands(self):
+        """Offer the commands that make sense for the step and the selection."""
         et = self.element_table
-        in_edit_step = self._current_step == S_DESIGN
-        self._act_show_alignment.setEnabled(
-            in_edit_step and self._pi_model is not None)
-        self._act_merge_selection.setEnabled(
-            in_edit_step and et._selected_pi_range() is not None)
-        self._act_undo_merge.setEnabled(
-            in_edit_step and et.selected_merge_pi() is not None)
-        self._act_edit_mode.setEnabled(
-            in_edit_step and self._pi_model is not None)
-        self._act_restore_default.setEnabled(
-            in_edit_step and self._pi_model is not None
-            and self._refine_baseline is not None)
+        editing = self._current_step == S_DESIGN and self._pi_model is not None
+        single = editing and et._selected_single_element() is not None
+        selecting = self._current_step == S_SELECT and bool(self._tracks)
+        for key, on in (
+            ("edit_mode", editing),
+            ("merge", editing and et._selected_pi_range() is not None),
+            ("undo_merge", editing and et.selected_merge_pi() is not None),
+            ("insert_pi", editing),
+            ("trim_start", single), ("trim_end", single),
+            ("runs", editing), ("transitions", editing),
+            ("default", editing and self._refine_baseline is not None),
+            ("redraw", bool(self._elements)),
+            ("fit", bool(self._elements or self._tracks)),
+            *((key, selecting) for key in self._cmd if key.startswith("tracks_")),
+        ):
+            self._cmd[key].setEnabled(bool(on))
 
     def _on_toggle_log(self, on: bool):
-        self._prefs["show_log"] = bool(on)
+        self._prefs["show_log_drawer"] = bool(on)
         self.log_panel.setVisible(on)
         self._save_prefs()
 
-    def _on_toggle_metrics_chip(self, on: bool):
-        self._prefs["show_metrics_chip"] = bool(on)
+    def _on_toggle_deviations(self, on: bool):
+        self._prefs["show_deviations"] = bool(on)
         self._save_prefs()
         self._update_metrics_chip()
 
@@ -1131,8 +1089,7 @@ class App(QMainWindow):
         self._save_prefs()
         self.map_widget.set_legend_visible(on)
 
-    def _on_color_mode_changed(self, _index: int):
-        mode = self._color_mode_combo.currentData() or "type"
+    def _set_color_mode(self, mode: str):
         self._prefs["map_color_mode"] = mode
         self._save_prefs()
         self.map_widget.set_legend_mode(mode)
@@ -1146,10 +1103,11 @@ class App(QMainWindow):
         self.element_table.set_live_preview(on)
 
     def _reset_layout(self):
-        self._map_splitter.setSizes([460, 300])
-        self._bottom_splitter.setSizes([280, 800])
-        if not self.log_panel.isVisible():
-            self._act_show_log.setChecked(True)
+        self._strip_heights = {}
+        self._side_width = TABLE_WIDTH
+        self._map_column.setSizes([460, 220, 160])
+        self._apply_side_width(self._current_step)
+        self._show_strip_page(force=True)
         self.log_panel.log("Panel layout reset.", "info")
 
     def _add_look_menu(self, menu, title: str, key: str, choices) -> QActionGroup:
@@ -1197,7 +1155,7 @@ class App(QMainWindow):
             self._apply_prefs()
             self._store_carto_api_key(dlg.basemap_api_key())
             # keep the menu toggles in sync
-            self._act_show_log.setChecked(self._prefs["show_log"])
+            self._cmd["log"].setChecked(self._prefs["show_log_drawer"])
             self._sync_look_menu()
             self.log_panel.log("Preferences updated.", "info")
 
@@ -1261,6 +1219,15 @@ class App(QMainWindow):
                 else "Untitled project")
         star = "*" if getattr(self, "_dirty", False) else ""
         self.setWindowTitle(f"{star}{name} — COYPU Feeder")
+        shown = (os.path.splitext(name)[0] if self._project_path
+                 else self._line_name() or name)
+        self.ribbon.setProjectName(shown)
+        self.statusBar().set_saved(not getattr(self, "_dirty", False))
+
+    def _line_name(self) -> str:
+        """The name the tracks were found under."""
+        track = next(iter(self._selected_tracks or self._tracks), None)
+        return str(getattr(track, "name", "") or "")
 
     def _rebuild_recent_menu(self):
         self._recent_menu.clear()
@@ -1371,7 +1338,6 @@ class App(QMainWindow):
 
     def _load_project(self, path: str):
         from project_io import load_project
-        from geometry.candidates import metrics_from_stats
         import os
         if not os.path.exists(path):
             QMessageBox.warning(self, "Not found", f"File no longer exists:\n{path}")
@@ -1396,6 +1362,7 @@ class App(QMainWindow):
         self._stations        = st["stations"]
         self._profile         = st.get("profile")
         self._project_path    = path
+        self.statusBar().set_crs(self._work_epsg)
         if st.get("version_warning"):
             self.log_panel.log(st["version_warning"], "warn")
         self._refine_baseline = self._make_baseline(self._pi_model)
@@ -1415,14 +1382,14 @@ class App(QMainWindow):
                 "the raw OSM track is shown, and it isn't interactive. Re-run "
                 "Candidates for this section to rebuild the alignment.", "warn")
         if self._elements:
-            metrics = metrics_from_stats(
-                getattr(self._pi_model, "last_stats", {}) or {}, self._elements)
             self.element_table.prepare(
                 self._pi_model, self._elements,
-                check_interval=self._settings.get("check_interval", 5.0))
+                check_interval=self._settings.get("check_interval", 5.0),
+                limit=self._limit())
             self.step5_design.bind(self._pi_model)
-            self.step5_design.set_elements(self._elements, metrics)
-            self._render_elements_on_map(self._elements, fit_view=True)
+            self.step5_design.set_elements(self._elements)
+            self._render_elements_on_map(self._elements)
+            self._fly_once_laid_out()
             self._show_pi_overlay(self._pi_model)
             if self._pi_model is None:
                 # Level 1 (raw) — no PI model to read live stats from; the
@@ -1439,6 +1406,7 @@ class App(QMainWindow):
         self.step6_stations.set_stations(self._stations,
                                          rules=st.get("station_rules"))
         self._mark_stale()
+        self._outdated.clear()      # what the file holds belongs together
         self._set_dirty(False)
         self._push_recent(path)
         n_pi = len(self._pi_model.pis) if self._pi_model else 0
@@ -1458,90 +1426,115 @@ class App(QMainWindow):
         outer = QVBoxLayout(central)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
-        # _build_toolbar (runs after this) inserts the toolbar's scrollable
-        # row at index 0 — kept as a real full-width row in the central
-        # widget's own layout, not QMainWindow's native toolbar area, so it
-        # can be given a QScrollArea instead of being clipped behind Qt's
-        # native "»" overflow chevron when actions don't fit the window.
-        self._central_layout = outer
+        self._central_layout = outer      # _build_ribbon puts the ribbon on top
 
-        body = QWidget()
-        h = QHBoxLayout(body)
-        h.setContentsMargins(0, 0, 0, 0)
-        h.setSpacing(0)
-        outer.addWidget(body, 1)
+        self.setStatusBar(StatusBar())
+        self._metrics_chip = MetricsChip()
+        self.statusBar().insertPermanentWidget(0, self._metrics_chip)
 
         self.sidebar = StepSidebar()
-        self.sidebar.setFixedWidth(200)
-        h.addWidget(self.sidebar)
+        self.sidebar.setFixedWidth(COLUMN_WIDTH)
+        line = QFrame()
+        line.setProperty("ribbonSeparator", True)
+        line.setFixedWidth(1)
 
+        # The map, under it the stations table (Step 6 only, its columns do
+        # not fit into the form of the step) and the log when it is wanted.
         self.map_widget = MapWidget()
         self.map_widget.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
-        )
-
-        # Map above; bottom half = log (left) + one shared detail slot
-        # (right). The slot is a stack: the element table, the stations
-        # table (Step 6) or the profile canvas (Step 8) — one page at a
-        # time (see _bottom_page), all sharing the same width, so a width
-        # the user dragged carries over from step to step.
-        self.element_table = ElementTableDock()
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.map_widget.setMinimumSize(300, 160)
+        self._detail_panel = QWidget()
+        detail = QVBoxLayout(self._detail_panel)
+        detail.setContentsMargins(0, 0, 0, 0)
+        self._detail_panel.setVisible(False)
         self.log_panel = LogPanel()
-        self.log_panel.setMinimumWidth(220)
-        self.profile_canvas = ProfileCanvas()
+        self.log_panel.setMinimumHeight(90)
+        self._map_column = _make_splitter(
+            Qt.Orientation.Vertical,
+            [self.map_widget, self._detail_panel, self.log_panel],
+            [5, 2, 1], [460, 220, 160])
 
-        self._detail_stack = QStackedWidget()
-        self._detail_stack.setMinimumWidth(460)
-        self._detail_stack.addWidget(self.element_table)
-        self._detail_stack.addWidget(self.profile_canvas)
-        self._detail_stack.setVisible(False)
-
-        self._bottom_splitter = _make_bottom_splitter(
-            self.log_panel, self._detail_stack)
-
-        self.map_widget.setMinimumHeight(200)
-        self._bottom_splitter.setMinimumHeight(90)
-
-        self._map_splitter = QSplitter(Qt.Orientation.Vertical)
-        self._map_splitter.addWidget(self.map_widget)
-        self._map_splitter.addWidget(self._bottom_splitter)
-        self._map_splitter.setStretchFactor(0, 5)
-        self._map_splitter.setStretchFactor(1, 4)
-        self._map_splitter.setChildrenCollapsible(False)
-        self._map_splitter.setSizes([460, 300])
-        h.addWidget(self._map_splitter, stretch=1)
-
+        self.element_table = ElementTableDock()
         self.stack = QStackedWidget()
-        self.stack.setFixedWidth(340)
-
+        self.stack.setObjectName("sidePanel")
         self.step1              = Step1Find()
         self.step2              = Step2Section()
         self.step3              = Step3Configure(defaults=self._prefs)
         self.step4_candidates   = Step4Candidates()
         self.step5_design       = Step5Design()          # step 5 in the UI
+        self.step5_design.set_table(self.element_table)
         self.step6_stations     = Step6Stations()        # step 6 in the UI
         self.step6_crosssec     = Step6CrossSection()    # step 7 in the UI
         self.step8_vertical     = Step8Vertical()        # step 8 in the UI
         self.step7_export       = Step7Export()          # step 9 in the UI
 
-        self.stack.addWidget(self.step1)              # S_FIND
-        self.stack.addWidget(self.step2)              # S_SELECT
-        self.stack.addWidget(self.step3)              # S_CONFIG
-        self.stack.addWidget(self.step4_candidates)   # S_CANDIDATES
-        self.stack.addWidget(self.step5_design)       # S_DESIGN
-        self.stack.addWidget(self.step6_stations)     # S_STATIONS
-        self.stack.addWidget(self.step6_crosssec)     # S_CROSSSEC
-        self.stack.addWidget(self.step8_vertical)     # S_VERTICAL
-        self.stack.addWidget(self.step7_export)       # S_EXPORT
+        # In the order of the steps, S_FIND … S_EXPORT
+        self._step_panels = [
+            self.step1, self.step2, self.step3, self.step4_candidates,
+            self.step5_design, self.step6_stations, self.step6_crosssec,
+            self.step8_vertical, self.step7_export]
+        for panel in self._step_panels:
+            # The table scrolls by itself, a form scrolls when the window is low
+            self.stack.addWidget(panel if panel is self.step5_design
+                                 else _scrolling(panel))
+        detail.addWidget(self.step6_stations.table_panel())
 
-        # The stations table is built by Step 6 but lives in the wide
-        # bottom slot — the 340 px step panel cannot fit its columns.
-        self._detail_stack.addWidget(self.step6_stations.table_panel())
+        self._side_splitter = _make_splitter(
+            Qt.Orientation.Horizontal, [self._map_column, self.stack],
+            [1, 0], [800, FORM_WIDTH])
+        self._side_width = TABLE_WIDTH    # of the element table, the user can drag it
 
-        h.addWidget(self.stack)
+        body = QWidget()
+        h = QHBoxLayout(body)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(0)
+        h.addWidget(self.sidebar)
+        h.addWidget(line)
+        h.addWidget(self._side_splitter, 1)
+
+        # Along the whole width: the strip, or the profile in its own step
+        self.line_strip = LineStrip()
+        self.profile_canvas = ProfileCanvas()
+        self._strip_stack = QStackedWidget()
+        self._strip_stack.addWidget(self.line_strip)
+        self._strip_stack.addWidget(self.profile_canvas)
+        self._strip_heights: dict = {}
+        self._main_splitter = _make_splitter(
+            Qt.Orientation.Vertical, [body, self._strip_stack],
+            [1, 0], [560, DEFAULT_HEIGHT])
+        self._strip_stack.setVisible(False)
+        outer.addWidget(self._main_splitter, 1)
+
         self.statusBar().showMessage(
-            "Ready. Search for a railway or use 'In view' after zooming in."
-        )
+            "Search for a line, or zoom in and use In view.")
+
+    def _form_width(self) -> int:
+        """One width for all forms, so that the map keeps its place between
+        the steps: the widest form decides, with room for a scroll bar."""
+        needed = max(panel.minimumSizeHint().width()
+                     for panel in self._step_panels
+                     if panel is not self.step5_design)
+        bar = self.style().pixelMetric(
+            QStyle.PixelMetric.PM_ScrollBarExtent)
+        return max(FORM_WIDTH, needed + bar + 2)
+
+    def _apply_side_width(self, idx: int):
+        """The forms have one width. The element table is wide and the user
+        can drag it, that width is kept for the next visit."""
+        if idx == S_DESIGN:
+            if self.stack.minimumWidth() == TABLE_MIN_WIDTH:
+                self._side_width = max(TABLE_MIN_WIDTH, self.stack.width())
+            self.stack.setMinimumWidth(TABLE_MIN_WIDTH)
+            self.stack.setMaximumWidth(16777215)
+            width = self._side_width
+        else:
+            if self.stack.minimumWidth() == TABLE_MIN_WIDTH:
+                self._side_width = self.stack.width()
+            width = self._form_width()
+            self.stack.setFixedWidth(width)
+        whole = self._side_splitter.width()
+        self._side_splitter.setSizes([max(1, whole - width - 1), width])
 
     # ------------------------------------------------------------------
     # Signal wiring
@@ -1549,7 +1542,7 @@ class App(QMainWindow):
 
     def _wire_signals(self):
         # Sidebar back-navigation
-        self.sidebar.step_clicked.connect(self._goto_step)
+        self.sidebar.step_clicked.connect(self._on_step_clicked)
 
         # Map JS errors → status bar
         self.map_widget.js_error.connect(
@@ -1585,7 +1578,7 @@ class App(QMainWindow):
 
         # Step 5 (Refine & Consolidate) → done / back / model edits / highlight
         self.step5_design.design_done.connect(self._on_design_done)
-        self.step5_design.back_requested.connect(self._on_refine_back)
+        self.element_table.accept_requested.connect(self.step5_design.accept)
         self.step5_design.model_changed.connect(
             self._on_consolidation_model_changed)
         self.step5_design.log_message.connect(self.log_panel.log)
@@ -1600,11 +1593,13 @@ class App(QMainWindow):
         self.element_table.preview_changed.connect(self._on_radius_spiral_preview)
         self.element_table.elements_selected.connect(self._on_element_rows_selected)
         self.element_table.log_message.connect(self.log_panel.log)
-        self.element_table.show_alignment_requested.connect(
-            self._on_show_alignment_clicked)
-        self.element_table.sync_parameters_requested.connect(
-            self._on_sync_parameters)
-        self.element_table.split_pick_mode.connect(self._on_split_pick_mode)
+        self.element_table.selection_changed.connect(self._refresh_commands)
+        self.element_table.check_count_changed.connect(
+            self.statusBar().set_check_count)
+        self.statusBar().check_clicked.connect(self._on_show_elements_to_check)
+        self.log_panel.logged.connect(self.statusBar().show_logged)
+        self.line_strip.chainage_picked.connect(self._on_chainage_picked)
+        self.map_widget.base_map_menu_requested.connect(self._on_base_map_menu)
         self.element_table.on_before_edit = self._history_push
         self.element_table.on_edit_failed = self._edit_history.discard_last_push
         self.map_widget.split_point_clicked.connect(self._on_split_point_clicked)
@@ -1679,42 +1674,29 @@ class App(QMainWindow):
         icons.iconFactory.applyTheme()
         self._retint_action_icons()
 
-        for w in (getattr(self, "sidebar", None), self.element_table,
-                  getattr(self, "profile_canvas", None),
-                  self.log_panel, self.map_widget):
+        self.ribbon.applyTheme()
+        for w in (self.sidebar, self.element_table, self.profile_canvas,
+                  self.line_strip, self.log_panel, self.map_widget):
             fn = getattr(w, "applyTheme", None)
             if fn is not None:
                 fn(dark, tokens)
-        for i in range(self.stack.count()):
-            fn = getattr(self.stack.widget(i), "applyTheme", None)
+        for panel in self._step_panels:
+            fn = getattr(panel, "applyTheme", None)
             if fn is not None:
                 fn(dark, tokens)
 
     def _retint_action_icons(self):
         """Re-fetch every QAction icon from the refreshed factory."""
-        for attr, name in (
-            ("_act_back",            "undo"),
-            ("_act_forward",         "redo"),
-            ("_act_file_new",        "newProject"),
-            ("_act_file_open",       "open"),
-            ("_act_file_save",       "save"),
-            ("_act_show_alignment",  "showAlignment"),
-            ("_act_merge_selection", "merge"),
-            ("_act_undo_merge",      "undo"),
-            ("_act_restore_default", "resetLayout"),
-            ("_act_edit_mode",       "edit"),
-            ("_act_coypu_repo",      "externalLink"),
-        ):
-            act = getattr(self, attr, None)
-            if act is not None:
-                act.setIcon(icons.makeIcon(name))
+        for key, act in self._cmd.items():
+            if self._cmd_icons.get(key):
+                act.setIcon(icons.makeIcon(self._cmd_icons[key]))
 
     # ------------------------------------------------------------------
     # Step transitions
     # ------------------------------------------------------------------
 
     _STEP_TIPS = {
-        S_FIND: ("Step 1 — Find railway", [
+        S_FIND: ("Step 1 — Find line", [
             "Search by line number, name or OSM relation ID,",
             "or zoom the map and use 'In view'.",
         ]),
@@ -1722,7 +1704,7 @@ class App(QMainWindow):
             "Tick the tracks that belong to your section;",
             "click a row to highlight it on the map.",
         ]),
-        S_CONFIG: ("Step 3 — Configure", [
+        S_CONFIG: ("Step 3 — Settings", [
             "Max deviation = PI extraction tolerance;",
             "transition length applies to Level 3.",
         ]),
@@ -1730,22 +1712,21 @@ class App(QMainWindow):
             "Three levels are computed; point at a card to highlight",
             "its line on the map, then select one.",
         ]),
-        S_DESIGN: ("Step 5 — Refine and consolidate", [
+        S_DESIGN: ("Step 5 — Edit alignment", [
             "Edit the radius or the transition length in the table; the map updates live.",
-            "Click elements on the map to select rows; Ctrl+click multi-selects.",
-            "Select the first and the last straight, then 'Merge PI range'.",
-            "Short straights between curves offer 'Join curves'.",
-            "'Consolidate curve runs' replaces runs of same-direction curves",
-            "joined by short straights with one transition curve – circular curve – transition curve",
-            "curve — most runs are already auto-merged during fitting.",
-            "'Show alignment' re-draws everything after a map reload.",
+            "Click an element in the table, on the map or in the strip to select it; Ctrl+click adds more.",
+            "Select the first and the last straight, then 'Merge curves'.",
+            "Short straights between curves offer 'Join curves' under the table.",
+            "'Curve runs' replaces runs of same-direction curves joined by short straights",
+            "with one curve that has transition curves; most runs are merged already.",
+            "'Redraw alignment' draws everything again after a map reload.",
         ]),
         S_STATIONS: ("Step 6 — Stations", [
             "Auto-detect stations from OSM, place on map, or add rows.",
             "Municipality & population fills in where each stop lies (Sp rule).",
             "COYPU's stops CSV is written next to the LandXML.",
         ]),
-        S_CROSSSEC: ("Step 7 — Cross-section", [
+        S_CROSSSEC: ("Step 7 — Cross-sections", [
             "Optional terrain cross-slope check at perpendicular offsets.",
         ]),
         S_VERTICAL: ("Step 8 — Vertical alignment", [
@@ -1789,27 +1770,26 @@ class App(QMainWindow):
     def _refresh_nav(self):
         reasons = self._step_reasons()
         available = {i for i in range(N_STEPS) if i not in reasons}
-        done = set(self._done_steps) & available
         suggested = None
         for i in range(self._current_step + 1, N_STEPS):
             if i in available:
                 suggested = i
                 break
-        self.sidebar.set_states(available, done, suggested, reasons)
+        self.sidebar.set_states(available, self._step_results(), reasons)
         self._suggested_step = suggested
         in_edit_step = self._current_step == S_DESIGN
         can_undo = in_edit_step and self._edit_history.can_undo()
         can_redo = in_edit_step and self._edit_history.can_redo()
-        self._act_back.setEnabled(
+        self._cmd["back"].setEnabled(
             can_undo or self._current_step in self._toolbar_back_map)
-        self._act_back.setToolTip(
+        self._cmd["back"].setToolTip(
             f"Undo: {self._edit_history.peek_undo_label()}" if can_undo
             else "Go to the previous step")
-        self._act_forward.setEnabled(can_redo or suggested is not None)
-        self._act_forward.setToolTip(
+        self._cmd["forward"].setEnabled(can_redo or suggested is not None)
+        self._cmd["forward"].setToolTip(
             f"Redo: {self._edit_history.peek_redo_label()}" if can_redo
             else "Go to the next suggested step")
-        self._refresh_toolbar_edit_actions()
+        self._refresh_commands()
 
     def _goto_step(self, idx: int):
         changed_step = idx != self._current_step
@@ -1825,17 +1805,17 @@ class App(QMainWindow):
         # taxing every pan/zoom repaint.
         if idx < S_CROSSSEC and self._current_step >= S_CROSSSEC:
             self.map_widget.clear_cross_section()
+        if self._current_step == S_CANDIDATES and idx > S_CANDIDATES:
+            self.map_widget.clear_candidates()
         self._current_step = idx
-        self._done_steps.add(idx)
         self.stack.setCurrentIndex(idx)
         self.sidebar.set_step(idx)
-        # The table/stats matter more than which step is being viewed once
-        # there's a real alignment to inspect — the wizard sidebar remains
-        # free, advisory-only navigation (see CLAUDE.md).
-        page = self._bottom_page(idx)
-        self._detail_stack.setVisible(page is not None)
-        if page is not None:
-            self._detail_stack.setCurrentWidget(page)
+        self._detail_panel.setVisible(idx == S_STATIONS)
+        self._apply_side_width(idx)
+        self._show_strip_page()
+        tab = self._STEP_TABS.get(idx)
+        if tab and changed_step:
+            self.ribbon.setCurrentPage(tab)
         if changed_step:
             self._deactivate_all_tools()   # also disarms map dragging/pick modes
             self._sync_profile_link(idx)
@@ -1844,7 +1824,6 @@ class App(QMainWindow):
         tip = self._STEP_TIPS.get(idx)
         if tip:
             self.log_panel.log_step(tip[0], tip[1])
-            self._step_label.setText(tip[0])
         self._refresh_nav()
 
     # ------------------------------------------------------------------
@@ -1894,16 +1873,168 @@ class App(QMainWindow):
         if self._current_step == S_VERTICAL:
             self.profile_canvas.set_cursor_station(s)
 
-    def _bottom_page(self, idx: int):
-        """The page the bottom detail slot shows on step *idx* (None hides
-        the slot, leaving the log the whole row): the profile in its own
-        step, the stations table in its own, otherwise the element table
-        once there is a PI model to inspect."""
+    # ------------------------------------------------------------------
+    # Strip along the line
+    # ------------------------------------------------------------------
+
+    def _strip_page(self, idx: int):
+        """What stands under the map on step *idx*: the profile in its own
+        step, otherwise the strip of the alignment once there is one. None
+        leaves the room to the map."""
         if idx == S_VERTICAL:
             return self.profile_canvas
-        if idx == S_STATIONS:
-            return self.step6_stations.table_panel()
-        return self.element_table if self._pi_model is not None else None
+        return self.line_strip if self._elements else None
+
+    def _show_strip_page(self, force: bool = False):
+        page = self._strip_page(self._current_step)
+        shown = (self._strip_stack.currentWidget()
+                 if not self._strip_stack.isHidden() else None)
+        if page is shown and not force:
+            return
+        if shown is not None and not force:
+            self._strip_heights[shown] = self._strip_stack.height()
+        self._strip_stack.setVisible(page is not None)
+        if page is None:
+            return
+        self._strip_stack.setCurrentWidget(page)
+        default = PROFILE_HEIGHT if page is self.profile_canvas else DEFAULT_HEIGHT
+        whole = self._main_splitter.height()
+        # In a low window the workflow and the map need the room more
+        height = self._strip_heights.get(page) or min(default, max(150, whole * 3 // 10))
+        # A pane that was hidden takes its size only after it is laid out
+        QTimer.singleShot(0, self, lambda: self._main_splitter.setSizes(
+            [max(1, whole - height - 1), height]))
+
+    def _refresh_strip(self):
+        """Hand the strip the alignment as it is now. Nothing is computed,
+        the deviations are the ones the last rebuild measured."""
+        model = self._pi_model
+        self.line_strip.set_alignment(
+            self._elements, getattr(model, "last_stats", None),
+            getattr(model, "chainages_ref", None),
+            self._limit() if self._elements else None)
+        self._show_strip_page()
+
+    def _limit(self) -> float:
+        """Largest deviation the project allows [m]."""
+        return float(self._settings.get("max_deviation", 1.0) or 1.0)
+
+    def _on_chainage_picked(self, s: float):
+        """A place on the line picked in the strip or typed in the header."""
+        if not self._elements:
+            self.statusBar().showMessage("There is no alignment to go to yet.")
+            return
+        i = self.line_strip.element_at(s)
+        self.line_strip.set_cursor(s)
+        self.element_table.select_element(self._elements[i].get("element_id"))
+        self._place_map_cursor()
+
+    def _fly_once_laid_out(self):
+        """Show the whole line after the panels around the map have taken
+        their sizes, the page learns its new size a moment later."""
+        QTimer.singleShot(200, self, self.map_widget.fly_to_alignment)
+
+    def _move_cursor_to(self, element_ids: list):
+        """Keep the cursor on the selected element: in its middle, unless it
+        already stands somewhere on it."""
+        wanted = set(element_ids)
+        el = next((e for e in self._elements if e.get("element_id") in wanted), None)
+        if el is None:
+            return
+        start, length = float(el.get("sta_start", 0.0)), float(el.get("length", 0.0))
+        s = self.line_strip.cursor_chainage()
+        if s is None or not start <= s <= start + length:
+            self.line_strip.set_cursor(start + length / 2.0)
+        self._place_map_cursor()
+
+    def _place_map_cursor(self):
+        """The dot on the map at the chainage of the cursor. In the vertical
+        alignment the dot belongs to the profile."""
+        s = self.line_strip.cursor_chainage()
+        if s is None or self._current_step == S_VERTICAL or not self._elements:
+            return
+        from geometry.alignment import reconstruct_alignment_per_element
+        from geometry.projection import projected_to_wgs84
+        el = self._elements[self.line_strip.element_at(s)]
+        length = max(1e-6, float(el.get("length", 0.0)))
+        try:
+            _el, pts = reconstruct_alignment_per_element(
+                [el], sample_interval=max(1.0, length / 400.0))[0]
+            part = (s - float(el.get("sta_start", 0.0))) / length
+            k = round(min(1.0, max(0.0, part)) * (len(pts) - 1))
+            lat, lon = projected_to_wgs84([tuple(pts[k][:2])], self._work_epsg)[0]
+        except Exception as exc:
+            self.log_panel.log(f"The point cannot be shown on the map: {exc}", "warn")
+            return
+        self.map_widget.set_track_cursor(lat, lon)
+
+    def _show_worst_point(self):
+        """A warning sign on the map where the alignment is farthest from the
+        OSM track, once it is over the limit."""
+        import numpy as np
+        from geometry.projection import projected_to_wgs84
+        model = self._pi_model
+        stats = getattr(model, "last_stats", None) or {}
+        dist = np.asarray(stats.get("point_dist", ()), dtype=float)
+        limit = self._limit()
+        if (not len(dist) or len(dist) != len(model.xy_ref)
+                or float(dist.max()) <= limit):
+            self.map_widget.show_worst_point(None)
+            return
+        k = int(np.argmax(dist))
+        latlon = projected_to_wgs84([tuple(model.xy_ref[k])], self._work_epsg)[0]
+        self.map_widget.show_worst_point(
+            latlon, f"{nf.number(float(dist[k]), 2)} m from the OSM track, "
+                    f"limit {nf.number(limit, 2)} m")
+
+    def _on_show_elements_to_check(self):
+        from .element_table import FILTER_CHECK
+        self._goto_step(S_DESIGN)
+        self.element_table.set_filter(FILTER_CHECK)
+
+    # ------------------------------------------------------------------
+    # Results of the steps, shown in the workflow
+    # ------------------------------------------------------------------
+
+    def _step_results(self) -> dict:
+        """{step: (sign, what it gave)}"""
+        wait, done = STATE_WAITING, STATE_DONE
+        r = {S_FIND: (wait, "Not chosen yet"), S_SELECT: (wait, ""),
+             S_CONFIG: (wait, ""), S_CANDIDATES: (wait, ""),
+             S_DESIGN: (wait, ""), S_STATIONS: (wait, "No stations yet"),
+             S_CROSSSEC: (wait, "Optional"),
+             S_VERTICAL: (wait, "Not calculated yet"),
+             S_EXPORT: (wait, "Not created yet")}
+        if self._tracks:
+            r[S_FIND] = (done, self._line_name()
+                         or _count(len(self._tracks), "track", "tracks"))
+        if self._selected_tracks:
+            points = sum(len(t.nodes) for t in self._selected_tracks)
+            r[S_SELECT] = (done, _count(len(self._selected_tracks), "track", "tracks")
+                           + ", " + _count(points, "point", "points"))
+        if self._settings:
+            r[S_CONFIG] = (done, f"Deviation up to {nf.number(self._limit(), 2)} m")
+        if self._elements:
+            r[S_CANDIDATES] = (done, _LEVEL_NOTES.get(self._level, "Chosen"))
+            text = _count(len(self._elements), "element", "elements")
+            over = self.element_table.check_count()
+            if over:
+                text += f", {nf.number(over)} to check"
+            r[S_DESIGN] = (STATE_WARNING if over else done, text)
+        if self._stations:
+            r[S_STATIONS] = (done, _count(len(self._stations), "stop", "stations and stops"))
+        if self._n_cross_sections:
+            r[S_CROSSSEC] = (done, _count(self._n_cross_sections, "section", "sections"))
+        pvis = getattr(self._profile, "pvis", None)
+        if pvis:
+            r[S_VERTICAL] = (done, _count(len(pvis), "vertex", "vertices"))
+        if self._export_path:
+            import os
+            r[S_EXPORT] = (done, os.path.basename(self._export_path))
+        for i in self._outdated:
+            if r[i][0] == done:
+                r[i] = (STATE_OUTDATED, "Out of date, " + r[i][1])
+        return r
 
     # Steps whose map view is expected to show the interactive per-element
     # alignment (hover/click/highlight bindings) rather than tracks/
@@ -1950,6 +2081,7 @@ class App(QMainWindow):
     def _mark_stale(self):
         """The alignment changed — downstream steps must re-read it."""
         self._stale.update(self._DOWNSTREAM)
+        self._outdated.update(self._DOWNSTREAM)
         self._chainage_lookup = None
         self._set_dirty(True)
 
@@ -1974,6 +2106,7 @@ class App(QMainWindow):
             elif idx == S_EXPORT:
                 self._prepare_export()
             self._stale.discard(idx)
+            self._outdated.discard(idx)
             self.log_panel.log(
                 f"Step {idx + 1} refreshed from the edited alignment "
                 f"({len(self._elements)} elements).", "info")
@@ -2199,6 +2332,7 @@ class App(QMainWindow):
         # The user chooses the output CRS in Step 6 just before exporting.
         work_epsg = auto_utm_epsg(self._selected_tracks[0].nodes)
         self._work_epsg = work_epsg
+        self.statusBar().set_crs(work_epsg)
 
         xy_list        = []
         chainages_list = []
@@ -2294,7 +2428,7 @@ class App(QMainWindow):
               f"{len(segments)} segments ({n_line} straights, {n_arc} circular curves, {n_spiral} transition curves); "
               f"merged_pts={len(merged) if merged else 0}")
         if segments:
-            self.map_widget.show_alignment_segmented(segments)
+            self.map_widget.show_alignment_segmented(segments, fit_view=False)
         elif merged:
             self.map_widget.show_alignment([[list(pt) for pt in merged]])
 
@@ -2302,6 +2436,7 @@ class App(QMainWindow):
         self.element_table.prepare(
             self._pi_model, self._elements,
             check_interval=self._settings.get("check_interval", 5.0),
+            limit=self._limit(),
         )
         self._show_pi_overlay(self._pi_model)
         self._update_metrics_chip()
@@ -2311,6 +2446,7 @@ class App(QMainWindow):
             f"{n_spiral} transition curves. Point at one to see its values."
         )
         self._goto_step(S_DESIGN)
+        self._fly_once_laid_out()
 
     def _on_candidates_back(self):
         """Go back from Candidates to Configure — clear overlays."""
@@ -2329,10 +2465,10 @@ class App(QMainWindow):
         computed (e.g. element_table's `rebuilt` signal) — reuse it instead
         of recomputing via `metrics_from_stats`, which used to run a second,
         redundant O(N_elements) heading-jump scan on every single edit."""
-        chip = getattr(self, "_metrics_chip", None)
-        if chip is None:
-            return
-        if not self._prefs.get("show_metrics_chip", True):
+        self._refresh_strip()
+        self._show_worst_point()
+        chip = self._metrics_chip
+        if not self._prefs["show_deviations"]:
             chip.clear()
             return
         if self._pi_model is not None:
@@ -2343,7 +2479,7 @@ class App(QMainWindow):
             xy_ref = getattr(self._pi_model, "xy_ref", None)
             n_points = len(xy_ref) if xy_ref is not None else 0
             chip.set_metrics(metrics, n_points=n_points, level=self._level,
-                             limit=float(self._settings.get("max_deviation", 1.0) or 1.0))
+                             limit=self._limit())
         elif self._elements and self._level1_metrics is not None:
             chip.set_metrics(self._level1_metrics, level=self._level)
         else:
@@ -2571,7 +2707,7 @@ class App(QMainWindow):
         self._elements = list(elements)
         self._mark_stale()
         self._refresh_nav()
-        self.step5_design.set_elements(elements, metrics)
+        self.step5_design.set_elements(elements)
         self._render_elements_on_map(elements, splice=splice)
         self._show_pi_overlay(self.element_table._model)
         self._update_metrics_chip(metrics)
@@ -2608,7 +2744,8 @@ class App(QMainWindow):
         # pan=False for the table's re-push after an edit: restoring the
         # glow must never drag the camera away from what is being edited.
         self.map_widget.highlight_elements(element_ids, pan=pan)
-        self._refresh_toolbar_edit_actions()
+        self._move_cursor_to(element_ids)
+        self._refresh_commands()
 
     def _on_step2_tracks_changed(self, tracks: list):
         """Step 2 split/merged/removed a track — the input data itself
@@ -2662,10 +2799,10 @@ class App(QMainWindow):
         these tools, never leaves another one stuck armed with its map
         click-mode flag still live (each tool's own `toggled` handler does
         the actual disarming once its button flips back to unchecked)."""
-        if keep != "edit" and self._act_edit_mode.isChecked():
-            self._act_edit_mode.setChecked(False)
-        if keep != "split" and self.element_table._pick_split_btn.isChecked():
-            self.element_table._pick_split_btn.setChecked(False)
+        if keep != "edit" and self._cmd["edit_mode"].isChecked():
+            self._cmd["edit_mode"].setChecked(False)
+        if keep != "split" and self._cmd["insert_pi"].isChecked():
+            self._cmd["insert_pi"].setChecked(False)
         if keep != "split" and self.step2._split_track_btn.isChecked():
             self.step2._split_track_btn.setChecked(False)
         if keep != "station" and self.step6_stations._place_btn.isChecked():
@@ -2679,33 +2816,24 @@ class App(QMainWindow):
         xy = wgs84_to_projected([(lat, lon)], self._work_epsg)[0]
         self.element_table.insert_pi_at_xy(xy)
 
-    def _on_show_alignment_clicked(self):
-        """Re-draw the edited alignment + PI overlay (e.g. after map reload)."""
+    def _on_redraw_alignment(self):
+        """Draw everything about the alignment again and bring the table, the
+        map and the strip back in step — after a map reload, or whenever an
+        edit left one of them behind."""
         elements = self._elements or self.element_table.current_elements()
         if not elements:
             self.log_panel.log("No alignment to show yet.", "warn")
             return
         self._render_elements_on_map(elements, fit_view=True)
-        self._show_pi_overlay(self._pi_model)
-        self.log_panel.log("Alignment re-drawn on the map.", "ok")
-
-    def _on_sync_parameters(self):
-        """""Sync" button (Part 2B): force a full table↔map↔metrics resync
-        on demand — covers any edit path that left the halo/table/metrics
-        chip momentarily out of step with the model (e.g. a fast-path table
-        update that didn't re-emit the selection)."""
-        elements = self._elements or self.element_table.current_elements()
-        if not elements:
-            self.log_panel.log("No alignment to sync yet.", "warn")
-            return
-        self._render_elements_on_map(elements)
+        self.map_widget.invalidate_pi_overlay()
         self._show_pi_overlay(self._pi_model)
         self.element_table._on_selection(reemit=True)   # re-push the halo
         self._update_metrics_chip()
-        self.log_panel.log("Table, map and metrics resynced.", "ok")
+        self.log_panel.log("Alignment drawn again.", "ok")
 
     def _on_refine_back(self):
         """Go back from Refine to Candidates — restore all candidate overlays."""
+        self.map_widget.clear_track_cursor()
         self.map_widget.clear_alignment()
         self.map_widget.clear_pi_overlay()
         # Re-emit candidate overlays if available
@@ -2757,8 +2885,9 @@ class App(QMainWindow):
         # Rebind the element table to the (structurally changed) model
         self.element_table.prepare(
             self._pi_model, self._elements,
-            check_interval=self._settings.get("check_interval", 5.0))
-        self.step5_design.set_elements(self._elements, metrics)
+            check_interval=self._settings.get("check_interval", 5.0),
+            limit=self._limit())
+        self.step5_design.set_elements(self._elements)
         if moved_pi is not None:
             splice = self._pi_model.last_splice
         if render_map:
@@ -2787,6 +2916,9 @@ class App(QMainWindow):
             if s.latlon and (s.latlon[0] or s.latlon[1])
         ]
         self.map_widget.show_stations(payload)
+        self._outdated.discard(S_STATIONS)
+        self.line_strip.set_stations([(s.chainage_m, s.name) for s in stations])
+        self._refresh_nav()
 
     def _on_stations_done(self, stations: list):
         self._stations = stations
@@ -2807,7 +2939,8 @@ class App(QMainWindow):
         # results may be [] if the step was skipped
         self._prepare_vertical()
         self._stale.discard(S_VERTICAL)
-        n = len(results)
+        n = self._n_cross_sections = len(results)
+        self._outdated.discard(S_CROSSSEC)
         msg = (
             f"Cross-section: {n} stations analysed. Now build the "
             "vertical alignment."
@@ -2847,6 +2980,7 @@ class App(QMainWindow):
         mutates the shared profile in place, so only the export has to
         re-read it — the vertical step itself is already current."""
         self._stale.add(S_EXPORT)
+        self._outdated.add(S_EXPORT)
         self._set_dirty(True)
 
     def _on_profile_confirmed(self, profile):
@@ -2871,6 +3005,9 @@ class App(QMainWindow):
 
     def _on_export_finished(self, filepath: str, work_epsg: int):
         # alignment_ready signal from step6 already triggered map display
+        self._export_path = filepath
+        self._outdated.discard(S_EXPORT)
+        self._refresh_nav()
         self.statusBar().showMessage(
             f"Export complete (EPSG:{work_epsg}) — alignment shown on map. {filepath}"
         )
@@ -2894,8 +3031,10 @@ class App(QMainWindow):
         self._chainage_lookup    = None
         self._xy_list            = []
         self._chainages_list     = []
-        self._done_steps         = set()
         self._stale              = set()
+        self._outdated           = set()
+        self._n_cross_sections   = 0
+        self._export_path        = ""
         self._edit_history.clear()
         self._refine_baseline    = None
         self.map_widget.clear_all()   # clears tracks + osmRef + alignment + candidates + cross-section + PI/stations
@@ -2905,6 +3044,9 @@ class App(QMainWindow):
         self.profile_canvas.clear()
         self.step5_design.reset()
         self.sidebar.reset()
+        self.line_strip.clear()
+        self.statusBar().set_crs(None)
+        self.map_widget.clear_track_cursor()
         self._update_metrics_chip()
         self._goto_step(S_FIND)
         self.statusBar().showMessage(

@@ -23,15 +23,53 @@
   .aln-tip b { color: var(--accent); }
   .aln-tip span { color: var(--muted); }
 
-  .legend-box { padding: 8px 10px; line-height: 1.6; }
+  .legend-box { padding: 4px 10px; line-height: 1.6; display: flex; flex-wrap: wrap;
+                column-gap: 16px; }
   .legend-row { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
   .legend-swatch {
-    display: inline-block; width: 16px; height: 3px; border-radius: 1.5px;
+    display: inline-block; width: 16px; height: 3px;
     flex: 0 0 auto;
   }
   .legend-swatch-dashed {
     background: none; height: 0; border-top: 3px dashed; width: 16px;
   }
+  .legend-swatch-diamond {
+    background: var(--panel); width: 7px; height: 7px; border: 2px solid;
+    transform: rotate(45deg); margin: 0 3px;
+  }
+  /* Controls on the map: buttons of the manual in the colours of its ground */
+  .map-tools { display: flex; gap: 6px; }
+  .map-tools button {
+    display: flex; align-items: center; gap: 6px; height: 30px; min-width: 30px;
+    padding: 0 6px; box-sizing: border-box; cursor: pointer;
+    background: var(--panel); color: var(--fg); border: 1px solid var(--border);
+    border-radius: 3px; font-family: var(--font); font-size: var(--label);
+  }
+  .map-tools button:hover { background: var(--hover); }
+  .map-tools button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .map-tools svg { width: 18px; height: 18px; display: block; }
+  .map-north { color: var(--fg); font-family: var(--font); font-size: var(--note);
+               font-weight: 600; text-align: center; line-height: 1.1;
+               text-shadow: 0 0 3px var(--panel), 0 0 3px var(--panel); }
+  .map-north svg { width: 14px; height: 20px; display: block; margin: 0 auto; }
+  .leaflet-control-scale-line {
+    background: var(--panel); color: var(--fg); border-color: var(--fg);
+    font-family: var(--font); font-size: var(--note); text-shadow: none;
+  }
+  .leaflet-container .leaflet-control-attribution {
+    background: var(--panel); color: var(--muted); font-family: var(--font);
+  }
+  .leaflet-container .leaflet-control-attribution a { color: var(--accent); }
+  .leaflet-tooltip.st-name {
+    background: none; border: none; box-shadow: none; padding: 0 4px;
+    color: var(--fg); font-family: var(--font); font-size: var(--note);
+    text-shadow: 0 0 2px var(--panel), 0 0 2px var(--panel), 0 0 3px var(--panel),
+                 0 0 3px var(--panel);
+  }
+  .leaflet-tooltip.st-name::before { display: none; }
+  .worst-sign svg { width: 20px; height: 20px; display: block; color: var(--warn);
+                    filter: drop-shadow(0 0 1px var(--panel)); }
+
   .legend-label { color: var(--fg); font-size: var(--note); }
 
   /* PI edit-mode markers (Part H): hover "bounce" invites interaction;
@@ -92,7 +130,7 @@
    per-pane canvas renderer instead of one SVG DOM node per polyline —
    tracks, candidates, the OSM reference and stations used to be SVG. */
 var map = L.map('map', {
-  zoomControl: true, fadeAnimation: false, markerZoomAnimation: true,
+  zoomControl: false, fadeAnimation: false, markerZoomAnimation: true,
   preferCanvas: true,
 }).setView([50.05, 14.42], 7);
 
@@ -122,6 +160,14 @@ map.getPane('cursorPane').style.pointerEvents  = 'none';
    blink/pop). 2.0 keeps a couple of extra viewports' worth rendered so that
    edge is essentially never on screen, at the cost of a larger offscreen
    canvas — negligible next to the per-element draw cost this already pays. */
+// Whole zoom steps can leave a line at half the size its pane allows, so the
+// view of the whole line may stop at a half step. The wheel and the + and −
+// controls stay on whole steps, where the tiles are sharp.
+function _flyToWhole(bounds, options) {
+  map.options.zoomSnap = 0.5;
+  try { map.flyToBounds(bounds, options); }
+  finally { map.options.zoomSnap = 1; }
+}
 var _alnRenderer  = L.canvas({ pane: 'alignmentPane',     padding: 2.0 });
 var _glowRenderer = L.canvas({ pane: 'alignmentGlowPane', padding: 2.0 });
 var _csRenderer   = L.canvas({ pane: 'crossSectionPane',  padding: 2.0 });
@@ -140,6 +186,72 @@ var _csRenderer   = L.canvas({ pane: 'crossSectionPane',  padding: 2.0 });
 var _piRenderer      = L.svg({ pane: 'piPane' });
 var _stationRenderer = L.svg({ pane: 'stationPane' });
 var _cursorRenderer  = L.svg({ pane: 'cursorPane' });
+
+/* ── Controls ───────────────────────────────────────────────────
+   The icons are files of the shared look, fetched once from the local server.
+   They are inlined, so they take the colour of the text around them. */
+function _icon(host, name) {
+  fetch('icons/' + name + '.svg').then(function(r) { return r.ok ? r.text() : ''; })
+    .then(function(svg) { host.innerHTML = svg; });
+}
+
+function _toolButton(row, name, title, label, onClick) {
+  var b = L.DomUtil.create('button', '', row);
+  b.type = 'button';
+  b.title = title;
+  b.setAttribute('aria-label', title);
+  _icon(L.DomUtil.create('span', '', b), name);
+  if (label) L.DomUtil.create('span', '', b).textContent = label;
+  L.DomEvent.on(b, 'click', function() { onClick(b); });
+  return b;
+}
+
+function showWholeLine() {
+  if (alignmentLayers.length) flyToAlignment(); else flyToTracks();
+}
+
+var MapTools = L.Control.extend({
+  options: {position: 'topleft'},
+  onAdd: function() {
+    var row = L.DomUtil.create('div', 'map-tools leaflet-control');
+    _toolButton(row, 'add', 'Zoom in', '', function() { map.zoomIn(); });
+    _toolButton(row, 'remove', 'Zoom out', '', function() { map.zoomOut(); });
+    _toolButton(row, 'fit', 'Show the whole line', '', showWholeLine);
+    _toolButton(row, 'layers', 'Choose the map under the line', 'Base map', function(b) {
+      var box = b.getBoundingClientRect();
+      if (backend && backend.on_base_map_menu) backend.on_base_map_menu(box.left, box.bottom + 2);
+    });
+    L.DomEvent.disableClickPropagation(row);
+    L.DomEvent.disableScrollPropagation(row);
+    return row;
+  }
+});
+new MapTools().addTo(map);
+
+var North = L.Control.extend({
+  options: {position: 'topright'},
+  onAdd: function() {
+    var box = L.DomUtil.create('div', 'map-north');
+    box.title = 'North';
+    box.innerHTML = '<svg viewBox="0 0 14 20"><path fill="currentColor" ' +
+                    'd="M7 0l6 19-6-4-6 4z"/></svg>N';
+    return box;
+  }
+});
+new North().addTo(map);
+L.control.scale({position: 'bottomleft', imperial: false, maxWidth: 120}).addTo(map);
+map.attributionControl.setPrefix(false);
+
+/* A vertex of the tangent polygon is a diamond, a station a circle, so the two
+   are told apart without colours. Drawn by the SVG renderer like the circle. */
+var DiamondMarker = L.CircleMarker.extend({
+  _updatePath: function() {
+    var p = this._point, r = this._radius;
+    this._renderer._setPath(this, this._empty() ? 'M0 0' :
+      'M' + p.x + ' ' + (p.y - r) + 'l' + r + ' ' + r + 'l' + (-r) + ' ' + r +
+      'l' + (-r) + ' ' + (-r) + 'z');
+  }
+});
 
 var baseLayer       = null;
 var railOverlay     = null;
@@ -411,7 +523,7 @@ function setPageTheme(theme) {
   }
 }
 
-/* ── Map legend (bottom-left) ────────────────────────────────────
+/* ── Map legend (bottom right) ────────────────────────────────────
    Entries come from gui/palette.py's LEGEND_ENTRIES, pushed alongside the
    colours themselves so the swatches can never drift out of sync with what
    is actually drawn (Line/Arc/Spiral hues + the OSM-reference dash style). */
@@ -422,7 +534,10 @@ var _legendVisible = true;
 function _buildLegendHtml(entries) {
   var rows = (entries || []).map(function(e) {
     var swatch;
-    if (e.dashed) {
+    if (e.shape === 'diamond') {
+      swatch = '<span class="legend-swatch legend-swatch-diamond" ' +
+               'style="border-color:' + e.color + ';"></span>';
+    } else if (e.dashed) {
       swatch = '<span class="legend-swatch legend-swatch-dashed" ' +
                'style="border-top-color:' + e.color + ';"></span>';
     } else {
@@ -440,7 +555,7 @@ function setLegend(entries, visible) {
   if (_legendControl) { map.removeControl(_legendControl); _legendControl = null; }
   if (!_legendVisible || !_legendEntries.length) { return; }
   var Legend = L.Control.extend({
-    options: { position: 'bottomleft' },
+    options: { position: 'bottomright' },
     onAdd: function() {
       var div = L.DomUtil.create('div');
       div.innerHTML = _buildLegendHtml(_legendEntries);
@@ -626,7 +741,7 @@ function showAlignmentSegmented(segments, fitView) {
   _rebuildSegIndex();
   _recomputeHighlighted();
   if (all.length && fitView)
-    try { map.flyToBounds(L.latLngBounds(all), {padding:[30,30], duration:0.8}); } catch(e){}
+    try { _flyToWhole(L.latLngBounds(all), {padding:[50,60], duration:0.8}); } catch(e){}
 }
 
 function _segGeomEqual(entry, seg) {
@@ -1067,8 +1182,8 @@ function showPIOverlay(payload) {
       piLayers.push(mk);
       return;
     }
-    mk = L.circleMarker(pi.latlon, {
-      radius: 5, color: omitted ? MAP_COLORS.piOmitted : MAP_COLORS.piBorder, weight: 2,
+    mk = new DiamondMarker(pi.latlon, {
+      radius: 6, color: omitted ? MAP_COLORS.piOmitted : MAP_COLORS.piBorder, weight: 2,
       fillColor: omitted ? 'transparent' : MAP_COLORS.piFill,
       fillOpacity: omitted ? 0.0 : 0.9, pane: 'piPane', renderer: _piRenderer,
     }).addTo(map);
@@ -1139,6 +1254,7 @@ function updatePITangents(tangents, polygon) {
 }
 
 function clearPIOverlay() {
+  showWorstPoint(null);
   _removePILayers();
   _ghostDragging = null;
   _lastPIPayload = null;
@@ -1156,20 +1272,79 @@ function setPIEditMode(on) {
 }
 
 /* ── Station markers + click-to-place mode ─────────────────────── */
+/* Names stand on the map while there are few enough of them to be read. */
+var MAX_STATION_NAMES = 30;
+
 function showStations(stations) {
   clearStations();
+  var named = (stations || []).length <= MAX_STATION_NAMES;
   (stations || []).forEach(function(s) {
     var mk = L.circleMarker(s.latlon, {
       radius: 7, color: MAP_COLORS.stationBorder, weight: 2,
       fillColor: MAP_COLORS.stationFill, fillOpacity: 0.95, pane: 'stationPane',
       renderer: _stationRenderer,
     }).addTo(map);
-    mk.bindTooltip((s.name || "?") +
-                   " · km " + _num(s.km || 0, 3),
-                   {direction: 'top', permanent: false, className: 'aln-tip'});
+    if (named) {
+      mk.bindTooltip(s.name || "?", {direction: 'top', permanent: true, offset: [0, -4],
+                                     className: 'st-name'});
+    } else {
+      mk.bindTooltip((s.name || "?") + " · km " + _num(s.km || 0, 3),
+                     {direction: 'top', className: 'aln-tip'});
+    }
+    mk._named = named;
     stationLayers.push(mk);
   });
+  _placeStationNames();
 }
+
+/* ── The place farthest from the OSM track, when over the limit ── */
+var _worstMarker = null;
+function showWorstPoint(latlon, text) {
+  if (_worstMarker) { map.removeLayer(_worstMarker); _worstMarker = null; }
+  if (!latlon) return;
+  _worstMarker = L.marker(latlon, {
+    pane: 'stationPane', keyboard: false,
+    icon: L.divIcon({className: 'worst-sign', iconSize: [20, 20], iconAnchor: [-6, 24]})
+  }).addTo(map);
+  _icon(_worstMarker.getElement(), 'signs/warning');
+  var tip = document.createElement('span');
+  tip.textContent = text || '';
+  _worstMarker.bindTooltip(tip, {direction: 'top', offset: [16, -22], className: 'aln-tip'});
+}
+
+/* Put each name on the side where it covers neither another name nor a station.
+   A name with no such side is left out until the map is zoomed in. */
+function _placeStationNames() {
+  var frame = map.getContainer().getBoundingClientRect(), taken = [];
+  stationLayers.forEach(function(mk) {
+    var p = map.latLngToContainerPoint(mk.getLatLng());
+    taken.push({left: frame.left + p.x - 7, right: frame.left + p.x + 7,
+                top: frame.top + p.y - 7, bottom: frame.top + p.y + 7});
+  });
+  function free(box) {
+    return box.left >= frame.left && box.right <= frame.right &&
+      !taken.some(function(o) {
+        return box.left < o.right && box.right > o.left &&
+               box.top < o.bottom && box.bottom > o.top;
+      });
+  }
+  var sides = [['top', [0, -6]], ['bottom', [0, 6]], ['right', [8, 0]], ['left', [-8, 0]]];
+  stationLayers.forEach(function(mk) {
+    var tip = mk._named && mk.getTooltip(), el = tip && tip.getElement();
+    if (!el) return;
+    var placed = sides.some(function(side) {
+      tip.options.direction = side[0];
+      tip.options.offset = L.point(side[1]);
+      tip.update();
+      var box = el.getBoundingClientRect();
+      if (!free(box)) return false;
+      taken.push(box);
+      return true;
+    });
+    el.style.visibility = placed ? '' : 'hidden';
+  });
+}
+map.on('zoomend moveend', _placeStationNames);
 
 function clearStations() {
   stationLayers.forEach(function(l){ try{ map.removeLayer(l); }catch(e){} });
@@ -1322,7 +1497,7 @@ function flyToAlignment() {
   var all = [];
   alignmentLayers.forEach(function(l){ try{ all=all.concat(l.getLatLngs()); }catch(e){} });
   if (all.length)
-    try { map.flyToBounds(L.latLngBounds(all), {padding:[30,30], duration:0.8}); } catch(e){}
+    try { _flyToWhole(L.latLngBounds(all), {padding:[50,60], duration:0.8}); } catch(e){}
 }
 
 function clearAlignment() {

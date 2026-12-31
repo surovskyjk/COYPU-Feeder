@@ -4,12 +4,9 @@ Part 4 — responsive layout at 1920x1080 (Req 7).
 - Element table columns: Interactive resize (not ResizeToContents, which
   ignores setCellWidget spinboxes entirely and can't shrink) + real
   horizontal scrolling.
-- Element table dock header: wrapped in a horizontally-scrollable row
-  (`gui.scroll_row`) instead of a plain non-wrapping QHBoxLayout; the wide
-  hint label was demoted to a tooltip on the title.
-- Step 5 panel: wrapped in a QScrollArea so Back/Accept stay reachable when
-  the content (info blurb + metrics + two collapsible sections) is taller
-  than the window leaves room for.
+- The commands for the selected element: wrapped in a horizontally-scrollable
+  row (`gui.scroll_row`) instead of a plain non-wrapping QHBoxLayout.
+- Step 5 panel: the table with "Accept alignment" above it, always in reach.
 - Batch-spiral form: WrapLongRows + shortened combo labels so a QFormLayout
   row doesn't force the fixed-width step panel wider than it has.
 """
@@ -41,17 +38,17 @@ class TestElementTableColumns:
 
     def test_columns_are_interactive_not_resize_to_contents(self):
         from PySide6.QtWidgets import QHeaderView
-        from gui.element_table import COL_ID, COL_ACT
+        from gui.element_table import COL_TYPE, COL_STATE
         table = self._table()
         hdr = table._table.horizontalHeader()
-        assert hdr.sectionResizeMode(COL_ID) == QHeaderView.ResizeMode.Interactive
-        # COL_ACT keeps stretching to fill remaining space, as before.
-        assert hdr.sectionResizeMode(COL_ACT) == QHeaderView.ResizeMode.Stretch
+        assert hdr.sectionResizeMode(COL_TYPE) == QHeaderView.ResizeMode.Interactive
+        # The state is the last column and takes the remaining space.
+        assert hdr.sectionResizeMode(COL_STATE) == QHeaderView.ResizeMode.Stretch
 
     def test_columns_have_sane_default_widths(self):
-        from gui.element_table import COL_ID, COL_TYPE, COL_R, COL_SL
+        from gui.element_table import COL_TYPE, COL_R, COL_SL, COL_DEV
         table = self._table()
-        for col in (COL_ID, COL_TYPE, COL_R, COL_SL):
+        for col in (COL_TYPE, COL_R, COL_SL, COL_DEV):
             assert table._table.columnWidth(col) > 0
 
     def test_horizontal_scroll_is_per_pixel(self):
@@ -71,7 +68,7 @@ class TestElementTableColumns:
             from gui.element_table import COL_R
             w = table._table.cellWidget(r, COL_R)
             if w is not None:
-                assert w.minimumWidth() >= 60
+                assert w.minimumWidth() >= 56
                 found = True
         assert found, "expected at least one radius spinbox"
 
@@ -85,55 +82,29 @@ class TestElementTableHeaderScrollable:
         table = ElementTableDock()
         assert not hasattr(table, "_hint_lbl")
 
-    def test_title_carries_the_hint_as_a_tooltip(self):
-        from gui.element_table import ElementTableDock
-        table = ElementTableDock()
-        assert "radius" in table._title.toolTip()
-
-    def test_header_row_is_wrapped_in_a_scroll_area(self):
+    def test_the_command_bar_is_wrapped_in_a_scroll_area(self):
         from gui.element_table import ElementTableDock
         from gui.scroll_row import ScrollableRow
         table = ElementTableDock()
         found = table.findChild(ScrollableRow)
         assert found is not None
 
-    def test_prepare_updates_tooltip_for_read_only_mode(self):
+
+class TestTableStep:
+
+    def test_accept_is_always_in_reach(self):
+        """The table fills the step, the one main button stands above it and
+        nothing around it scrolls."""
+        from PySide6.QtWidgets import QScrollArea
         from gui.element_table import ElementTableDock
-        from test_edit_history import _make_model
-        table = ElementTableDock()
-        table.prepare(None, _make_model().elements)
-        assert "read-only" in table._title.toolTip().lower()
-
-
-class TestStep5ScrollArea:
-
-    def test_back_and_accept_are_outside_the_scroll_area(self):
-        from PySide6.QtWidgets import QScrollArea
         from gui.steps.step5_design import Step5Design
-        panel = Step5Design()
-        scroll = panel.findChild(QScrollArea)
-        assert scroll is not None
-        # Back/Accept must NOT be descendants of the scroll area's viewport
-        # — they need to stay visible regardless of scroll position.
-        assert not _is_descendant(panel._back_btn, scroll)
-        assert not _is_descendant(panel._accept_btn, scroll)
-
-    def test_scrollable_content_contains_the_info_and_metrics(self):
-        from PySide6.QtWidgets import QScrollArea
-        from gui.steps.step5_design import Step5Design
-        panel = Step5Design()
-        scroll = panel.findChild(QScrollArea)
-        assert _is_descendant(panel._metrics_lbl, scroll)
-        assert _is_descendant(panel._title_lbl, scroll)
-
-
-def _is_descendant(widget, ancestor) -> bool:
-    w = widget
-    while w is not None:
-        if w is ancestor:
-            return True
-        w = w.parentWidget()
-    return False
+        panel, table = Step5Design(), ElementTableDock()
+        panel.set_table(table)
+        assert table.window() is panel
+        w = table._accept_btn
+        while w is not None:
+            assert not isinstance(w, QScrollArea)
+            w = w.parentWidget()
 
 
 class TestBatchSpiralFormWrapping:

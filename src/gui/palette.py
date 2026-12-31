@@ -136,10 +136,20 @@ def kind_name(kind: str) -> str:
             "Spiral": "Transition curve"}.get(kind, kind)
 
 
+def element_name(el: dict) -> str:
+    """The word people see for one element, a curve with its direction."""
+    if el.get("type") == "Arc":
+        return "Right-hand curve" if el.get("rot") == "cw" else "Left-hand curve"
+    return kind_name(el.get("type", "?"))
+
+
 def legend_entries() -> list[dict]:
     """Map legend. `dashed` gives the swatch the pattern of the reference."""
     return [{"label": kind_name(kind), "color": element_color(kind)}
-            for kind in ("Line", "Arc", "Spiral")] + [_reference_entry()]
+            for kind in ("Line", "Arc", "Spiral")] + [
+        _reference_entry(),
+        {"label": "Vertex (PI)", "color": map_colors()["piBorder"],
+         "shape": "diamond"}]
 
 
 def _reference_entry() -> dict:

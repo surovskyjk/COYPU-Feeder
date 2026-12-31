@@ -251,8 +251,8 @@ class SettingsDialog(QDialog):
 
         behaviour = QGroupBox("Behaviour")
         bform = QFormLayout(behaviour)
-        self._show_log = QCheckBox("Show the log panel")
-        self._show_log.setChecked(bool(cur.get("show_log", True)))
+        self._show_log = QCheckBox("Show the log under the map")
+        self._show_log.setChecked(bool(cur.get("show_log_drawer", False)))
         bform.addRow(self._show_log)
         self._confirm_start_over = QCheckBox("Confirm before 'Start over'")
         self._confirm_start_over.setChecked(bool(cur.get("confirm_start_over", True)))
@@ -291,7 +291,7 @@ class SettingsDialog(QDialog):
         out = {
             **theme_prefs(self._theme.currentData()),
             "font_pt":    self._font.value(),
-            "show_log":   self._show_log.isChecked(),
+            "show_log_drawer": self._show_log.isChecked(),
             "confirm_start_over": self._confirm_start_over.isChecked(),
         }
         for key, spin in self._engineering_spins.items():

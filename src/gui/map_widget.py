@@ -121,10 +121,12 @@ from gui import design_look, palette   # noqa: E402
 
 class _SilentHandler(http.server.SimpleHTTPRequestHandler):
     """SimpleHTTPRequestHandler that suppresses access log output and serves
-    the font of the shared look beside the page's own files."""
+    the font and the icons of the shared look beside the page's own files."""
     def translate_path(self, path):
-        if path.startswith("/fonts/"):
-            return str(design_look.manualRoot() / "fonts" / posixpath.basename(path))
+        for folder in ("fonts", "icons"):
+            if path.startswith(f"/{folder}/"):
+                # normpath of an absolute path cannot climb above its root
+                return f"{design_look.manualRoot()}{posixpath.normpath(path)}"
         return super().translate_path(path)
 
     def log_message(self, fmt, *args):
@@ -183,6 +185,7 @@ class MapBridge(QObject):
     pi_add_preview     = Signal(int, float, float)  # polygon leg, lat, lon — ghost drag, throttled
     pi_added           = Signal(int, float, float)  # polygon leg, lat, lon — ghost released
     alignment_hovered  = Signal(float)              # station under the mouse, -1 = off
+    base_map_menu      = Signal(float, float)       # corner of the Base map button, px
 
     @Slot(float, float, float, float)
     def on_bounds_ready(self, s, w, n, e):
@@ -228,6 +231,10 @@ class MapBridge(QObject):
     def on_pi_added(self, leg, lat, lon):
         self.pi_added.emit(leg, lat, lon)
 
+    @Slot(float, float)
+    def on_base_map_menu(self, x, y):
+        self.base_map_menu.emit(x, y)
+
     @Slot(float)
     def on_alignment_hover(self, station):
         self.alignment_hovered.emit(station)
@@ -254,6 +261,8 @@ class MapWidget(QWidget):
     # Vertical-profile link: the station under the mouse while it is near
     # the alignment, -1 once it leaves (see set_profile_link).
     alignment_hovered   = Signal(float)
+    # The Base map button on the map, the menu opens at this point of the widget
+    base_map_menu_requested = Signal(float, float)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -282,11 +291,10 @@ class MapWidget(QWidget):
 
         # ── Map settings widgets ─────────────────────────────────────
         # Owned by MapWidget (it wires their signals and reads them back
-        # in _apply_current_provider/set_theme), but laid out on the main
-        # window's toolbar instead of a dedicated row here (Part J) — App
-        # reaches into self.map_widget._provider_combo/_rail_chk when
-        # building the toolbar, once this widget exists.
-        self._provider_combo = QComboBox()
+        # in _apply_current_provider/set_theme) and never shown: the ribbon
+        # and the Base map menu of App switch them.
+        self._provider_combo = QComboBox(self)
+        self._provider_combo.hide()
         for p in TILE_PROVIDERS:
             self._provider_combo.addItem(p["label"])
         self._provider_combo.setCurrentIndex(_DEFAULT_PROVIDER)
@@ -300,12 +308,14 @@ class MapWidget(QWidget):
         self._provider_combo.setFixedWidth(160)
         self._apply_carto_availability()
 
-        self._rail_chk = QCheckBox("Railway overlay")
+        self._rail_chk = QCheckBox("Railway overlay", self)
+        self._rail_chk.hide()
         self._rail_chk.setChecked(True)
         self._rail_chk.setToolTip("Show OpenRailwayMap overlay on top of base tiles")
         self._rail_chk.toggled.connect(self._on_rail_overlay_toggled)
 
-        self._cadastre_chk = QCheckBox("Land register overlay")
+        self._cadastre_chk = QCheckBox("Land register overlay", self)
+        self._cadastre_chk.hide()
         self._cadastre_chk.setChecked(False)
         self._cadastre_chk.setToolTip(
             "Cadastral parcel/building outlines — © ČÚZK – on-line.\n"
@@ -317,7 +327,7 @@ class MapWidget(QWidget):
         self._cadastre_opacity_slider = QSlider(Qt.Orientation.Horizontal)
         self._cadastre_opacity_slider.setRange(0, 100)
         self._cadastre_opacity_slider.setValue(60)
-        self._cadastre_opacity_slider.setFixedWidth(80)
+        self._cadastre_opacity_slider.setMinimumWidth(140)
         self._cadastre_opacity_slider.setEnabled(False)
         self._cadastre_opacity_slider.setToolTip("Land register overlay opacity")
         self._cadastre_opacity_slider.valueChanged.connect(self._on_cadastre_opacity_changed)
@@ -349,6 +359,7 @@ class MapWidget(QWidget):
         self._bridge.pi_add_preview.connect(self.pi_add_preview)
         self._bridge.pi_added.connect(self.pi_added)
         self._bridge.alignment_hovered.connect(self.alignment_hovered)
+        self._bridge.base_map_menu.connect(self.base_map_menu_requested)
 
         # Serve gui/static/ (which contains map.html) over a local HTTP
         # server. Using http://127.0.0.1 as origin removes ALL cross-origin
@@ -452,6 +463,19 @@ class MapWidget(QWidget):
     def _on_provider_activated(self, idx: int):
         self._user_provider_choice = True
 
+    def choose_provider(self, idx: int):
+        """The user picked a base map (menu of the ribbon or of the map)."""
+        self._user_provider_choice = True
+        self._provider_combo.setCurrentIndex(idx)
+
+    def current_provider(self) -> int:
+        return self._provider_combo.currentIndex()
+
+    def provider_state(self, idx: int) -> tuple[bool, str]:
+        """(can it be chosen, why not)"""
+        item = self._provider_combo.model().item(idx)
+        return item.isEnabled(), item.toolTip()
+
     def _apply_carto_availability(self):
         """Grey out the CARTO entries while there is no key (keyless CARTO
         tiles come back watermarked), and leave a CARTO basemap for
@@ -529,6 +553,7 @@ class MapWidget(QWidget):
             "warn":    t["warning"],
             "bad":     t["error"],
             "note":    f"{design_look.sizePx('note')}px",
+            "label":   f"{design_look.sizePx('label')}px",
             "font":    ", ".join(f'"{name}"' for name in
                                  (font["ui"], *font["fallback"][:-1]))
                        + ", sans-serif",
@@ -849,6 +874,12 @@ class MapWidget(QWidget):
 
     def clear_stations(self):
         self._run_js("clearStations()")
+
+    def show_worst_point(self, latlon, text: str = ""):
+        """A warning sign at the place farthest from the OSM track, None
+        takes it away."""
+        self._run_js_call("showWorstPoint",
+                          None if latlon is None else [float(v) for v in latlon], text)
 
     # ------------------------------------------------------------------
     # Vertical-profile hover link (Step 8)

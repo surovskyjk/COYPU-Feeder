@@ -274,6 +274,15 @@ def makeIconOnFill(name):
     return iconFactory.cache[cacheKey]
 
 
+# One of the signs of the manual as an icon, in the colour its meaning has
+def makeSign(name, colourName="warning"):
+    cacheKey = ("sign", name, colourName)
+    if cacheKey not in iconFactory.cache:
+        markup = design_look.iconMarkup(f"signs/{name}", design_look.currentTokens()[colourName])
+        iconFactory.cache[cacheKey] = QIcon(iconFactory.renderMarkup(markup))
+    return iconFactory.cache[cacheKey]
+
+
 # Build the line sample of a data series, kept for call site readability
 def makeLineSample(pen):
     return iconFactory.lineSample(pen)
