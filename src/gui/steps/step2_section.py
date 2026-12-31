@@ -3,22 +3,22 @@ Step 2 — Select Section.
 Shows the fetched tracks; user picks which ones to export.
 
 Highlight: clicking a row in the list auto-highlights it on the map.
-Use the "👁 Highlight" button to highlight after a multi-selection change.
-Use "📍 Fit to all tracks" to re-centre the map.
+The commands for tracks (select, split, join, remove, highlight) stand in the
+ribbon on the tab Line.
 """
 
 from __future__ import annotations
 
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
+    QWidget, QPushButton,
     QListWidget, QListWidgetItem, QAbstractItemView, QMessageBox,
 )
 from PySide6.QtCore import Signal, Qt
-from PySide6.QtGui import QFont
 
 from gui import number_format as nf
-from gui import style_kit as sk
+from gui.steps._widgets import note, step_footer, step_form
 from gui.style_kit import ThemedPanel
+from gui.window import ask
 
 
 class Step2Section(ThemedPanel, QWidget):
@@ -36,29 +36,26 @@ class Step2Section(ThemedPanel, QWidget):
         self._build()
 
     def _build(self):
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(8, 8, 8, 8)
-        layout.setSpacing(8)
-
-        lbl = QLabel("Select tracks to export")
-        self.bolded(lbl, 3)
-        layout.addWidget(lbl)
-
-        hint = QLabel(
-            "Click a track to highlight it on the map.\n"
-            "Hold Ctrl/Shift to select multiple tracks."
-        )
-        self.themed(hint, sk.muted_label)
-        layout.addWidget(hint)
+        layout = step_form(
+            self, "Select tracks",
+            "Click a track to show it on the map. Ctrl and Shift select more. "
+            "The commands for tracks are in the ribbon, on the tab Line.",
+            scrolls=False)
 
         self._list = QListWidget()
         self._list.setAlternatingRowColors(True)
         self._list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         # Single-click on a row → highlight that track on map
         self._list.currentRowChanged.connect(self._on_row_changed)
+        self._list.itemSelectionChanged.connect(self._refresh_count)
         layout.addWidget(self._list, stretch=1)
+        self._count_lbl = note("")
+        layout.addWidget(self._count_lbl)
 
-        # ── Map / selection buttons — two rows to fit the 340px panel ──
+        # The ribbon shows these commands. The buttons stay as their switches
+        # (App forwards the actions to them) and are never seen themselves.
+        self._commands = QWidget(self)
+        self._commands.hide()
         self._select_all_btn = QPushButton("Select all")
         self._select_all_btn.clicked.connect(self._list.selectAll)
 
@@ -66,46 +63,18 @@ class Step2Section(ThemedPanel, QWidget):
         self._clear_sel_btn.clicked.connect(self._list.clearSelection)
 
         self._highlight_btn = QPushButton("Highlight")
-        sk.compact(self._highlight_btn)
-        sk.set_icon(self._highlight_btn, "show")
         self._highlight_btn.setToolTip("Highlight the currently focused track on the map")
         self._highlight_btn.clicked.connect(self._on_highlight_btn)
 
         self._reset_hl_btn = QPushButton("Reset colours")
-        sk.compact(self._reset_hl_btn)
-        sk.set_icon(self._reset_hl_btn, "resetLayout")
         self._reset_hl_btn.setToolTip("Reset all track colours to defaults")
         self._reset_hl_btn.clicked.connect(lambda: self.highlight_changed.emit(-1))
 
         self._fit_btn = QPushButton("Show all")
-        sk.compact(self._fit_btn)
-        sk.set_icon(self._fit_btn, "resetView")
         self._fit_btn.setToolTip("Zoom and pan the map to show all loaded tracks")
         self._fit_btn.clicked.connect(self.fit_to_tracks_requested.emit)
 
-        # Row 1: Select all | Clear selection
-        btn_row1 = QHBoxLayout()
-        btn_row1.setSpacing(6)
-        btn_row1.addWidget(self._select_all_btn)
-        btn_row1.addWidget(self._clear_sel_btn)
-        layout.addLayout(btn_row1)
-
-        # Row 2: Highlight | Reset | Fit
-        btn_row2 = QHBoxLayout()
-        btn_row2.setSpacing(6)
-        btn_row2.addWidget(self._highlight_btn)
-        btn_row2.addWidget(self._reset_hl_btn)
-        btn_row2.addWidget(self._fit_btn)
-        layout.addLayout(btn_row2)
-
-        # ── Track editing: split / merge / remove ───────────────────────
-        edit_lbl = QLabel("Edit tracks:")
-        self.themed(edit_lbl, sk.muted_label)
-        layout.addWidget(edit_lbl)
-
         self._split_track_btn = QPushButton("Split on map")
-        sk.compact(self._split_track_btn)
-        sk.set_icon(self._split_track_btn, "split")
         self._split_track_btn.setCheckable(True)
         self._split_track_btn.setToolTip(
             "Select exactly one track, click this, then click a point on\n"
@@ -113,41 +82,35 @@ class Step2Section(ThemedPanel, QWidget):
         self._split_track_btn.toggled.connect(self._on_split_toggled)
 
         self._merge_tracks_btn = QPushButton("Join tracks")
-        sk.compact(self._merge_tracks_btn)
-        sk.set_icon(self._merge_tracks_btn, "merge")
         self._merge_tracks_btn.setToolTip(
             "Select 2+ tracks and chain them end-to-end (closest endpoints\n"
             "matched automatically, reversed if needed).")
         self._merge_tracks_btn.clicked.connect(self._on_merge_tracks)
 
         self._remove_track_btn = QPushButton("Remove")
-        sk.compact(self._remove_track_btn)
-        sk.set_icon(self._remove_track_btn, "delete")
         self._remove_track_btn.setToolTip(
-            "Drop the selected track(s) from the list (the OSM data can\n"
+            "Drop the selected tracks from the list (the OSM data can\n"
             "always be re-fetched).")
         self._remove_track_btn.clicked.connect(self._on_remove_tracks)
 
-        btn_row3 = QHBoxLayout()
-        btn_row3.setSpacing(6)
-        btn_row3.addWidget(self._split_track_btn)
-        btn_row3.addWidget(self._merge_tracks_btn)
-        btn_row3.addWidget(self._remove_track_btn)
-        layout.addLayout(btn_row3)
+        for button in (self._select_all_btn, self._clear_sel_btn,
+                       self._highlight_btn, self._reset_hl_btn, self._fit_btn,
+                       self._split_track_btn, self._merge_tracks_btn,
+                       self._remove_track_btn):
+            button.setParent(self._commands)
 
-        # ── Navigation row ───────────────────────────────────────────
-        nav_row = QHBoxLayout()
         self._back_btn = QPushButton("Back")
-        self._back_btn.setFixedWidth(80)
         self._back_btn.clicked.connect(self.back_requested.emit)
-        nav_row.addWidget(self._back_btn)
-
-        self._next_btn = QPushButton("Next")
-        self._next_btn.setMinimumHeight(38)
-        self._next_btn.setProperty("primary", True)
+        self._next_btn = QPushButton("Use selected tracks")
         self._next_btn.clicked.connect(self._on_next)
-        nav_row.addWidget(self._next_btn)
-        layout.addLayout(nav_row)
+        step_footer(self, self._back_btn, self._next_btn)
+        self._refresh_count()
+
+    def _refresh_count(self):
+        chosen, whole = len(self._list.selectedItems()), self._list.count()
+        self._count_lbl.setText(f"{nf.number(chosen)} of {nf.number(whole)} selected")
+        self._next_btn.setEnabled(chosen > 0)
+        self._next_btn.setToolTip("" if chosen else "Select at least one track first.")
 
     # ------------------------------------------------------------------
     # Public
@@ -269,14 +232,12 @@ class Step2Section(ThemedPanel, QWidget):
                                     "Select at least one track first.")
             return
         names = ", ".join(self._tracks[i].name for i in idxs)
-        reply = QMessageBox.question(
-            self, "Remove tracks", f"Remove {len(idxs)} track(s)?\n{names}",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No)
-        if reply != QMessageBox.StandardButton.Yes:
+        if not ask(self, "Remove tracks",
+                   f"Remove from the list?\n{names}\n\nThe tracks can be fetched "
+                   "again.", "Remove", "Keep"):
             return
         idxset = set(idxs)
         self._tracks = [t for k, t in enumerate(self._tracks) if k not in idxset]
         self.populate(self._tracks)
-        self.log_message.emit(f"Removed {len(idxs)} track(s).", "ok")
+        self.log_message.emit(f"Removed {nf.count(len(idxs), 'track', 'tracks')}.", "ok")
         self.tracks_changed.emit(self._tracks)

@@ -10,9 +10,11 @@ inside the fixed 340 px column.
 
 from __future__ import annotations
 
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel,
-    QSpinBox, QVBoxLayout,
+    QPushButton, QScrollArea, QSpinBox, QStyle,
+    QVBoxLayout, QWidget,
 )
 
 from gui import number_format as nf
@@ -20,6 +22,90 @@ from gui import style_kit as sk
 
 LABEL_WIDTH = 130
 CONTROL_HEIGHT = 28    # the compact control of the manual
+
+
+class _FormArea(QScrollArea):
+    """Scrolls up and down only, so the width of its form is its own least
+    width. The app gives the panels the width the widest one asks for."""
+
+    def minimumSizeHint(self) -> QSize:
+        width = super().minimumSizeHint().width()
+        if self.widget() is not None:
+            bar = self.style().pixelMetric(QStyle.PixelMetric.PM_ScrollBarExtent)
+            width = max(width, self.widget().minimumSizeHint().width() + bar)
+        return QSize(width, 120)
+
+
+def step_form(panel: QWidget, title: str, hint: str = "",
+              scrolls: bool = True) -> QVBoxLayout:
+    """The common frame of the step panels: a title, a hint and the form.
+    Returns the layout for the form. *scrolls* puts a scroll bar beside a form
+    that is higher than the window; a panel with a list needs none, because
+    the list itself scrolls. Finish the panel with :func:`step_footer`."""
+    outer = QVBoxLayout(panel)
+    outer.setContentsMargins(0, 0, 0, 0)
+    outer.setSpacing(0)
+
+    form = QWidget()
+    layout = QVBoxLayout(form)
+    layout.setContentsMargins(12, 12, 12, 12)
+    layout.setSpacing(8)
+    if title:
+        heading = QLabel(title)
+        heading.setProperty("role", "title")
+        heading.setWordWrap(True)
+        layout.addWidget(heading)
+    if hint:
+        layout.addWidget(note(hint))
+        layout.addSpacing(4)
+
+    if scrolls:
+        area = _FormArea()
+        area.setWidgetResizable(True)
+        area.setFrameShape(QFrame.Shape.NoFrame)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        area.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        area.setWidget(form)
+        outer.addWidget(area, 1)
+    else:
+        outer.addWidget(form, 1)
+    return layout
+
+
+def step_footer(panel: QWidget, back: QPushButton | None = None,
+                main: QPushButton | None = None, others=()):
+    """The buttons under a form, outside its scroll area, so the one main
+    action is always in reach: Back on the left, the main one on the right."""
+    panel.layout().addWidget(_hline())
+    row = QHBoxLayout()
+    row.setContentsMargins(12, 8, 12, 8)
+    row.setSpacing(8)
+    if back is not None:
+        row.addWidget(back)
+    row.addStretch(1)
+    for button in others:
+        row.addWidget(button)
+    if main is not None:
+        main.setProperty("primary", True)
+        row.addWidget(main)
+    panel.layout().addLayout(row)
+
+
+def note(text: str) -> QLabel:
+    """A hint in small grey letters that wraps in the panel."""
+    label = QLabel(text)
+    label.setProperty("role", "note")
+    label.setWordWrap(True)
+    return label
+
+
+def set_primary(button: QPushButton, on: bool):
+    """Hand the one filled button over while a step is worked through."""
+    if bool(button.property("primary")) == on:
+        return
+    button.setProperty("primary", on)
+    button.style().unpolish(button)
+    button.style().polish(button)
 
 
 def _hline() -> QFrame:

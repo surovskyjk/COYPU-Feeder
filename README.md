@@ -111,17 +111,17 @@ The loaded tracks appear in a list and are drawn on the map in distinct colours.
 
 - Select individual tracks or use *Select all* / *Clear selection*
 - Click a track row to highlight it on the map in yellow
-- Click *📍 Fit map to tracks* to zoom the map to show all tracks
+- Click *Whole line* to zoom the map to show all tracks
 
 **Edit tracks**, if the loaded relation doesn't already match what you want to export:
 
-- **📍 Split at map point** — select exactly one track, arm the mode, then click the map: the track splits at the nearest point into two, sharing the boundary so there is no gap.
+- **Split on map** — select exactly one track, arm the mode, then click the map: the track splits at the nearest point into two, sharing the boundary so there is no gap.
 - **🔗 Merge selected** — select two or more tracks and chain them end-to-end; the closest pair of endpoints is matched automatically (reversing a track if needed). Tracks whose endpoints are more than 50 m apart are refused with a clear reason rather than silently joined.
 - **🗑 Remove selected** — drop the selected track(s) from the list; the OSM data can always be re-fetched.
 
 Editing tracks here re-locks the later steps (they need to be re-confirmed with the new track set) — this is expected, since the fitted alignment was built from the old tracks.
 
-Click **Next → Configure** when your selection is ready.
+Click **Use selected tracks** when your selection is ready.
 
 ---
 
@@ -153,7 +153,7 @@ Three alignment **levels** are computed in a background thread. Results appear o
 
 Construction principle (Levels 2 & 3): the OSM polyline is simplified into a **tangent polygon** whose interior vertices are the Points of Intersection (PIs). Split curves are automatically re-merged, the curve radius is estimated from the genuinely curved OSM points, and the alignment **starts and ends exactly at the original OSM endpoints**. For Level 3 the spiral tangent length uses the exact Fresnel-based shift: `T_s = (R + p)·tan(|δ|/2) + k`, so every Line–Spiral–Arc–Spiral–Line zone closes on the outgoing tangent by construction. Where a spiral cannot fit, the curve falls back to a plain arc — C1 continuity is never sacrificed.
 
-Each result card shows the element count, maximum deviation, RMSE, and the worst C1 heading mismatch (green < 0.1°). Step 4 automatically tries three PI tolerances per level and keeps the best result. Select one level and click **Next →** to proceed.
+Each result card shows the element count, maximum deviation, RMSE, and the worst C1 heading mismatch (green < 0.1°). Step 4 automatically tries three PI tolerances per level and keeps the best result. Press **Select** on a level to proceed.
 
 ---
 
@@ -179,7 +179,7 @@ The **element table** stands beside the map: every straight, circular curve and 
 | Max intermediate straight | 30 m | Curves separated by a longer straight are left alone (0 = only curves that touch directly) |
 | Max deviation from OSM | 2.0 m | The merged curve must stay within this of the OSM polyline, otherwise the run is rejected |
 
-**🔍 Scan** lists every run of same-direction curves that matches the rules: `PIs | Curves | R before → after | Max dev | Status`. Runs within tolerance are ticked; rejected runs are greyed **with the reason shown** rather than hidden. Untick anything you want to keep, then **✅ Apply selected** — this lands in the same undo/redo history as every other edit here, so ↩ Undo reverts it like any other change. Selecting a row highlights that run on the map. Both Scan and Apply run in the background with a progress bar and a "~Xs left" estimate, so the window stays responsive on a long alignment with many candidate runs.
+**Find runs** lists every run of same-direction curves that matches the rules: `PIs | Curves | R before → after | Max dev | Status`. Runs within tolerance are ticked; rejected runs are greyed **with the reason shown** rather than hidden. Untick anything you want to keep, then **Merge selected** — this lands in the same undo/redo history as every other edit here, so Undo reverts it like any other change. Selecting a row highlights that run on the map. Both run in the background with a progress bar and a "~Xs left" estimate, so the window stays responsive on a long alignment with many candidate runs.
 
 > Runs separated by less than ~60 m are already merged automatically while the alignment is built; the Consolidate tool exists for the wider cases you want to control yourself. Long runs (even past 180°, and the same auxiliary-PI fallback right at 180°) are handled the same way as Merge PI range above — one curve (or one auxiliary-PI pair), radius fitted from the OSM points, reflex arc if the total turn needs it.
 
@@ -193,9 +193,9 @@ Click **Accept alignment** when the geometry is final — though you can return 
 
 Build the station/stop list whose chainages are measured along the fitted alignment (identical to the LandXML stationing):
 
-- **⚡ Auto-detect** — queries OpenStreetMap for `railway=station`, `railway=halt` and train `stop_position` nodes within 100 m of the alignment (passenger facilities only; yards, service stations and freight-only sites are excluded). Each name appears once — the closest occurrence wins. If every Overpass server is down, it falls back to the stops that came with the railway in Step 1 (only those mapped on the track itself) and says so; run it again later for the full set. This fallback isn't available after reopening a saved project.
-- **📍 Place on map** — click the map; the point is snapped to the alignment and you are asked for a name.
-- **＋ Add row** — manual entry; edit the km value directly in the table.
+- **Auto-detect** — queries OpenStreetMap for `railway=station`, `railway=halt` and train `stop_position` nodes within 100 m of the alignment (passenger facilities only; yards, service stations and freight-only sites are excluded). Each name appears once — the closest occurrence wins. If every Overpass server is down, it falls back to the stops that came with the railway in Step 1 (only those mapped on the track itself) and says so; run it again later for the full set. This fallback isn't available after reopening a saved project.
+- **Place on map** — click the map; the point is snapped to the alignment and you are asked for a name.
+- **Add row** — manual entry; edit the km value directly in the table.
 
 - **🏛 Municipality & population** — a separate lookup, so a missing or unreachable source never gets in the way of detecting the stations themselves. It finds the municipality each stop lies in from the OpenStreetMap administrative boundaries (Overpass `is_in`; in Czechia the obec carrying the LAU code — so a stop in Prague belongs to *Praha*, not to the city district) and its number of inhabitants from Wikidata (*population*, P1082 — refreshed every year from the Czech Statistical Office), falling back to the OSM `population` tag, which is often years old. Rows whose municipality or population you typed in are left alone; clear both to have a row looked up again.
 
@@ -221,7 +221,7 @@ Kutná Hora hl.n.,12.100,30,Kutná Hora,21642,1,1,1
 
 The perpendicular deviation between the fitted alignment and the OSM polyline is plotted as a profile. Maximum and mean deviation values are displayed. This step is informational — it helps you verify the fit quality before committing to export. It is optional (**Skip →**) and has no influence on the exported vertical profile.
 
-Click **Continue →** to proceed to the vertical profile.
+Click **Continue**, or **Skip** without an analysis, to proceed to the vertical profile.
 
 ---
 
@@ -239,11 +239,11 @@ Terrain elevation is sampled **once**, along the *fitted* centreline (not the ra
 | | Window / Polynomial order | 150 m / 2 | Moving-window algorithm only |
 | | Vertical curves | on, 100 m | Parabolic curve at every interior PVI, automatically shortened where neighbouring tangents are too short |
 
-**Direct connections (tunnels / bridges)** — **＋ Add range** (or **📍 Pick on profile**, then drag across the chart) replaces the terrain inside a station range with a straight line between its boundary elevations. The range ends become fixed PVIs, so no smoothing can remove them and the gradient clamp still reaches them.
+**Direct connections (tunnels / bridges)** — **Add range** (or **Pick on profile**, then drag across the chart) replaces the terrain inside a station range with a straight line between its boundary elevations. The range ends become fixed PVIs, so no smoothing can remove them and the gradient clamp still reaches them.
 
 The chart shows the terrain, the design profile and any connections; **wheel** zooms, **drag** pans and hovering reads out chainage and elevation. Hovering is linked to the map: a blue dot marks the same chainage on the track, and moving the mouse along the alignment on the map moves the profile's crosshair in turn. The *Profile* read-out reports the achieved max gradient, min/max elevation, max cut/fill and PVI/sample counts. If you later edit the horizontal alignment, the step warns that the sampled profile no longer matches it so you can re-sample.
 
-Click **Apply / Confirm Profile →** to hand the profile to the export. Skipping this step is still possible — the export then falls back to sampling along the OSM polyline.
+Click **Confirm profile** to hand the profile to the export. Skipping this step is still possible — the export then falls back to sampling along the OSM polyline.
 
 ---
 
@@ -251,7 +251,7 @@ Click **Apply / Confirm Profile →** to hand the profile to the export. Skippin
 
 1. Choose an output CRS from the preset list or enter a custom EPSG code
 2. Click **Browse…** and choose an output `.xml` file path
-3. Click **▶ Start Export** — the LandXML and the stations as COYPU's stops CSV (`same-name.csv`) are written together
+3. Click **Export** — the LandXML and the stations as COYPU's stops CSV (`same-name.csv`) are written together
 
 **Available CRS presets:**
 
@@ -266,7 +266,7 @@ Click **Apply / Confirm Profile →** to hand the profile to the export. Skippin
 | ETRS89 / UTM zone 33N | 25833 |
 | Auto UTM (from track centroid) | — |
 
-Use **👁 Preview LandXML** to inspect the file first — it now includes the vertical `<Profile>` once it has been confirmed in Step 8. The progress bar tracks the export stages (Projecting → Fitting → Building XML → Writing); the DEM is not queried again here, since the confirmed profile is written verbatim. On completion, the exported alignment is drawn on the map as a **bright red line** with a white glow halo.
+Use **Preview…** to inspect the file first — it now includes the vertical `<Profile>` once it has been confirmed in Step 8. The progress bar tracks the export stages (Projecting → Fitting → Building XML → Writing); the DEM is not queried again here, since the confirmed profile is written verbatim. On completion, the exported alignment is drawn on the map as a **bright red line** with a white glow halo.
 
 ---
 
@@ -412,6 +412,7 @@ COYPU-Feeder/
     │   ├── ribbon.py             # Header and tabs with commands
     │   ├── command_field.py      # Command, station or km (Ctrl+K)
     │   ├── line_strip.py         # Curvature and deviation along the line
+    │   ├── window.py             # Buttons of a window, questions with named answers
     │   ├── status_bar.py         # Saved, CRS, source, last message, elements to check
     │   ├── step_sidebar.py       # Workflow with the result of each step
     │   ├── theme.py              # Theme, accent and chart colour choice (values from coypu_ui)

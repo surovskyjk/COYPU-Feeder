@@ -78,6 +78,7 @@ hidden_imports = [
     "gui.metrics_chip",
     "gui.progress_util",
     "gui.scroll_row",
+    "gui.window",
     "gui.ribbon",
     "gui.command_field",
     "gui.line_strip",

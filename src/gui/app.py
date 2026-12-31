@@ -15,7 +15,7 @@ from PySide6.QtGui import QAction, QActionGroup, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QStackedWidget,
     QSizePolicy, QMessageBox, QApplication, QSplitter, QMenu, QToolButton, QFrame,
-    QScrollArea, QStyle,
+   
 )
 
 from gui import number_format as nf
@@ -34,6 +34,7 @@ from .dialogs import AboutDialog, SettingsDialog
 from .command_field import CommandField
 from .line_strip import DEFAULT_HEIGHT, LineStrip
 from .ribbon import RibbonBar
+from .window import ask, choose
 from .status_bar import StatusBar
 from .step_sidebar import (
     COLUMN_WIDTH, STATE_DONE, STATE_OUTDATED, STATE_WAITING, STATE_WARNING,
@@ -104,21 +105,6 @@ def _make_splitter(orientation, panes: list, stretch: list, sizes: list) -> QSpl
         splitter.setStretchFactor(i, factor)
     splitter.setSizes(sizes)
     return splitter
-
-
-def _scrolling(form: QWidget) -> QScrollArea:
-    """*form* behind a vertical scroll bar that is there only when needed."""
-    area = QScrollArea()
-    area.setWidgetResizable(True)
-    area.setFrameShape(QFrame.Shape.NoFrame)
-    area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-    area.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-    area.setWidget(form)
-    return area
-
-
-def _count(n: int, one: str, many: str) -> str:
-    return f"{nf.number(n)} {one if n == 1 else many}"
 
 
 class App(QMainWindow):
@@ -703,14 +689,11 @@ class App(QMainWindow):
     def _on_restore_default(self):
         if self._pi_model is None or self._refine_baseline is None:
             return
-        reply = QMessageBox.question(
-            self, "Restore default",
-            "Discard every edit made in Refine/Consolidate and return to "
-            "the alignment as it was when this candidate was selected (or "
-            "the project was opened)?\n\nThis clears the undo/redo history too.",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No)
-        if reply != QMessageBox.StandardButton.Yes:
+        if not ask(self, "Default alignment",
+                   "Discard every edit and return to the alignment as it was "
+                   "when it was selected or the project was opened?\n\nThis "
+                   "cannot be undone.",
+                   "Discard edits", "Keep edits"):
             return
         from gui.edit_history import apply_model_snapshot
         apply_model_snapshot(self._pi_model, self._refine_baseline)
@@ -1254,14 +1237,12 @@ class App(QMainWindow):
         """Ask to save when there are unsaved changes. False = cancel."""
         if not getattr(self, "_dirty", False):
             return True
-        r = QMessageBox.question(
-            self, "Unsaved changes",
-            "This project has unsaved changes. Save before continuing?",
-            QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard
-            | QMessageBox.StandardButton.Cancel)
-        if r == QMessageBox.StandardButton.Cancel:
+        answer = choose(self, "Unsaved changes",
+                        "This project has changes that are not saved.",
+                        ["Save", "Do not save"])
+        if answer is None:
             return False
-        if r == QMessageBox.StandardButton.Save:
+        if answer == 0:
             return self._on_save_project()
         return True
 
@@ -1372,7 +1353,7 @@ class App(QMainWindow):
         self.map_widget.show_tracks(self._tracks)
         if not self._elements and self._tracks:
             # No alignment to draw at all — the map shows only the raw OSM
-            # track(s) (non-interactive, no per-element click/hover), which
+            # tracks (non-interactive, no per-element click/hover), which
             # reads exactly like "everything is a plain red line and nothing
             # is clickable" if this goes unnoticed. Surface it loudly rather
             # than silently falling back to that.
@@ -1411,9 +1392,9 @@ class App(QMainWindow):
         self._push_recent(path)
         n_pi = len(self._pi_model.pis) if self._pi_model else 0
         self.log_panel.log(
-            f"Project opened: {path} — {len(self._tracks)} track(s), "
+            f"Project opened: {path} — {nf.count(len(self._tracks), 'track', 'tracks')}, "
             f"{len(self._elements)} elements, {n_pi} PIs, "
-            f"{len(self._stations)} station(s).", "ok")
+            f"{nf.count(len(self._stations), 'station', 'stations')}.", "ok")
         step = st.get("step", S_DESIGN)
         if step not in self._step_reasons():
             self._goto_step(step)
@@ -1475,9 +1456,7 @@ class App(QMainWindow):
             self.step5_design, self.step6_stations, self.step6_crosssec,
             self.step8_vertical, self.step7_export]
         for panel in self._step_panels:
-            # The table scrolls by itself, a form scrolls when the window is low
-            self.stack.addWidget(panel if panel is self.step5_design
-                                 else _scrolling(panel))
+            self.stack.addWidget(panel)
         detail.addWidget(self.step6_stations.table_panel())
 
         self._side_splitter = _make_splitter(
@@ -1515,9 +1494,7 @@ class App(QMainWindow):
         needed = max(panel.minimumSizeHint().width()
                      for panel in self._step_panels
                      if panel is not self.step5_design)
-        bar = self.style().pixelMetric(
-            QStyle.PixelMetric.PM_ScrollBarExtent)
-        return max(FORM_WIDTH, needed + bar + 2)
+        return max(FORM_WIDTH, needed + 2)
 
     def _apply_side_width(self, idx: int):
         """The forms have one width. The element table is wide and the user
@@ -2007,27 +1984,27 @@ class App(QMainWindow):
              S_EXPORT: (wait, "Not created yet")}
         if self._tracks:
             r[S_FIND] = (done, self._line_name()
-                         or _count(len(self._tracks), "track", "tracks"))
+                         or nf.count(len(self._tracks), "track", "tracks"))
         if self._selected_tracks:
             points = sum(len(t.nodes) for t in self._selected_tracks)
-            r[S_SELECT] = (done, _count(len(self._selected_tracks), "track", "tracks")
-                           + ", " + _count(points, "point", "points"))
+            r[S_SELECT] = (done, nf.count(len(self._selected_tracks), "track", "tracks")
+                           + ", " + nf.count(points, "point", "points"))
         if self._settings:
             r[S_CONFIG] = (done, f"Deviation up to {nf.number(self._limit(), 2)} m")
         if self._elements:
             r[S_CANDIDATES] = (done, _LEVEL_NOTES.get(self._level, "Chosen"))
-            text = _count(len(self._elements), "element", "elements")
+            text = nf.count(len(self._elements), "element", "elements")
             over = self.element_table.check_count()
             if over:
                 text += f", {nf.number(over)} to check"
             r[S_DESIGN] = (STATE_WARNING if over else done, text)
         if self._stations:
-            r[S_STATIONS] = (done, _count(len(self._stations), "stop", "stations and stops"))
+            r[S_STATIONS] = (done, nf.count(len(self._stations), "stop", "stations and stops"))
         if self._n_cross_sections:
-            r[S_CROSSSEC] = (done, _count(self._n_cross_sections, "section", "sections"))
+            r[S_CROSSSEC] = (done, nf.count(self._n_cross_sections, "section", "sections"))
         pvis = getattr(self._profile, "pvis", None)
         if pvis:
-            r[S_VERTICAL] = (done, _count(len(pvis), "vertex", "vertices"))
+            r[S_VERTICAL] = (done, nf.count(len(pvis), "vertex", "vertices"))
         if self._export_path:
             import os
             r[S_EXPORT] = (done, os.path.basename(self._export_path))
@@ -2130,7 +2107,7 @@ class App(QMainWindow):
         if self._tracks:
             self.map_widget.fly_to_tracks()
             self.statusBar().showMessage(
-                f"Zooming map to {len(self._tracks)} track(s)."
+                f"Zooming map to {nf.count(len(self._tracks), 'track', 'tracks')}."
             )
         else:
             self.statusBar().showMessage("No tracks loaded yet.")
@@ -2182,7 +2159,7 @@ class App(QMainWindow):
         total_pts = sum(len(a) for a in alignments)
         self.statusBar().showMessage(
             f"Both overlays ready — solid: fitted LandXML ({total_pts} pts)  "
-            f"dashed: OSM reference  ({len(alignments)} track(s))."
+            f"dashed: OSM reference  ({nf.count(len(alignments), 'track', 'tracks')})."
         )
 
     def _on_alignment_segments_ready(self, segments: list):
@@ -2302,7 +2279,7 @@ class App(QMainWindow):
         name = relation_info.get("name", "")
         self.statusBar().showMessage(
             f"Loaded '{name}' — {n} track{'s' if n != 1 else ''} drawn on map. "
-            "Select tracks and click Next."
+            "Select the tracks to use."
         )
         self._goto_step(S_SELECT)
 
@@ -2313,7 +2290,7 @@ class App(QMainWindow):
     def _on_section_confirmed(self, selected_tracks: list):
         self._selected_tracks = selected_tracks
         self.statusBar().showMessage(
-            f"{len(selected_tracks)} track(s) selected. Configure export settings."
+            f"{nf.count(len(selected_tracks), 'track', 'tracks')} selected. Now set the values for the alignment."
         )
         self._goto_step(S_CONFIG)
 
@@ -2926,7 +2903,7 @@ class App(QMainWindow):
         self.step6_crosssec.prepare(self._elements, self._work_epsg)
         self._stale.discard(S_CROSSSEC)
         self.statusBar().showMessage(
-            f"{len(stations)} station(s) recorded. Run cross-section "
+            f"{nf.count(len(stations), 'station', 'stations')} recorded. Run cross-section "
             "analysis or skip to the vertical alignment."
         )
         self._goto_step(S_CROSSSEC)

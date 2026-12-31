@@ -11,16 +11,16 @@ import webbrowser
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTabWidget,
-    QWidget, QTextBrowser, QComboBox, QSpinBox, QFormLayout, QDialogButtonBox,
+    QWidget, QTextBrowser, QComboBox, QSpinBox, QFormLayout, QFrame, QGridLayout,
     QGroupBox, QCheckBox, QDoubleSpinBox, QScrollArea, QLineEdit,
 )
-from PySide6.QtGui import QPixmap
 
 import app_meta as meta
 import basemap_key
-from . import icons
-from .branding import make_splash_pixmap
+from . import design_look
+from .steps._widgets import note
 from .theme import THEME_CHOICES, theme_choice, theme_prefs
+from .window import window_buttons
 
 
 # ---------------------------------------------------------------------------
@@ -36,58 +36,53 @@ class AboutDialog(QDialog):
 
     def _build(self):
         v = QVBoxLayout(self)
-        v.setSpacing(10)
+        v.setContentsMargins(16, 16, 16, 12)
+        v.setSpacing(12)
 
-        # Banner (reuse the splash artwork)
-        banner = QLabel()
-        pm: QPixmap = make_splash_pixmap()
-        banner.setPixmap(pm.scaledToWidth(600, Qt.TransformationMode.SmoothTransformation))
-        banner.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        v.addWidget(banner)
+        head = QHBoxLayout()
+        head.setSpacing(24)
+        logo = QLabel()
+        logo.setPixmap(design_look.aboutLogo(128, self.devicePixelRatioF()))
+        head.addWidget(logo, 0, Qt.AlignmentFlag.AlignTop)
+
+        words = QVBoxLayout()
+        words.setSpacing(4)
+        name = QLabel("<b>COYPU</b> Feeder")
+        name.setProperty("role", "title")
+        words.addWidget(name)
+        words.addWidget(QLabel(meta.APP_PURPOSE))
+        words.addSpacing(8)
+        letters = QGridLayout()
+        letters.setHorizontalSpacing(12)
+        letters.setVerticalSpacing(2)
+        for row, (letter, word) in enumerate(meta.COYPU_LETTERS):
+            first = QLabel(letter)
+            first.setProperty("aboutLetter", True)
+            letters.addWidget(first, row, 0)
+            letters.addWidget(QLabel(word), row, 1)
+        letters.setColumnStretch(1, 1)
+        words.addLayout(letters)
+        words.addSpacing(8)
+        words.addWidget(note(
+            f"Version {meta.APP_VERSION}. {meta.COPYRIGHT}. {meta.LICENSE}, "
+            "font IBM Plex Sans (SIL OFL), icons and logo from the COYPU UI manual (MIT). A coypu is a "
+            "large rodent that lives by the water."))
+        head.addLayout(words, 1)
+        v.addLayout(head)
 
         tabs = QTabWidget()
-        tabs.addTab(self._about_tab(), "About")
-        tabs.addTab(self._algorithm_tab(), "Algorithm")
-        tabs.addTab(self._data_tab(), "Data and licence")
+        tabs.addTab(self._algorithm_tab(), "How it works")
+        tabs.addTab(self._data_tab(), "Data and licences")
         v.addWidget(tabs, stretch=1)
 
-        # Buttons: README, Releases, Close
-        row = QHBoxLayout()
-        readme_btn = QPushButton("Open README")
-        readme_btn.setIcon(icons.makeIcon("guide"))
-        readme_btn.clicked.connect(self._open_readme)
-        row.addWidget(readme_btn)
-        rel_btn = QPushButton("Releases")
-        rel_btn.setIcon(icons.makeIcon("download"))
-        rel_btn.clicked.connect(lambda: webbrowser.open(meta.RELEASES_URL))
-        row.addWidget(rel_btn)
-        repo_btn = QPushButton("GitHub")
-        repo_btn.setIcon(icons.makeIcon("externalLink"))
-        repo_btn.clicked.connect(lambda: webbrowser.open(meta.REPO_URL))
-        row.addWidget(repo_btn)
-        row.addStretch()
-        close_btn = QPushButton("Close")
-        close_btn.clicked.connect(self.accept)
-        row.addWidget(close_btn)
-        v.addLayout(row)
-
-    def _about_tab(self) -> QWidget:
-        from gui.theme import current_tokens
-        muted = current_tokens()["inkSoft"]
-        w = QTextBrowser()
-        w.setOpenExternalLinks(True)
-        w.setHtml(
-            f"<h2>{meta.APP_NAME} <span style='color:{muted};'>v{meta.APP_VERSION}</span></h2>"
-            f"<p>{meta.APP_TAGLINE}</p>"
-            f"<p>A desktop tool that queries railway route geometry from "
-            f"OpenStreetMap and converts it into a clean "
-            f"LandXML 1.2 alignment without kinks, for the COYPU railway software.</p>"
-            f"<p><b>Author:</b> {meta.AUTHOR}<br>"
-            f"<b>License:</b> {meta.LICENSE}<br>"
-            f"<b>{meta.COPYRIGHT}</b></p>"
-            f"<p><a href='{meta.REPO_URL}'>{meta.REPO_URL}</a></p>"
-        )
-        return w
+        buttons = []
+        for text, slot in (("Source code", lambda: webbrowser.open(meta.REPO_URL)),
+                           ("New versions", lambda: webbrowser.open(meta.RELEASES_URL)),
+                           ("Read me", self._open_readme)):
+            button = QPushButton(text)
+            button.clicked.connect(slot)
+            buttons.append(button)
+        window_buttons(v, self, others=buttons, close="Close").setFocus()
 
     def _algorithm_tab(self) -> QWidget:
         w = QTextBrowser()
@@ -188,18 +183,23 @@ class SettingsDialog(QDialog):
     def __init__(self, current: dict, parent=None, basemap_api_key: str = "",
                  basemap_key_source: str = ""):
         super().__init__(parent)
-        self.setWindowTitle("Settings")
+        self.setWindowTitle("Preferences")
         self.resize(420, 620)
         self._build(current, basemap_api_key, basemap_key_source)
 
     def _build(self, cur: dict, api_key: str = "", key_source: str = ""):
         outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         inner = QWidget()
         v = QVBoxLayout(inner)
+        v.setContentsMargins(16, 16, 16, 16)
+        v.setSpacing(12)
 
         appearance = QGroupBox("Appearance")
         form = QFormLayout(appearance)
@@ -259,9 +259,9 @@ class SettingsDialog(QDialog):
         bform.addRow(self._confirm_start_over)
         v.addWidget(behaviour)
 
-        engineering = QGroupBox("Engineering defaults (new projects)")
+        engineering = QGroupBox("Default values of new projects")
         engineering.setToolTip(
-            "Pre-fills Step 3 — Configure for a new project. Each project "
+            "They fill the step Settings of a new project. Each project "
             "can still override these there; changing them here only "
             "affects projects started after this change.")
         eform = QFormLayout(engineering)
@@ -281,11 +281,13 @@ class SettingsDialog(QDialog):
         scroll.setWidget(inner)
         outer.addWidget(scroll)
 
-        bb = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        bb.accepted.connect(self.accept)
-        bb.rejected.connect(self.reject)
-        outer.addWidget(bb)
+        foot = QVBoxLayout()
+        foot.setContentsMargins(16, 8, 16, 12)
+        save = QPushButton("Save preferences")
+        save.clicked.connect(self.accept)
+        window_buttons(foot, self, save)
+        outer.addLayout(foot)
+        self._theme.setFocus()
 
     def values(self) -> dict:
         out = {

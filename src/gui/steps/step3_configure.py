@@ -11,14 +11,13 @@ The three alignment levels computed in Step 4 use:
 from __future__ import annotations
 
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
-    QDoubleSpinBox, QScrollArea, QFormLayout, QGroupBox, QComboBox,
+    QWidget, QLineEdit, QPushButton, QFormLayout, QGroupBox, QComboBox,
     QCheckBox,
 )
-from PySide6.QtCore import Signal, Qt
-from PySide6.QtGui import QFont
+from PySide6.QtCore import Signal
 from gui import number_format as nf
 from gui import style_kit as sk
+from gui.steps._widgets import step_footer, step_form
 
 
 class Step3Configure(QWidget):
@@ -44,18 +43,9 @@ class Step3Configure(QWidget):
         self._build()
 
     def _build(self):
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.setSpacing(0)
-
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-
-        inner = QWidget()
-        v = QVBoxLayout(inner)
-        v.setContentsMargins(10, 10, 10, 10)
-        v.setSpacing(10)
+        v = step_form(self, "Settings",
+                      "These values shape the alignment. They can be changed "
+                      "later, the candidates are then calculated again.")
 
         # ── Project ──────────────────────────────────────────────────
         proj_group = QGroupBox("Project")
@@ -127,9 +117,8 @@ class Step3Configure(QWidget):
             "same-direction PIs (noise in the OSM points). When checked, runs\n"
             "of same-direction curves joined by short straights are merged\n"
             "into a single curve automatically during fitting, bounded by\n"
-            "the Max deviation above — Step 5's 'Consolidate curve runs'\n"
-            "tool is still there afterward for wider cases you want to\n"
-            "control by hand."
+            "the largest deviation above. The command Curve runs is still\n"
+            "there afterwards for wider cases you want to control by hand."
         )
         gf.addRow("", self._auto_consolidate_chk)
 
@@ -181,22 +170,11 @@ class Step3Configure(QWidget):
         v.addWidget(exp_group)
 
         v.addStretch()
-        scroll.setWidget(inner)
-        outer.addWidget(scroll)
-
-        # Navigation row (outside scroll)
-        nav_row = QHBoxLayout()
         self._back_btn = QPushButton("Back")
-        self._back_btn.setFixedWidth(80)
         self._back_btn.clicked.connect(self.back_requested.emit)
-        nav_row.addWidget(self._back_btn)
-
-        self._next_btn = QPushButton("Next")
-        self._next_btn.setMinimumHeight(38)
-        self._next_btn.setProperty("primary", True)
+        self._next_btn = QPushButton("Calculate candidates")
         self._next_btn.clicked.connect(self._on_next)
-        nav_row.addWidget(self._next_btn)
-        outer.addLayout(nav_row)
+        step_footer(self, self._back_btn, self._next_btn)
 
     # ------------------------------------------------------------------
     # Internal

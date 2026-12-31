@@ -182,6 +182,10 @@ class ThemeManager(QObject):
 * {{
     font-size: {sizes['label']}px;
 }}
+QLabel[aboutLetter="true"] {{
+    color: {accent};
+    font-weight: 600;
+}}
 QLabel[role="title"] {{
     font-size: {sizes['title']}px;
 }}

@@ -55,6 +55,7 @@ Note the step *file names* do not match the 9-step UI numbering (`step6_stations
 - `_strip_page(idx)` decides what the strip shows: the profile canvas in `S_VERTICAL`, else `LineStrip` once there are elements. The strip only draws `model.last_stats`, it never measures.
 - The cursor joins map, table and strip through `_on_chainage_picked` / `_move_cursor_to`. `LineStrip.set_cursor` never emits, so they cannot echo.
 - `_step_results()` gives the sign and the result line of every workflow step; `_outdated` marks results older than the alignment.
+- A step panel is built with `step_form(...)` and `step_footer(...)` from `steps/_widgets.py`: the form scrolls, the footer with Back and the one filled button does not. Windows end with `window_buttons(...)`, and a question is asked with `ask(...)` / `choose(...)` from `gui/window.py`, never with Yes and No.
 - Forms share one width (`_form_width`), so the map keeps its size between steps; only the element table is wider and draggable. Build splitters through `_make_splitter`: `setChildrenCollapsible(False)` must precede the first `setSizes`, or a pane given 0 px stays collapsed for good.
 
 ### Stations mirror COYPU's stop records

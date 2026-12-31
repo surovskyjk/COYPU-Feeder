@@ -18,7 +18,7 @@ there to push its limits further.
 from __future__ import annotations
 
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QDialog,
+    QWidget, QVBoxLayout, QLabel, QPushButton, QDialog,
     QGroupBox, QFormLayout, QTableWidget,
     QTableWidgetItem, QHeaderView, QAbstractItemView, QProgressBar,
     QComboBox, QCheckBox, QMessageBox,
@@ -28,10 +28,11 @@ from PySide6.QtCore import Signal, Qt
 from gui import number_format as nf
 from gui import style_kit as sk
 from gui.style_kit import ThemedPanel
+from gui.window import window_buttons
 from gui.theme import current_tokens
 
 
-COLS = ["", "PIs", "Curves", "R before, after [m]", "Largest dev. [m]", "Status"]
+COLS = ["", "PIs", "Curves", "R before, after [m]", "Δ [m]", "Status"]
 COL_CHK, COL_PIS, COL_N, COL_R, COL_DEV, COL_STATUS = range(6)
 
 
@@ -85,15 +86,12 @@ class Step5Design(ThemedPanel, QWidget):
         window.activateWindow()
 
     def _build_runs_window(self) -> QDialog:
-        window, body = self._tool_window("Curve runs", (520, 560))
+        window, body = self._tool_window("Curve runs", (600, 520))
 
         info = QLabel(
-            "Replaces runs of consecutive curves that turn the same way — "
-            "connected directly or by a short straight — with a single "
-            "curve that has a transition curve on both sides. Only runs whose merged "
-            "curve stays within the deviation limit are offered. Runs are "
-            "already auto-merged during fitting where possible — use this "
-            "to push the thresholds further."
+            "Merges curves that follow each other and turn the same way into "
+            "one curve with transition curves on both sides. A run is offered "
+            "only when the new curve stays within the deviation below."
         )
         self.themed(info, sk.muted_label)
         info.setWordWrap(True)
@@ -131,25 +129,12 @@ class Step5Design(ThemedPanel, QWidget):
         pf.addRow("Largest deviation:", self._dev_spin)
         body.addWidget(params)
 
-        btns = QHBoxLayout()
-        self._scan_btn = QPushButton("Scan")
-        sk.set_icon(self._scan_btn, "search")
-        self._scan_btn.clicked.connect(self._on_scan)
-        btns.addWidget(self._scan_btn)
-
-        self._apply_btn = QPushButton("Apply selected")
-        sk.set_icon(self._apply_btn, "check")
-        self._apply_btn.setEnabled(False)
-        self._apply_btn.clicked.connect(self._on_apply)
-        btns.addWidget(self._apply_btn)
-        body.addLayout(btns)
-
         self._progress_bar = QProgressBar()
         self._progress_bar.setVisible(False)
         self._progress_bar.setTextVisible(True)
         body.addWidget(self._progress_bar)
 
-        self._status_lbl = QLabel("Press Scan to look for mergeable runs.")
+        self._status_lbl = QLabel("Find runs lists the curves that can be merged.")
         self.themed(self._status_lbl, sk.muted_label)
         self._status_lbl.setWordWrap(True)
         body.addWidget(self._status_lbl)
@@ -163,20 +148,28 @@ class Step5Design(ThemedPanel, QWidget):
         hdr = self._table.horizontalHeader()
         hdr.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         hdr.setSectionResizeMode(COL_STATUS, QHeaderView.ResizeMode.Stretch)
+        # A long run has many radii, the tooltip lists them all
+        hdr.setSectionResizeMode(COL_R, QHeaderView.ResizeMode.Interactive)
+        self._table.setColumnWidth(COL_R, 150)
         self._table.verticalHeader().setDefaultSectionSize(28)
         self._table.itemSelectionChanged.connect(self._on_row_selected)
-        body.addWidget(self._table)
+        body.addWidget(self._table, 1)
 
+        self._scan_btn = QPushButton("Find runs")
+        self._scan_btn.clicked.connect(self._on_scan)
+        self._apply_btn = QPushButton("Merge selected")
+        self._apply_btn.setEnabled(False)
+        self._apply_btn.clicked.connect(self._on_apply)
+        window_buttons(body, window, self._apply_btn, [self._scan_btn], close="Close")
         return window
 
     def _build_transitions_window(self) -> QDialog:
         window, body = self._tool_window("Transition curves", (420, 400))
 
         info = QLabel(
-            "Lengthens every eligible curve's transition curves toward a "
-            "target length, wherever the adjoining straights and "
-            "neighbouring curves leave room. Never shrinks a transition curve that's "
-            "already at or beyond the target."
+            "Makes the transition curves longer, up to the length below, "
+            "wherever the straights beside them leave room. No transition "
+            "curve gets shorter."
         )
         self.themed(info, sk.muted_label)
         info.setWordWrap(True)
@@ -225,9 +218,7 @@ class Step5Design(ThemedPanel, QWidget):
         body.addWidget(params)
 
         self._batch_run_btn = QPushButton("Extend transition curves")
-        sk.set_icon(self._batch_run_btn, "style")
         self._batch_run_btn.clicked.connect(self._on_batch_extend_run)
-        body.addWidget(self._batch_run_btn)
 
         self._batch_progress_bar = QProgressBar()
         self._batch_progress_bar.setVisible(False)
@@ -238,8 +229,8 @@ class Step5Design(ThemedPanel, QWidget):
         self.themed(self._batch_status_lbl, sk.muted_label)
         self._batch_status_lbl.setWordWrap(True)
         body.addWidget(self._batch_status_lbl)
-
-        body.addStretch()
+        body.addStretch(1)
+        window_buttons(body, window, self._batch_run_btn, close="Close")
         return window
 
     # ------------------------------------------------------------------
@@ -266,10 +257,10 @@ class Step5Design(ThemedPanel, QWidget):
         else:
             self._scan_btn.setEnabled(True)
             self._status_lbl.setText(
-                (f"{auto_merged} run(s) were already auto-merged during "
-                 "fitting — Scan to look for more."
+                (f"{nf.count(auto_merged, 'run', 'runs')} already merged during "
+                 "fitting — Find runs looks for more."
                  if auto_merged > 0 else
-                 "Press Scan to look for mergeable runs.")
+                 "Find runs lists the curves that can be merged.")
             )
 
     def _reset_batch_spiral_ui(self, enabled: bool):
@@ -302,7 +293,7 @@ class Step5Design(ThemedPanel, QWidget):
         else:
             self._scan_btn.setEnabled(True)
             self._apply_btn.setEnabled(False)
-            self._status_lbl.setText("Press Scan to look for mergeable runs.")
+            self._status_lbl.setText("Find runs lists the curves that can be merged.")
 
     def reset(self):
         """Called by App's Start Over."""
@@ -315,7 +306,7 @@ class Step5Design(ThemedPanel, QWidget):
         self._progress_bar.setVisible(False)
         self._scan_btn.setEnabled(False)
         self._apply_btn.setEnabled(False)
-        self._status_lbl.setText("Press Scan to look for mergeable runs.")
+        self._status_lbl.setText("Find runs lists the curves that can be merged.")
         self._reset_batch_spiral_ui(False)
 
     def accept(self):
@@ -336,7 +327,7 @@ class Step5Design(ThemedPanel, QWidget):
         self._progress_bar.setRange(0, 0)   # indeterminate until the first progress tick
         self._progress_bar.setValue(0)
         self._progress_bar.setVisible(True)
-        self._status_lbl.setText("Scanning…")
+        self._status_lbl.setText("Looking for runs…")
         self._timer = ElapsedTimer()
         self._worker = ConsolidationScanWorker(
             self._model, self._straight_spin.value(), self._dev_spin.value(), self)
@@ -351,7 +342,7 @@ class Step5Design(ThemedPanel, QWidget):
             self._progress_bar.setRange(0, total)
         self._progress_bar.setValue(done)
         elapsed = self._timer.elapsed() if self._timer else 0.0
-        self._status_lbl.setText(f"Scanning… {format_eta(elapsed, done, total)}")
+        self._status_lbl.setText(f"Looking for runs… {format_eta(elapsed, done, total)}")
 
     def _on_scan_finished(self, groups: list):
         self._worker = None
@@ -360,7 +351,7 @@ class Step5Design(ThemedPanel, QWidget):
         self._groups = groups
         self._populate()
         n_ok = sum(1 for g in self._groups if g["ok"])
-        msg = (f"{len(self._groups)} run(s) found, {n_ok} within tolerance."
+        msg = (f"{nf.count(len(self._groups), 'run', 'runs')} found, {n_ok} within tolerance."
                if self._groups else
                "No runs of same-direction curves match the rules.")
         self._status_lbl.setText(msg)
@@ -370,7 +361,7 @@ class Step5Design(ThemedPanel, QWidget):
     def _on_scan_failed(self, error: str):
         self._worker = None
         self._progress_bar.setVisible(False)
-        self._status_lbl.setText(f"Scan failed: {error}")
+        self._status_lbl.setText(f"The search failed: {error}")
         self.log_message.emit(f"Consolidate scan failed: {error}", "error")
         self._scan_btn.setEnabled(True)
 
@@ -407,6 +398,9 @@ class Step5Design(ThemedPanel, QWidget):
             self._table.setItem(row, COL_DEV, mk(
                 f"{nf.number(g['max_dev'], 2)}" if g["max_dev"] is not None else nf.NO_VALUE_TEXT, True))
             self._table.setItem(row, COL_STATUS, mk(g["reason"]))
+            for col in (COL_R, COL_STATUS):
+                cell = self._table.item(row, col)
+                cell.setToolTip(cell.text())
 
     def _on_row_selected(self):
         """Highlight the elements of the selected run on the map."""
@@ -441,7 +435,7 @@ class Step5Design(ThemedPanel, QWidget):
             self._status_lbl.setText("No rows ticked.")
             return
         if self.on_before_edit is not None:
-            self.on_before_edit(f"consolidate {len(chosen)} run(s)")
+            self.on_before_edit(f"consolidate {nf.count(len(chosen), 'run', 'runs')}")
         self._apply_btn.setEnabled(False)
         self._scan_btn.setEnabled(False)
         self._progress_bar.setRange(0, len(chosen))
@@ -473,9 +467,9 @@ class Step5Design(ThemedPanel, QWidget):
             # in the undo stack.
             self.on_edit_failed()
         self._status_lbl.setText(
-            f"Applied {n} of {n_chosen} run(s). Re-scan to look for more.")
+            f"Applied {n} of {nf.count(n_chosen, 'run', 'runs')}. Find runs looks for more.")
         self.log_message.emit(
-            f"Consolidate: applied {n} run(s); "
+            f"Consolidate: applied {nf.count(n, 'run', 'runs')}; "
             f"{len(self._model.elements)} elements now.", "ok")
         self._groups = []
         self._table.setRowCount(0)

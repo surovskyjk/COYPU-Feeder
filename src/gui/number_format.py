@@ -163,3 +163,8 @@ class DecimalSpinBox(QDoubleSpinBox):
 
     def valueFromText(self, text):
         return super().valueFromText(self.withOwnMark(text))
+
+
+def count(n: int, one: str, many: str) -> str:
+    """'1 station', '6 stations'."""
+    return f"{number(n)} {one if n == 1 else many}"

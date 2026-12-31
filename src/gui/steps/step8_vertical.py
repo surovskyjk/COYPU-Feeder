@@ -27,8 +27,8 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtCore import QTimer, Qt, Signal
 from PySide6.QtWidgets import (
-    QAbstractItemView, QFrame, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
-    QProgressBar, QPushButton, QScrollArea, QTableWidget, QTableWidgetItem,
+    QAbstractItemView, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
+    QProgressBar, QPushButton, QTableWidget, QTableWidgetItem,
     QVBoxLayout, QWidget,
 )
 
@@ -36,8 +36,9 @@ from gui import number_format as nf
 from gui import style_kit as sk
 from gui.style_kit import ThemedPanel
 from gui.steps._widgets import (
-    _hline, _labeled_check, _labeled_combo, _labeled_int_spin, _labeled_spin,
+    _labeled_check, _labeled_combo, _labeled_int_spin, _labeled_spin,
     _stat_row,
+    step_footer, step_form,
 )
 from geometry import profile as vprof
 
@@ -104,46 +105,17 @@ class Step8Vertical(ThemedPanel, QWidget):
     # ------------------------------------------------------------------
 
     def _build(self):
-        # Five groups plus the connection table overflow the 340 px column on a
-        # 1080p screen; without a scroll area Qt squeezes the rows below their
-        # minimum and the spinboxes overlap. Same construction as Step 5.
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.setSpacing(0)
+        root = step_form(
+            self, "Vertical alignment",
+            "Smooths the measured terrain into straight gradients that never "
+            "exceed the limit, with vertical curves between them.")
 
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-
-        content = QWidget()
-        root = QVBoxLayout(content)
-        root.setContentsMargins(12, 12, 12, 12)
-        root.setSpacing(10)
-
-        title = QLabel("Vertical alignment")
-        self.bolded(title, 4)
-        sk.set_role(title, "title")
-        root.addWidget(title)
-
-        sub = QLabel(
-            "Smooth the sampled terrain into a vertical alignment of\n"
-            "constant-grade tangents, under a hard gradient limit."
-        )
-        sub.setWordWrap(True)
-        self.themed(sub, sk.muted_label)
-        root.addWidget(sub)
-
-        root.addWidget(_hline())
         root.addWidget(self._build_sampling_box())
         root.addWidget(self._build_smoothing_box())
         root.addWidget(self._build_connections_box())
         root.addWidget(self._build_results_box())
-        root.addLayout(self._build_bottom_row())
         root.addStretch()
-
-        scroll.setWidget(content)
-        outer.addWidget(scroll, 1)
+        self._build_footer()
 
     def _build_sampling_box(self) -> QGroupBox:
         box = QGroupBox("Terrain sampling")
@@ -166,7 +138,6 @@ class Step8Vertical(ThemedPanel, QWidget):
         row = QHBoxLayout()
         row.setSpacing(6)
         self._sample_btn = QPushButton("Sample terrain")
-        self._sample_btn.setFixedHeight(30)
         sk.set_icon(self._sample_btn, "run")
         self._sample_btn.clicked.connect(self._start_sampling)
         row.addWidget(self._sample_btn)
@@ -301,22 +272,13 @@ class Step8Vertical(ThemedPanel, QWidget):
         box.setEnabled(False)
         return box
 
-    def _build_bottom_row(self) -> QHBoxLayout:
-        bot = QHBoxLayout()
-        bot.setSpacing(6)
-
+    def _build_footer(self):
         self._back_btn = QPushButton("Back")
-        self._back_btn.setFixedHeight(32)
         self._back_btn.clicked.connect(self.back_requested.emit)
-        bot.addWidget(self._back_btn)
-
-        self._confirm_btn = QPushButton("Confirm and continue")
-        self._confirm_btn.setFixedHeight(32)
+        self._confirm_btn = QPushButton("Confirm profile")
         self._confirm_btn.setEnabled(False)
-        self._confirm_btn.setProperty("primary", True)
         self._confirm_btn.clicked.connect(self._on_confirm)
-        bot.addWidget(self._confirm_btn)
-        return bot
+        step_footer(self, self._back_btn, self._confirm_btn)
 
     # ------------------------------------------------------------------
     # Public API

@@ -29,6 +29,7 @@ from PySide6.QtCore import QEvent, Signal, Qt, QTimer
 from PySide6.QtGui import QColor, QIcon
 
 from gui import number_format as nf
+from gui.window import ask, choose
 from gui import icons
 from gui.theme import current_tokens
 from gui import palette
@@ -1024,14 +1025,11 @@ class ElementTableDock(QWidget):
         from PySide6.QtWidgets import QMessageBox
         if self._model is None:
             return
-        reply = QMessageBox.question(
-            self, "Delete PI",
-            f"Physically remove PI {pi_index}? Its neighbouring curves "
-            "will connect directly.\n\nThis is different from Omit, which "
-            "keeps the vertex and can be restored.",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No)
-        if reply != QMessageBox.StandardButton.Yes:
+        if not ask(self, "Delete vertex",
+                   f"Delete vertex {pi_index}? The curves beside it will connect "
+                   "directly.\n\nOmit leaves the curve out as well, but keeps the "
+                   "vertex in the table so it can be brought back.",
+                   "Delete vertex", "Keep vertex"):
             return
         self._push_history(f"delete PI {pi_index}")
         ok, msg = delete_pi(self._model, pi_index)
@@ -1054,16 +1052,12 @@ class ElementTableDock(QWidget):
         n = len(self._model.xy_ref)
         j_start, j_end = (j_ref, n - 1) if which == "start" else (0, j_ref)
         removed_pts = j_start + (n - 1 - j_end)
-        reply = QMessageBox.question(
-            self, f"Trim {which}",
-            f"Discard the alignment {'before' if which == 'start' else 'after'} "
-            f"the selected row?\n\n{removed_pts} of {n} OSM points will be "
-            "removed. This cannot be undone (other than reloading the "
-            "project or track) — except via the Undo button, "
-            "which still works like any other edit.",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No)
-        if reply != QMessageBox.StandardButton.Yes:
+        side = "before" if which == "start" else "after"
+        if not ask(self, f"Trim {side}",
+                   f"Remove the alignment {side} the selected element? "
+                   f"{nf.number(removed_pts)} of {nf.number(n)} OSM points will "
+                   "go.\n\nUndo brings them back.",
+                   f"Trim {side}", "Keep the whole line"):
             return
         self._push_history(f"trim {which}")
         ok, msg = trim_alignment(self._model, j_start, j_end)
@@ -1246,29 +1240,15 @@ class ElementTableDock(QWidget):
         radians, or None if cancelled.
         """
         import math as _m
-        from PySide6.QtWidgets import QMessageBox
-        box = QMessageBox(self)
-        box.setWindowTitle("Which turn did you mean?")
-        box.setIcon(QMessageBox.Icon.Question)
-        lines = ["This range's total turn can be read two ways:"]
-        buttons = []
-        for i, c in enumerate(choice.candidates):
-            dev_txt = f"{nf.number(c.max_dev, 2)} m deviation" if c.ok and c.max_dev is not None \
-                else "could not be built"
-            label = f"{nf.number(c.total_deg, 0, True)}°  ({dev_txt})"
-            lines.append(f"  {i + 1}. {label}")
-            btn = box.addButton(label, QMessageBox.ButtonRole.ActionRole)
-            buttons.append((btn, c))
-        box.setText("\n".join(lines))
-        cancel = box.addButton(QMessageBox.StandardButton.Cancel)
-        box.exec()
-        clicked = box.clickedButton()
-        if clicked is cancel or clicked is None:
-            return None
-        for btn, c in buttons:
-            if btn is clicked:
-                return _m.radians(c.total_deg)
-        return None
+        labels = []
+        for c in choice.candidates:
+            dev = (f"deviation {nf.number(c.max_dev, 2)} m"
+                   if c.ok and c.max_dev is not None else "cannot be built")
+            labels.append(f"{nf.number(c.total_deg, 0, True)}°, {dev}")
+        i = choose(self, "Which turn did you mean?",
+                   "The curves in this range can be read as a turn to one side "
+                   "or to the other.", labels)
+        return None if i is None else _m.radians(choice.candidates[i].total_deg)
 
     def _on_selection(self, reemit: bool = False):
         # Row teardown during (re)population fires selectionChanged too —

@@ -10,6 +10,7 @@ import numpy as np
 
 from PySide6.QtCore import QThread, Signal
 
+from gui import number_format as nf
 from gui.palette import level_color
 
 import math
@@ -668,7 +669,7 @@ class FinalExportWorker(QThread):
                 pass   # keep previously computed chainages
             n = write_stations_csv(self._stations, csv_path)
             self.stage_changed.emit(
-                f"Wrote {n} station(s) to {os.path.basename(csv_path)}")
+                f"Wrote {nf.count(n, 'station', 'stations')} to {os.path.basename(csv_path)}")
 
 
 # ---------------------------------------------------------------------------

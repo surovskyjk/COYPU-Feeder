@@ -30,7 +30,8 @@ The station table is too wide for the 340 px step column: the step builds it
 from __future__ import annotations
 
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
+    QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
+    QPushButton,
     QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
     QInputDialog, QMessageBox, QGroupBox, QSpinBox, QCheckBox,
 )
@@ -39,6 +40,7 @@ from PySide6.QtGui import QFont, QColor
 
 from gui import number_format as nf
 from gui import style_kit as sk
+from gui.steps._widgets import step_footer, step_form
 from gui.style_kit import ThemedPanel
 from gui.theme import current_tokens
 from geometry.stationing import (
@@ -93,25 +95,14 @@ class Step6Stations(ThemedPanel, QWidget):
     # ------------------------------------------------------------------
 
     def _build(self):
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(10, 10, 10, 10)
-        outer.setSpacing(8)
+        outer = step_form(
+            self, "Stations and stops",
+            "Chainages are measured along the alignment, the same as in the "
+            "LandXML file. The table under the map is exported beside the "
+            "LandXML as a list of stops for COYPU Speed.")
 
-        title = QLabel("Stations and stops")
-        self.bolded(title, 4)
-        outer.addWidget(title)
-
-        info = QLabel(
-            "Chainages are measured along the fitted alignment — identical "
-            "to the LandXML stationing. The station table is in the panel "
-            "under the map; it is exported next to the LandXML as COYPU's "
-            "stops CSV (COYPU Speed, Stops, Import CSV)."
-        )
-        self.themed(info, sk.muted_label)
-        info.setWordWrap(True)
-        outer.addWidget(info)
-
-        btn_row = QHBoxLayout()
+        commands = QGridLayout()
+        commands.setSpacing(6)
         self._auto_btn = QPushButton("Auto-detect")
         sk.compact(self._auto_btn)
         sk.set_icon(self._auto_btn, "search")
@@ -120,7 +111,7 @@ class Step6Stations(ThemedPanel, QWidget):
             "stop positions within 100 m of the alignment."
         )
         self._auto_btn.clicked.connect(self._on_auto_detect)
-        btn_row.addWidget(self._auto_btn)
+        commands.addWidget(self._auto_btn, 0, 0)
 
         self._place_btn = QPushButton("Place on map")
         sk.compact(self._place_btn)
@@ -131,16 +122,13 @@ class Step6Stations(ThemedPanel, QWidget):
             "snapped to the alignment (you will be asked for its name)."
         )
         self._place_btn.toggled.connect(self._on_place_toggled)
-        btn_row.addWidget(self._place_btn)
+        commands.addWidget(self._place_btn, 0, 1)
 
         self._add_btn = QPushButton("Add row")
         sk.compact(self._add_btn)
         sk.set_icon(self._add_btn, "add")
         self._add_btn.clicked.connect(self._on_add_row)
-        btn_row.addWidget(self._add_btn)
-        outer.addLayout(btn_row)
-
-        btn_row2 = QHBoxLayout()
+        commands.addWidget(self._add_btn, 1, 0)
         self._info_btn = QPushButton("Municipality and population")
         sk.compact(self._info_btn)
         sk.set_icon(self._info_btn, "municipality")
@@ -152,18 +140,18 @@ class Step6Stations(ThemedPanel, QWidget):
             "municipality and population to have them looked up again."
         )
         self._info_btn.clicked.connect(self._on_fetch_info)
-        btn_row2.addWidget(self._info_btn)
+        commands.addWidget(self._info_btn, 2, 0, 1, 2)
 
         self._csv_btn = QPushButton("Export CSV…")
         sk.compact(self._csv_btn)
         sk.set_icon(self._csv_btn, "export")
         self._csv_btn.setToolTip(
             "Save the station list as COYPU's stops CSV now\n"
-            "(it is also written automatically next to the LandXML in Step 9)."
+            "(it is also written automatically next to the LandXML at the export)."
         )
         self._csv_btn.clicked.connect(self._on_export_csv)
-        btn_row2.addWidget(self._csv_btn)
-        outer.addLayout(btn_row2)
+        commands.addWidget(self._csv_btn, 1, 1)
+        outer.addLayout(commands)
 
         self._status_lbl = QLabel("")
         self.themed(self._status_lbl, sk.muted_label)
@@ -174,18 +162,11 @@ class Step6Stations(ThemedPanel, QWidget):
         outer.addWidget(self._patterns_box)
         outer.addStretch(1)
 
-        nav_row = QHBoxLayout()
         self._back_btn = QPushButton("Back")
-        self._back_btn.setFixedWidth(70)
         self._back_btn.clicked.connect(self.back_requested.emit)
-        nav_row.addWidget(self._back_btn)
-
-        self._next_btn = QPushButton("Next")
-        self._next_btn.setMinimumHeight(36)
-        self._next_btn.setProperty("primary", True)
+        self._next_btn = QPushButton("Confirm stations")
         self._next_btn.clicked.connect(self._on_next)
-        nav_row.addWidget(self._next_btn)
-        outer.addLayout(nav_row)
+        step_footer(self, self._back_btn, self._next_btn)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -224,9 +205,9 @@ class Step6Stations(ThemedPanel, QWidget):
             "On: Sp follows the population rule (except manual overrides).\n"
             "Off: Sp is set by hand only.")
         self._auto_check.toggled.connect(self._on_auto_toggled)
-        row.addWidget(self._auto_check)
         row.addStretch()
         g.addLayout(row)
+        g.addWidget(self._auto_check)
 
         row2 = QHBoxLayout()
         self._reset_btn = QPushButton("Reset overrides")
@@ -316,7 +297,7 @@ class Step6Stations(ThemedPanel, QWidget):
             snap_stations(self._stations, elements, work_epsg)
         self._sort_and_refresh(edited=False)
         self._status_lbl.setText(
-            f"{len(self._stations)} station(s). Auto-detect, click the map, "
+            f"{nf.count(len(self._stations), 'station', 'stations')}. Auto-detect, click the map, "
             "or add rows manually.")
 
     def stations(self) -> list:
@@ -345,7 +326,7 @@ class Step6Stations(ThemedPanel, QWidget):
             bool(rules.get("sp_auto", True)))
         self._stations = list(stations or [])
         self._sort_and_refresh(edited=False)
-        self._status_lbl.setText(f"{len(self._stations)} station(s) loaded.")
+        self._status_lbl.setText(f"{nf.count(len(self._stations), 'station', 'stations')} loaded.")
 
     def on_map_clicked(self, lat: float, lon: float):
         """Forwarded from App when click mode is armed."""
@@ -403,7 +384,7 @@ class Step6Stations(ThemedPanel, QWidget):
                 # A station typed in by hand gains its OSM identity.
                 cur.osm_id, cur.kind = st.osm_id, st.kind
         self._sort_and_refresh()
-        msg = (f"Auto-detect: {added} new station(s) added "
+        msg = (f"Auto-detect: {nf.count(added, 'new station', 'new stations')} added "
                f"({len(found) - added} already present).")
         if added:
             msg += (" Use Municipality and population to fill in where "
@@ -511,7 +492,7 @@ class Step6Stations(ThemedPanel, QWidget):
         text = f"Os {c['Os']} · Sp {c['Sp']} · Ex {c['Ex']}"
         self._counts_lbl.setText(text)
         self._table_counts_lbl.setText(
-            f"{len(self._stations)} station(s) · {text}" if self._stations else "")
+            f"{nf.count(len(self._stations), 'station', 'stations')} · {text}" if self._stations else "")
 
     # ------------------------------------------------------------------
     # Manual placement / rows
@@ -559,7 +540,7 @@ class Step6Stations(ThemedPanel, QWidget):
         try:
             n = write_stations_csv(self._stations, path)
             self._status_lbl.setText(
-                f"{n} station(s) written to {path} (COYPU stops CSV)")
+                f"{nf.count(n, 'station', 'stations')} written to {path} (COYPU stops CSV)")
         except Exception as exc:
             QMessageBox.warning(self, "Export failed", str(exc))
 

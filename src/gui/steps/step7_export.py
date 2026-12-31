@@ -15,15 +15,16 @@ from PySide6.QtWidgets import (
     QProgressBar, QFileDialog, QMessageBox, QFrame, QComboBox, QCheckBox,
     QFormLayout, QGroupBox,
 )
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFont
+from PySide6.QtCore import Signal
 
 from geometry.projection import CRS_PRESETS
 from gui import number_format as nf
 from gui.worker import FinalExportWorker
 
 from gui import style_kit as sk
+from gui.steps._widgets import step_footer, step_form
 from gui.style_kit import ThemedPanel
+from gui.window import window_buttons
 
 STAGE_PCT = {
     "Reconstruct": 10,
@@ -57,13 +58,10 @@ class Step7Export(ThemedPanel, QWidget):
         self._build()
 
     def _build(self):
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(10, 10, 10, 10)
-        layout.setSpacing(10)
-
-        lbl = QLabel("Export LandXML")
-        self.bolded(lbl, 4)
-        layout.addWidget(lbl)
+        layout = step_form(
+            self, "Export",
+            "Writes the alignment to a LandXML file, and the stations beside "
+            "it to a CSV file for COYPU Speed.")
 
         # ── Output CRS ────────────────────────────────────────────────
         crs_group = QGroupBox("Coordinate system")
@@ -95,11 +93,11 @@ class Step7Export(ThemedPanel, QWidget):
         layout.addWidget(crs_group)
 
         # ── File path ──────────────────────────────────────────────────
+        layout.addWidget(QLabel("Output file"))
         file_row = QHBoxLayout()
         self._path_edit = QLineEdit()
-        self._path_edit.setPlaceholderText("Choose output file…")
+        self._path_edit.setPlaceholderText("Name of the .xml file")
         browse_btn = QPushButton("Browse…")
-        browse_btn.setFixedWidth(80)
         browse_btn.clicked.connect(self._browse)
         file_row.addWidget(self._path_edit)
         file_row.addWidget(browse_btn)
@@ -109,9 +107,10 @@ class Step7Export(ThemedPanel, QWidget):
         self._progress = QProgressBar()
         self._progress.setRange(0, 100)
         self._progress.setValue(0)
+        self._progress.hide()
         layout.addWidget(self._progress)
 
-        self._stage_lbl = QLabel("Ready.")
+        self._stage_lbl = QLabel("")
         self.themed(self._stage_lbl, lambda t: sk.muted_label(t, "label"))
         layout.addWidget(self._stage_lbl)
 
@@ -149,7 +148,6 @@ class Step7Export(ThemedPanel, QWidget):
 
         self._restart_btn = QPushButton("Export another railway")
         sk.set_icon(self._restart_btn, "newProject")
-        self.bolded(self._restart_btn, 2)
         self._restart_btn.clicked.connect(self.start_over_requested.emit)
 
         post_btn_row.addWidget(self._fit_aln_btn)
@@ -158,28 +156,18 @@ class Step7Export(ThemedPanel, QWidget):
 
         layout.addWidget(self._post_frame)
 
-        # ── Back button ───────────────────────────────────────────────
-        self._back_btn = QPushButton("Back to refining")
+        self._back_btn = QPushButton("Back")
         self._back_btn.clicked.connect(self.back_requested.emit)
-        layout.addWidget(self._back_btn)
-
-        # ── Start button ──────────────────────────────────────────────
-        self._preview_btn = QPushButton("Preview LandXML")
-        sk.set_icon(self._preview_btn, "show")
-        self._preview_btn.setMinimumHeight(32)
+        self._preview_btn = QPushButton("Preview…")
         self._preview_btn.setToolTip(
             "Show the LandXML that will be exported: horizontal geometry and\n"
             "Cant block in the chosen output CRS, plus the vertical <Profile>\n"
             "once it has been confirmed in the Vertical alignment step."
         )
         self._preview_btn.clicked.connect(self._show_preview)
-        layout.addWidget(self._preview_btn)
-
         self._start_btn = QPushButton("Export")
-        self._start_btn.setMinimumHeight(44)
-        self._start_btn.setProperty("primary", True)
         self._start_btn.clicked.connect(self._start_export)
-        layout.addWidget(self._start_btn)
+        step_footer(self, self._back_btn, self._start_btn, [self._preview_btn])
 
     # ------------------------------------------------------------------
     # Public
@@ -217,7 +205,8 @@ class Step7Export(ThemedPanel, QWidget):
         self._stations      = stations or []
         self._vertical_list = vertical_list or []
         self._progress.setValue(0)
-        self._stage_lbl.setText("Ready.")
+        self._progress.hide()
+        self._stage_lbl.setText("")
         self._station_lbl.setText("")
         self._start_btn.setEnabled(True)
         self._back_btn.setEnabled(True)
@@ -312,12 +301,12 @@ class Step7Export(ThemedPanel, QWidget):
         lay = QVBoxLayout(dlg)
         has_vertical = any(self._vertical_list)
         note = QLabel(
-            "Preview: horizontal geometry + Cant block in the output CRS. "
-            + ("The confirmed vertical <Profile> is included."
+            "The horizontal alignment and the cant in the chosen coordinate "
+            "system. "
+            + ("The confirmed vertical alignment is included."
                if has_vertical else
-               "No vertical <Profile> yet — confirm one in the Vertical "
-               "Profile step, or it is sampled from the DEM during the "
-               "export itself.")
+               "There is no vertical alignment yet. Confirm one in the step "
+               "Vertical alignment, otherwise it is measured during the export.")
         )
         self.themed(note, sk.muted_label)
         note.setWordWrap(True)
@@ -328,6 +317,7 @@ class Step7Export(ThemedPanel, QWidget):
         txt.setPlainText(xml_text)
         txt.setProperty("code", True)
         lay.addWidget(txt)
+        window_buttons(lay, dlg, close="Close")
         dlg.exec()
 
     def _start_export(self):
@@ -347,6 +337,7 @@ class Step7Export(ThemedPanel, QWidget):
         force_positive = self._force_pos_chk.isChecked()
 
         self._start_btn.setEnabled(False)
+        self._progress.show()
         self._back_btn.setEnabled(False)
         self._post_frame.setVisible(False)
         self._progress.setValue(0)

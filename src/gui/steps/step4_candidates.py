@@ -23,13 +23,14 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QProgressBar, QGroupBox, QFrame, QSizePolicy,
+    QProgressBar, QGroupBox, QFrame,
 )
-from PySide6.QtCore import Signal, Qt
-from PySide6.QtGui import QFont, QColor
+from PySide6.QtCore import Signal
 
+from gui import icons
 from gui import number_format as nf
 from gui import style_kit as sk
+from gui.steps._widgets import step_footer, step_form
 from gui.style_kit import ThemedPanel
 from gui.palette import level_color
 
@@ -100,6 +101,13 @@ class CandidateCard(ThemedPanel, QGroupBox):
         dev_row.addWidget(QLabel("Largest deviation:"))
         self._dev_lbl = QLabel(nf.NO_VALUE_TEXT)
         sk.set_role(self._dev_lbl, "value")
+        # Over the limit is said by a sign and not only by the colour
+        self._dev_sign = QLabel()
+        self._dev_sign.setPixmap(icons.makeSign("warning").pixmap(16, 16))
+        self._dev_sign.setToolTip("Some elements are farther from the OSM track "
+                                  "than the limit from the step Settings.")
+        self._dev_sign.hide()
+        dev_row.addWidget(self._dev_sign)
         dev_row.addWidget(self._dev_lbl)
         dev_row.addStretch()
         gform.addLayout(dev_row)
@@ -146,6 +154,7 @@ class CandidateCard(ThemedPanel, QGroupBox):
     # ------------------------------------------------------------------
 
     def set_pending(self):
+        self._dev_sign.hide()
         """Reset card to 'waiting to start' state."""
         self._dev_lbl.setText(nf.NO_VALUE_TEXT)
         sk.set_role(self._dev_lbl, "value")
@@ -187,8 +196,11 @@ class CandidateCard(ThemedPanel, QGroupBox):
 
     def set_result(self, candidate):
         """Update card with completed CandidateAlignment metrics."""
-        self._dev_lbl.setText(f"{nf.number(candidate.max_deviation, 2)} m")
-        sk.set_role(self._dev_lbl, "value")
+        limit = f", limit {nf.number(self.limit, 2)} m" if self.limit else ""
+        self._dev_lbl.setText(f"{nf.number(candidate.max_deviation, 2)} m{limit}")
+        over = bool(self.limit) and candidate.max_deviation > self.limit
+        sk.set_role(self._dev_lbl, "warn" if over else "value")
+        self._dev_sign.setVisible(over)
         self._rmse_lbl.setText(f"{nf.number(candidate.rmse, 2)} m")
         sk.set_role(self._rmse_lbl, "value")
         auto_merged = int(getattr(candidate, "auto_merged", 0) or 0)
@@ -256,14 +268,7 @@ class Step4Candidates(ThemedPanel, QWidget):
         self._build()
 
     def _build(self):
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(10, 10, 10, 10)
-        layout.setSpacing(10)
-
-        # Title
-        title = QLabel("Candidate alignments")
-        self.bolded(title, 4)
-        layout.addWidget(title)
+        layout = step_form(self, "Candidates")
 
         # Overall progress bar (determinate: 0 → number of algorithms)
         self._progress = QProgressBar()
@@ -274,7 +279,7 @@ class Step4Candidates(ThemedPanel, QWidget):
         self._progress.setVisible(False)
         layout.addWidget(self._progress)
 
-        self._status_lbl = QLabel("Configure settings and proceed from Step 3.")
+        self._status_lbl = QLabel("The candidates are calculated from the step Settings.")
         self.themed(self._status_lbl, sk.muted_label)
         self._status_lbl.setWordWrap(True)
         layout.addWidget(self._status_lbl)
@@ -290,10 +295,9 @@ class Step4Candidates(ThemedPanel, QWidget):
 
         layout.addStretch()
 
-        # Back button
         self._back_btn = QPushButton("Back")
         self._back_btn.clicked.connect(self.back_requested.emit)
-        layout.addWidget(self._back_btn)
+        step_footer(self, self._back_btn)
 
     # ------------------------------------------------------------------
     # Public API
@@ -325,6 +329,7 @@ class Step4Candidates(ThemedPanel, QWidget):
 
         # Reset all cards
         for card in self._cards:
+            card.limit = float(settings.get("max_deviation", 0.0) or 0.0)
             card.set_pending()
 
         if not xy_list:
@@ -418,8 +423,8 @@ class Step4Candidates(ThemedPanel, QWidget):
         self._progress.setVisible(False)
         n = sum(1 for c in self._candidates.values() if c.elements)
         self._status_lbl.setText(
-            f"{n}/{len(self.ALGO_DEFS)} levels ready. "
-            f"Select one to continue to Step 5."
+            f"{n} of {len(self.ALGO_DEFS)} levels are ready. "
+            "Select the one you want to work with."
         )
 
     def _on_candidate_error(self, algo_id: str, error: str):

@@ -17,10 +17,9 @@ from __future__ import annotations
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
     QRadioButton, QButtonGroup, QListWidget, QListWidgetItem, QTabWidget,
-    QFrame, QMessageBox, QSizePolicy,
+    QFrame, QMessageBox,
 )
 from PySide6.QtCore import Signal, Qt
-from PySide6.QtGui import QFont
 
 from gui.worker import SearchWorker, FetchWorker
 
@@ -53,7 +52,7 @@ class Step1Find(ThemedPanel, QWidget):
 
     def _build(self):
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setContentsMargins(6, 4, 6, 6)
         layout.setSpacing(4)
 
         self._tabs = QTabWidget()
@@ -78,12 +77,10 @@ class Step1Find(ThemedPanel, QWidget):
     def _build_search_tab(self) -> QWidget:
         w = QWidget()
         v = QVBoxLayout(w)
-        v.setContentsMargins(6, 6, 6, 6)
-        v.setSpacing(6)
+        v.setContentsMargins(6, 10, 6, 6)
+        v.setSpacing(8)
 
-        mode_lbl = QLabel("Search by:")
-        self.bolded(mode_lbl, 2)
-        v.addWidget(mode_lbl)
+        v.addWidget(QLabel("Search by"))
 
         self._mode_group = QButtonGroup(self)
         self._radio_ref  = QRadioButton("Timetable line number")
@@ -122,6 +119,7 @@ class Step1Find(ThemedPanel, QWidget):
 
         fetch_row = QHBoxLayout()
         self._fetch_btn = QPushButton("Fetch selected")
+        self._fetch_btn.setProperty("primary", True)
         self._fetch_btn.clicked.connect(self._fetch_selected)
         fetch_row.addStretch()
         fetch_row.addWidget(self._fetch_btn)
@@ -134,9 +132,7 @@ class Step1Find(ThemedPanel, QWidget):
         v.addWidget(sep)
 
         # Direct relation ID
-        rel_lbl = QLabel("By relation ID:")
-        self.bolded(rel_lbl, 2)
-        v.addWidget(rel_lbl)
+        v.addWidget(QLabel("Or by the ID of the OSM relation"))
 
         rel_row = QHBoxLayout()
         self._rel_edit = QLineEdit()
@@ -155,15 +151,13 @@ class Step1Find(ThemedPanel, QWidget):
     def _build_view_tab(self) -> QWidget:
         w = QWidget()
         v = QVBoxLayout(w)
-        v.setContentsMargins(8, 8, 8, 8)
+        v.setContentsMargins(6, 10, 6, 6)
         v.setSpacing(8)
 
-        v.addWidget(QLabel("Find all railway relations in the current map view."))
-
         hint = QLabel(
-            "Zoom into an area of roughly 20 × 20 km or smaller, then click\n"
-            "the button below. Searching over a large area is blocked to avoid\n"
-            "slow or rate-limited Overpass requests."
+            "Finds the railway lines in the part of the map that is shown. "
+            "Zoom to about 20 × 20 km or less, larger areas take the map "
+            "server too long."
         )
         self.themed(hint, sk.muted_label)
         hint.setWordWrap(True)
@@ -171,7 +165,6 @@ class Step1Find(ThemedPanel, QWidget):
 
         self._view_search_btn = QPushButton("Search lines in the view")
         sk.set_icon(self._view_search_btn, "search")
-        self._view_search_btn.setMinimumHeight(36)
         self._view_search_btn.clicked.connect(self.search_in_view_requested.emit)
         v.addWidget(self._view_search_btn)
 
@@ -185,7 +178,7 @@ class Step1Find(ThemedPanel, QWidget):
         sk.set_role(sep, "separator")
         v.addWidget(sep)
 
-        v.addWidget(QLabel("Results:"))
+        v.addWidget(QLabel("Results"))
 
         self._view_results_list = QListWidget()
         self._view_results_list.setAlternatingRowColors(True)
@@ -194,6 +187,7 @@ class Step1Find(ThemedPanel, QWidget):
 
         view_fetch_row = QHBoxLayout()
         self._view_fetch_btn = QPushButton("Fetch selected")
+        self._view_fetch_btn.setProperty("primary", True)
         self._view_fetch_btn.clicked.connect(self._fetch_view_selected)
         view_fetch_row.addStretch()
         view_fetch_row.addWidget(self._view_fetch_btn)
@@ -206,17 +200,12 @@ class Step1Find(ThemedPanel, QWidget):
     def _build_cz_tab(self) -> QWidget:
         w = QWidget()
         v = QVBoxLayout(w)
-        v.setContentsMargins(8, 8, 8, 8)
+        v.setContentsMargins(6, 10, 6, 6)
         v.setSpacing(6)
 
-        hdr = QLabel("Railways in the Czech Republic")
-        self.bolded(hdr, 2)
-        v.addWidget(hdr)
-
         hint = QLabel(
-            "All member relations of OSM relation 2332889 (Railways in Czech "
-            "Republic). A snapshot ships with the app, so the list works "
-            "offline; use Update to refresh it from OpenStreetMap."
+            "The railway lines of the Czech Republic. The list comes with the "
+            "app and works offline."
         )
         self.themed(hint, sk.muted_label)
         hint.setWordWrap(True)
@@ -225,7 +214,6 @@ class Step1Find(ThemedPanel, QWidget):
         # Refresh the bundled/user snapshot from Overpass
         self._cz_load_btn = QPushButton("Update list")
         sk.set_icon(self._cz_load_btn, "resetLayout")
-        self._cz_load_btn.setMinimumHeight(30)
         self._cz_load_btn.setToolTip(
             "Re-fetch the line list from OpenStreetMap and store it in your\n"
             "user data folder. The stored copy is used from then on."
@@ -259,6 +247,7 @@ class Step1Find(ThemedPanel, QWidget):
 
         cz_fetch_row = QHBoxLayout()
         self._cz_fetch_btn = QPushButton("Fetch selected")
+        self._cz_fetch_btn.setProperty("primary", True)
         self._cz_fetch_btn.clicked.connect(self._fetch_cz_selected)
         cz_fetch_row.addStretch()
         cz_fetch_row.addWidget(self._cz_fetch_btn)

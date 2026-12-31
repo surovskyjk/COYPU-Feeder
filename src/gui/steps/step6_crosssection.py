@@ -12,7 +12,7 @@ The step is optional — clicking "Skip" proceeds directly to the Vertical Profi
 from __future__ import annotations
 
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
+    QWidget, QVBoxLayout, QLabel, QPushButton,
     QGroupBox, QProgressBar, QFileDialog,
 )
 from PySide6.QtCore import Signal, Qt
@@ -22,7 +22,8 @@ from gui import style_kit as sk
 from gui.style_kit import ThemedPanel
 from gui.theme import current_tokens
 from gui.steps._widgets import (
-    _hline, _labeled_combo, _labeled_spin, _stat_row,
+    _labeled_combo, _labeled_spin, _stat_row, set_primary, step_footer,
+    step_form,
 )
 
 
@@ -59,25 +60,11 @@ class Step6CrossSection(ThemedPanel, QWidget):
     # ------------------------------------------------------------------
 
     def _build(self):
-        root = QVBoxLayout(self)
-        root.setContentsMargins(12, 12, 12, 12)
-        root.setSpacing(10)
-
-        # Title
-        title = QLabel("Cross-section analysis")
-        self.bolded(title, 4)
-        sk.set_role(title, "title")
-        root.addWidget(title)
-
-        sub = QLabel(
-            "Sample terrain elevation at perpendicular offsets to assess\n"
-            "where large embankments or cuttings would be needed."
-        )
-        sub.setWordWrap(True)
-        self.themed(sub, sk.muted_label)
-        root.addWidget(sub)
-
-        root.addWidget(_hline())
+        root = step_form(
+            self, "Cross-sections",
+            "Measures the terrain on both sides of the axis and shows where "
+            "large embankments or cuttings would be needed. This step is "
+            "optional.")
 
         # ── Parameters ──────────────────────────────────────────────────
         params = QGroupBox("Parameters")
@@ -102,28 +89,6 @@ class Step6CrossSection(ThemedPanel, QWidget):
         )
         root.addWidget(params)
 
-        # ── Action buttons ───────────────────────────────────────────────
-        btn_row = QHBoxLayout()
-        btn_row.setSpacing(6)
-
-        self._back_btn = QPushButton("Back")
-        self._back_btn.setFixedHeight(34)
-        self._back_btn.clicked.connect(self.back_requested.emit)
-        btn_row.addWidget(self._back_btn)
-
-        self._run_btn = QPushButton("Run analysis")
-        self._run_btn.setFixedHeight(34)
-        sk.set_icon(self._run_btn, "run")
-        self._run_btn.clicked.connect(self._start_analysis)
-        btn_row.addWidget(self._run_btn)
-
-        self._skip_btn = QPushButton("Skip")
-        self._skip_btn.setFixedHeight(34)
-        self._skip_btn.clicked.connect(self._skip)
-        btn_row.addWidget(self._skip_btn)
-
-        root.addLayout(btn_row)
-
         # ── Progress ─────────────────────────────────────────────────────
         self._status_lbl = QLabel("Ready.")
         self.themed(self._status_lbl, sk.muted_label)
@@ -136,8 +101,6 @@ class Step6CrossSection(ThemedPanel, QWidget):
         self._progress_bar.setFixedHeight(16)
         self._progress_bar.hide()
         root.addWidget(self._progress_bar)
-
-        root.addWidget(_hline())
 
         # ── Results summary ──────────────────────────────────────────────
         self._results_box = QGroupBox("Results")
@@ -152,27 +115,33 @@ class Step6CrossSection(ThemedPanel, QWidget):
         self._results_box.setEnabled(False)
         root.addWidget(self._results_box)
 
-        root.addWidget(_hline())
-
-        # ── Bottom actions ───────────────────────────────────────────────
-        bot = QHBoxLayout()
-        bot.setSpacing(6)
-
         self._csv_btn = QPushButton("Export CSV…")
-        self._csv_btn.setFixedHeight(32)
         self._csv_btn.setEnabled(False)
         self._csv_btn.clicked.connect(self._export_csv)
-        bot.addWidget(self._csv_btn)
-
-        self._continue_btn = QPushButton("Next")
-        self._continue_btn.setFixedHeight(32)
-        self._continue_btn.setEnabled(False)
-        self._continue_btn.setProperty("primary", True)
-        self._continue_btn.clicked.connect(self._continue)
-        bot.addWidget(self._continue_btn)
-
-        root.addLayout(bot)
+        root.addWidget(self._csv_btn, 0, Qt.AlignmentFlag.AlignLeft)
         root.addStretch()
+
+        # One main action at a time: first the analysis, then its result
+        self._back_btn = QPushButton("Back")
+        self._back_btn.clicked.connect(self.back_requested.emit)
+        self._run_btn = QPushButton("Run analysis")
+        self._run_btn.clicked.connect(self._start_analysis)
+        self._skip_btn = QPushButton("Skip")
+        self._skip_btn.clicked.connect(self._skip)
+        self._continue_btn = QPushButton("Continue")
+        self._continue_btn.clicked.connect(self._continue)
+        step_footer(self, self._back_btn, self._run_btn,
+                    [self._skip_btn, self._continue_btn])
+        self._show_result_buttons(False)
+
+    def _show_result_buttons(self, done: bool):
+        """With a result the step is left by Continue, without one by Skip."""
+        self._skip_btn.setVisible(not done)
+        self._continue_btn.setVisible(done)
+        self._continue_btn.setEnabled(done)
+        self._run_btn.setText("Run again" if done else "Run analysis")
+        set_primary(self._run_btn, not done)
+        set_primary(self._continue_btn, done)
 
     # ------------------------------------------------------------------
     # Public API
@@ -193,7 +162,7 @@ class Step6CrossSection(ThemedPanel, QWidget):
         self._run_btn.setEnabled(True)
         self._skip_btn.setEnabled(True)
         self._csv_btn.setEnabled(False)
-        self._continue_btn.setEnabled(False)
+        self._show_result_buttons(False)
         self._results_box.setEnabled(False)
         self._progress_bar.hide()
         self._progress_bar.setValue(0)
@@ -208,7 +177,7 @@ class Step6CrossSection(ThemedPanel, QWidget):
         self._skip_btn.setEnabled(not busy)
         self._back_btn.setEnabled(not busy)
         self._csv_btn.setEnabled(False)
-        self._continue_btn.setEnabled(False)
+        self._show_result_buttons(False)
         if busy:
             self._progress_bar.show()
         else:
@@ -258,7 +227,7 @@ class Step6CrossSection(ThemedPanel, QWidget):
 
         self._results_box.setEnabled(True)
         self._csv_btn.setEnabled(bool(results))
-        self._continue_btn.setEnabled(True)
+        self._show_result_buttons(True)
         self._status_lbl.setText("Analysis complete.")
 
     def _on_failed(self, error: str):

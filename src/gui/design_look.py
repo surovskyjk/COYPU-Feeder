@@ -107,6 +107,12 @@ def logoPixmap(size, pixelRatio=1.0):
     return QIcon(str(logoPath)).pixmap(QSize(size, size), pixelRatio)
 
 
+# The large logo of the About window, the one place in the app with orange teeth
+def aboutLogo(size, pixelRatio=1.0):
+    logoPath = manualRoot() / "logo" / "icon" / "feeder.svg"
+    return QIcon(str(logoPath)).pixmap(QSize(size, size), pixelRatio)
+
+
 # Icon of the application in every size the system asks for
 def applicationIcon():
     icon = QIcon()
