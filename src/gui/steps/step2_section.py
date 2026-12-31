@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Signal, Qt
 from PySide6.QtGui import QFont
 
+from gui import number_format as nf
 from gui import style_kit as sk
 from gui.style_kit import ThemedPanel
 
@@ -27,7 +28,7 @@ class Step2Section(ThemedPanel, QWidget):
     back_requested          = Signal()       # user wants to go back to Find Railway
     tracks_changed          = Signal(list)   # self._tracks mutated (split/merge/remove)
     log_message             = Signal(str, str)   # (text, level) → log panel
-    split_pick_mode         = Signal(bool)   # "Split at map point" toggled
+    split_pick_mode         = Signal(bool)   # "Split on map" toggled
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -39,7 +40,7 @@ class Step2Section(ThemedPanel, QWidget):
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(8)
 
-        lbl = QLabel("Select tracks to export:")
+        lbl = QLabel("Select tracks to export")
         self.bolded(lbl, 3)
         layout.addWidget(lbl)
 
@@ -64,7 +65,7 @@ class Step2Section(ThemedPanel, QWidget):
         self._clear_sel_btn = QPushButton("Clear selection")
         self._clear_sel_btn.clicked.connect(self._list.clearSelection)
 
-        self._highlight_btn = QPushButton("Highlight selected")
+        self._highlight_btn = QPushButton("Highlight")
         sk.compact(self._highlight_btn)
         sk.set_icon(self._highlight_btn, "show")
         self._highlight_btn.setToolTip("Highlight the currently focused track on the map")
@@ -76,7 +77,7 @@ class Step2Section(ThemedPanel, QWidget):
         self._reset_hl_btn.setToolTip("Reset all track colours to defaults")
         self._reset_hl_btn.clicked.connect(lambda: self.highlight_changed.emit(-1))
 
-        self._fit_btn = QPushButton("Fit map to tracks")
+        self._fit_btn = QPushButton("Show all")
         sk.compact(self._fit_btn)
         sk.set_icon(self._fit_btn, "resetView")
         self._fit_btn.setToolTip("Zoom and pan the map to show all loaded tracks")
@@ -102,16 +103,16 @@ class Step2Section(ThemedPanel, QWidget):
         self.themed(edit_lbl, sk.muted_label)
         layout.addWidget(edit_lbl)
 
-        self._split_track_btn = QPushButton("Split at map point")
+        self._split_track_btn = QPushButton("Split on map")
         sk.compact(self._split_track_btn)
         sk.set_icon(self._split_track_btn, "split")
         self._split_track_btn.setCheckable(True)
         self._split_track_btn.setToolTip(
-            "Select exactly ONE track, click this, then click a point on\n"
+            "Select exactly one track, click this, then click a point on\n"
             "the map — the track splits there into two.")
         self._split_track_btn.toggled.connect(self._on_split_toggled)
 
-        self._merge_tracks_btn = QPushButton("Merge selected")
+        self._merge_tracks_btn = QPushButton("Join tracks")
         sk.compact(self._merge_tracks_btn)
         sk.set_icon(self._merge_tracks_btn, "merge")
         self._merge_tracks_btn.setToolTip(
@@ -119,7 +120,7 @@ class Step2Section(ThemedPanel, QWidget):
             "matched automatically, reversed if needed).")
         self._merge_tracks_btn.clicked.connect(self._on_merge_tracks)
 
-        self._remove_track_btn = QPushButton("Remove selected")
+        self._remove_track_btn = QPushButton("Remove")
         sk.compact(self._remove_track_btn)
         sk.set_icon(self._remove_track_btn, "delete")
         self._remove_track_btn.setToolTip(
@@ -136,12 +137,12 @@ class Step2Section(ThemedPanel, QWidget):
 
         # ── Navigation row ───────────────────────────────────────────
         nav_row = QHBoxLayout()
-        self._back_btn = QPushButton("← Back")
+        self._back_btn = QPushButton("Back")
         self._back_btn.setFixedWidth(80)
         self._back_btn.clicked.connect(self.back_requested.emit)
         nav_row.addWidget(self._back_btn)
 
-        self._next_btn = QPushButton("Next →  Configure")
+        self._next_btn = QPushButton("Next")
         self._next_btn.setMinimumHeight(38)
         self._next_btn.setProperty("primary", True)
         self._next_btn.clicked.connect(self._on_next)
@@ -157,7 +158,7 @@ class Step2Section(ThemedPanel, QWidget):
         self._list.clear()
         for i, t in enumerate(tracks):
             node_count = len(t.nodes) if hasattr(t, "nodes") else 0
-            item = QListWidgetItem(f"{t.name}  ({node_count} nodes)")
+            item = QListWidgetItem(f"{t.name}  ({nf.number(node_count)} points)")
             item.setData(Qt.ItemDataRole.UserRole, i)
             self._list.addItem(item)
         self._list.selectAll()
@@ -234,18 +235,18 @@ class Step2Section(ThemedPanel, QWidget):
         idxs = self._selected_indices()
         if len(idxs) < 2:
             QMessageBox.information(
-                self, "Merge tracks",
-                "Select two or more tracks to merge (Ctrl/Shift-click rows).")
+                self, "Join tracks",
+                "Select two or more tracks to join (Ctrl/Shift-click rows).")
             return
         chosen = [self._tracks[i] for i in idxs]
         merged = chain_polylines(chosen, gap_tol_m=50.0)
         if merged is None:
             QMessageBox.warning(
-                self, "Cannot merge",
+                self, "Cannot join",
                 "These tracks' endpoints are more than 50 m apart — they "
                 "don't look like one continuous line.")
             self.log_message.emit(
-                "Merge tracks: endpoints too far apart (limit 50 m).", "warn")
+                "Join tracks: endpoints too far apart (limit 50 m).", "warn")
             return
         idxset = set(idxs)
         insert_at = idxs[0]
@@ -257,7 +258,7 @@ class Step2Section(ThemedPanel, QWidget):
         self.populate(self._tracks)
         self._list.setCurrentRow(len(before))
         self.log_message.emit(
-            f"Merged {len(idxs)} tracks into '{merged.name}' "
+            f"Joined {len(idxs)} tracks into '{merged.name}' "
             f"({len(merged.nodes)} nodes).", "ok")
         self.tracks_changed.emit(self._tracks)
 

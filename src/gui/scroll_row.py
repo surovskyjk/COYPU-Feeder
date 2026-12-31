@@ -10,7 +10,7 @@ overflow chevron or (for a plain QHBoxLayout) content simply clipping.
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, Qt
+from PySide6.QtCore import QEvent, Qt, QTimer
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QScrollArea, QToolButton, QWidget,
 )
@@ -38,13 +38,20 @@ class ScrollableRow(QScrollArea):
         style sheet, which arrives only after the row has been built."""
         if watched is self.widget() and event.type() in (
                 QEvent.Type.LayoutRequest, QEvent.Type.StyleChange,
-                QEvent.Type.Polish):
-            hint = watched.sizeHint()
-            if hint != watched.size():
-                watched.resize(hint)
-            if self.follow_height and hint.height() != self.height():
-                self.setFixedHeight(hint.height())
+                QEvent.Type.Polish, QEvent.Type.Show):
+            # The layout takes the new hints only after this event
+            QTimer.singleShot(0, self, self._fit_content)
         return super().eventFilter(watched, event)
+
+    def _fit_content(self):
+        content = self.widget()
+        if content is None:
+            return
+        hint = content.sizeHint()
+        if hint != content.size():
+            content.resize(hint)
+        if self.follow_height and hint.height() != self.height():
+            self.setFixedHeight(hint.height())
 
 
 def mount_horizontal_scroll(content: QWidget, parent=None,

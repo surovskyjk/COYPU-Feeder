@@ -28,13 +28,15 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Signal, Qt, QTimer
 from PySide6.QtGui import QColor, QFont
 
+from gui import number_format as nf
 from gui import icons
 from gui.theme import current_tokens
+from gui import palette
 from gui.palette import element_color
 from gui import style_kit as sk
 
-COLS = ["ID", "Type", "Station [km]", "Length [m]", "Radius [m]",
-        "A [m]", "Defl [°]", "Spiral L [m]", "Actions"]
+COLS = ["ID", "Type", "Chainage [km]", "Length [m]", "Radius [m]",
+        "A [m]", "Angle [°]", "Transition [m]", "Actions"]
 COL_ID, COL_TYPE, COL_STA, COL_LEN, COL_R, COL_A, COL_DEFL, COL_SL, COL_ACT = range(9)
 
 # Lines shorter than this between two spirals qualify for the merge action
@@ -114,7 +116,7 @@ class ElementTableDock(QWidget):
         v.setSpacing(4)
 
         header = QHBoxLayout()
-        self._title = QLabel("Alignment Elements")
+        self._title = QLabel("Alignment elements")
         sk.bold_font(self._title, 1)
         # Req 7: the hint text used to be its own wide QLabel in this row —
         # at 1080p it, plus the six buttons beside it, routinely overflowed
@@ -123,7 +125,7 @@ class ElementTableDock(QWidget):
         # dropping the hint's own width demand still leaves far more of it
         # usable before a scroll is ever needed.
         self._title.setToolTip(
-            "Edit Radius (arc rows) or Spiral L (spiral rows) — the map "
+            "Edit the radius of a circular curve or the length of a transition curve — the map "
             "updates automatically.\nOmit PI removes a curve; neighbours "
             "absorb its deflection."
         )
@@ -153,12 +155,12 @@ class ElementTableDock(QWidget):
         self._sync_btn.clicked.connect(self.sync_parameters_requested.emit)
         header.addWidget(self._sync_btn)
 
-        self._range_btn = QPushButton("Merge PI range → single curve")
+        self._range_btn = QPushButton("Merge PI range")
         sk.compact(self._range_btn)
         self._range_btn.setToolTip(
             "Select the rows spanning two or more curves (e.g. the first and\n"
-            "last tangent of the section, or Ctrl+click them on the map).\n"
-            "All PIs in between are replaced by ONE Spiral–Arc–Spiral: the\n"
+            "last straight of the section, or Ctrl+click them on the map).\n"
+            "All PIs in between are replaced by one curve with transition curves: the\n"
             "outer tangents are kept, the new PI is their intersection."
         )
         self._range_btn.setEnabled(False)
@@ -175,7 +177,7 @@ class ElementTableDock(QWidget):
         self._merge_busy_bar.setVisible(False)
         header.addWidget(self._merge_busy_bar)
 
-        self._trim_start_btn = QPushButton("Trim start")
+        self._trim_start_btn = QPushButton("Trim before")
         sk.compact(self._trim_start_btn)
         self._trim_start_btn.setToolTip(
             "Discard everything before the selected row — the alignment\n"
@@ -184,7 +186,7 @@ class ElementTableDock(QWidget):
         self._trim_start_btn.clicked.connect(lambda: self._on_trim("start"))
         header.addWidget(self._trim_start_btn)
 
-        self._trim_end_btn = QPushButton("Trim end")
+        self._trim_end_btn = QPushButton("Trim after")
         sk.compact(self._trim_end_btn)
         self._trim_end_btn.setToolTip(
             "Discard everything after the selected row — the alignment\n"
@@ -198,7 +200,7 @@ class ElementTableDock(QWidget):
         sk.compact(self._pick_split_btn)
         self._pick_split_btn.setToolTip(
             "Click, then click a point on the map to insert a PI there\n"
-            "(splits whichever Line currently covers that point).\n"
+            "(splits whichever straight currently covers that point).\n"
             "Stays armed for multiple picks — click again to stop.")
         self._pick_split_btn.toggled.connect(self.split_pick_mode.emit)
         header.addWidget(self._pick_split_btn)
@@ -228,7 +230,7 @@ class ElementTableDock(QWidget):
         # absorb the squeeze instead.
         hdr.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         for col, width in (
-            (COL_ID, 55), (COL_TYPE, 95), (COL_STA, 80), (COL_LEN, 70),
+            (COL_ID, 55), (COL_TYPE, 90), (COL_STA, 90), (COL_LEN, 70),
             (COL_R, 92), (COL_A, 55), (COL_DEFL, 60), (COL_SL, 85),
         ):
             self._table.setColumnWidth(col, width)
@@ -257,7 +259,7 @@ class ElementTableDock(QWidget):
         self._preview_pending = None
         editable = pi_model is not None
         self._title.setToolTip(
-            "Edit Radius (arc rows) or Spiral L (spiral rows) — the map "
+            "Edit the radius of a circular curve or the length of a transition curve — the map "
             "updates automatically.\nOmit PI removes a curve; neighbours "
             "absorb its deflection." if editable else
             "Read-only — this level has no editable PI model.")
@@ -355,19 +357,19 @@ class ElementTableDock(QWidget):
                 pi     = el.get("_pi")
                 sta    = float(el.get("sta_start", 0.0))
                 length = float(el.get("length", 0.0))
-                self._table.item(i, COL_STA).setText(f"{sta/1000.0:.3f}")
-                self._table.item(i, COL_LEN).setText(f"{length:.2f}")
+                self._table.item(i, COL_STA).setText(f"{nf.number(sta/1000.0, 3)}")
+                self._table.item(i, COL_LEN).setText(f"{nf.number(length, 2)}")
                 if et == "Arc":
                     self._refresh_value_cell(i, COL_R, pi, float(el.get("radius", 0.0)))
                     defl = el.get("_deflection")
                     self._table.item(i, COL_DEFL).setText(
-                        f"{math.degrees(defl):+.2f}" if defl is not None else "—")
+                        f"{nf.number(math.degrees(defl), 2, True)}" if defl is not None else nf.NO_VALUE_TEXT)
                 elif et == "Spiral":
                     r_fin = self._spiral_R(el)
                     self._table.item(i, COL_R).setText(
-                        f"{r_fin:.1f}" if math.isfinite(r_fin) else "∞")
+                        f"{nf.number(r_fin, 1)}" if math.isfinite(r_fin) else "∞")
                     self._table.item(i, COL_A).setText(
-                        f"{float(el.get('clothoid_A', 0.0)):.1f}")
+                        f"{nf.number(float(el.get('clothoid_A', 0.0)), 1)}")
                     self._refresh_value_cell(i, COL_SL, pi, length)
         except Exception:
             return False
@@ -406,9 +408,9 @@ class ElementTableDock(QWidget):
             self._table.setItem(row, COL_TYPE,
                 self._mk_item("omitted PI", color=grey, align_right=False))
             self._table.setItem(row, COL_DEFL,
-                self._mk_item(f"{math.degrees(pid.deflection):+.2f}", color=grey))
+                self._mk_item(f"{nf.number(math.degrees(pid.deflection), 2, True)}", color=grey))
             for c in (COL_STA, COL_LEN, COL_R, COL_A, COL_SL):
-                self._table.setItem(row, c, self._mk_item("—", color=grey))
+                self._table.setItem(row, c, self._mk_item(nf.NO_VALUE_TEXT, color=grey))
             it.setData(Qt.ItemDataRole.UserRole,
                        {"pi": pid.index, "etype": "omitted", "sig": spec["sig"]})
             btn = QPushButton("Restore PI")
@@ -434,8 +436,8 @@ class ElementTableDock(QWidget):
 
         self._table.setItem(row, COL_ID,   self._mk_item(spec["id"], color=col, align_right=False))
         self._table.setItem(row, COL_TYPE, self._mk_item(self._type_label(el), color=col, align_right=False))
-        self._table.setItem(row, COL_STA,  self._mk_item(f"{sta/1000.0:.3f}"))
-        self._table.setItem(row, COL_LEN,  self._mk_item(f"{length:.2f}"))
+        self._table.setItem(row, COL_STA,  self._mk_item(f"{nf.number(sta/1000.0, 3)}"))
+        self._table.setItem(row, COL_LEN,  self._mk_item(f"{nf.number(length, 2)}"))
 
         pi = el.get("_pi")
         if et == "Arc":
@@ -445,28 +447,28 @@ class ElementTableDock(QWidget):
                     row, COL_R, self._mk_value_spin(
                         pi, "radius", r, minimum=1.0, maximum=100000.0))
             else:
-                self._table.setItem(row, COL_R, self._mk_item(f"{r:.1f}"))
+                self._table.setItem(row, COL_R, self._mk_item(f"{nf.number(r, 1)}"))
             defl = el.get("_deflection")
             self._table.setItem(row, COL_DEFL,
-                self._mk_item(f"{math.degrees(defl):+.2f}" if defl is not None else "—"))
-            self._table.setItem(row, COL_A,  self._mk_item("—"))
-            self._table.setItem(row, COL_SL, self._mk_item("—"))
+                self._mk_item(f"{nf.number(math.degrees(defl), 2, True)}" if defl is not None else nf.NO_VALUE_TEXT))
+            self._table.setItem(row, COL_A,  self._mk_item(nf.NO_VALUE_TEXT))
+            self._table.setItem(row, COL_SL, self._mk_item(nf.NO_VALUE_TEXT))
         elif et == "Spiral":
             r_fin = self._spiral_R(el)
             self._table.setItem(row, COL_R, self._mk_item(
-                f"{r_fin:.1f}" if math.isfinite(r_fin) else "∞"))
+                f"{nf.number(r_fin, 1)}" if math.isfinite(r_fin) else "∞"))
             self._table.setItem(row, COL_A,
-                self._mk_item(f"{float(el.get('clothoid_A', 0.0)):.1f}"))
-            self._table.setItem(row, COL_DEFL, self._mk_item("—"))
+                self._mk_item(f"{nf.number(float(el.get('clothoid_A', 0.0)), 1)}"))
+            self._table.setItem(row, COL_DEFL, self._mk_item(nf.NO_VALUE_TEXT))
             if editable and pi is not None:
                 self._table.setCellWidget(
                     row, COL_SL, self._mk_value_spin(
                         pi, "spiral_len", length, minimum=0.0, maximum=1000.0))
             else:
-                self._table.setItem(row, COL_SL, self._mk_item(f"{length:.1f}"))
+                self._table.setItem(row, COL_SL, self._mk_item(f"{nf.number(length, 1)}"))
         else:  # Line
             for c in (COL_R, COL_A, COL_DEFL, COL_SL):
-                self._table.setItem(row, c, self._mk_item("—"))
+                self._table.setItem(row, c, self._mk_item(nf.NO_VALUE_TEXT))
 
         self._table.item(row, COL_ID).setData(
             Qt.ItemDataRole.UserRole,
@@ -481,7 +483,7 @@ class ElementTableDock(QWidget):
         if spec["kind"] == "om":
             pid = spec["pid"]
             self._table.item(row, COL_DEFL).setText(
-                f"{math.degrees(pid.deflection):+.2f}")
+                f"{nf.number(math.degrees(pid.deflection), 2, True)}")
             it.setData(Qt.ItemDataRole.UserRole,
                        {"pi": pid.index, "etype": "omitted", "sig": spec["sig"]})
             wrap = self._table.cellWidget(row, COL_ACT)
@@ -492,20 +494,20 @@ class ElementTableDock(QWidget):
         et     = el.get("type", "?")
         sta    = float(el.get("sta_start", 0.0))
         length = float(el.get("length", 0.0))
-        self._table.item(row, COL_STA).setText(f"{sta/1000.0:.3f}")
-        self._table.item(row, COL_LEN).setText(f"{length:.2f}")
+        self._table.item(row, COL_STA).setText(f"{nf.number(sta/1000.0, 3)}")
+        self._table.item(row, COL_LEN).setText(f"{nf.number(length, 2)}")
         pi = el.get("_pi")
         if et == "Arc":
             self._refresh_value_cell(row, COL_R, pi, float(el.get("radius", 0.0)))
             defl = el.get("_deflection")
             self._table.item(row, COL_DEFL).setText(
-                f"{math.degrees(defl):+.2f}" if defl is not None else "—")
+                f"{nf.number(math.degrees(defl), 2, True)}" if defl is not None else nf.NO_VALUE_TEXT)
         elif et == "Spiral":
             r_fin = self._spiral_R(el)
             self._table.item(row, COL_R).setText(
-                f"{r_fin:.1f}" if math.isfinite(r_fin) else "∞")
+                f"{nf.number(r_fin, 1)}" if math.isfinite(r_fin) else "∞")
             self._table.item(row, COL_A).setText(
-                f"{float(el.get('clothoid_A', 0.0)):.1f}")
+                f"{nf.number(float(el.get('clothoid_A', 0.0)), 1)}")
             self._refresh_value_cell(row, COL_SL, pi, length)
         it.setData(Qt.ItemDataRole.UserRole,
                    {"pi": pi, "etype": et, "elem_index": i,
@@ -635,8 +637,8 @@ class ElementTableDock(QWidget):
         et = el.get("type", "?")
         if et == "Spiral":
             r_st = float(el.get("radius_start", float("inf")))
-            return "Spiral (entry)" if math.isinf(r_st) else "Spiral (exit)"
-        return et
+            return "Transition in" if math.isinf(r_st) else "Transition out"
+        return palette.kind_name(et)
 
     @staticmethod
     def _spiral_R(el: dict) -> float:
@@ -724,7 +726,7 @@ class ElementTableDock(QWidget):
 
             reset = QPushButton("Reset")
             sk.compact(reset)
-            reset.setToolTip("Reset radius and spiral length to their auto-estimated values.")
+            reset.setToolTip("Reset radius and transition length to their auto-estimated values.")
             buttons.append(reset)
 
             delete = QPushButton("Delete")
@@ -738,18 +740,18 @@ class ElementTableDock(QWidget):
             has_spirals, can_add_spirals = sig[2], sig[3]
             spiral_btn = None
             if has_spirals:
-                spiral_btn = QPushButton("− Spirals")
+                spiral_btn = QPushButton("− Transition curves")
                 sk.compact(spiral_btn)
                 spiral_btn.setToolTip(
-                    "Remove this curve's transition spirals (L-S-C-S-L →\n"
-                    "L-C-L) — the arc extends to meet the tangents directly.")
+                    "Remove the transition curves here — the circular curve\n"
+                    "extends to meet the straights directly.")
                 buttons.append(spiral_btn)
             elif can_add_spirals:
-                spiral_btn = QPushButton("+ Spirals")
+                spiral_btn = QPushButton("+ Transition curves")
                 sk.compact(spiral_btn)
                 spiral_btn.setToolTip(
-                    "Add symmetric transition spirals to this curve\n"
-                    "(L-C-L → L-S-C-S-L), using the project's default length.")
+                    "Add symmetric transition curves to this curve\n"
+                    "using the project's default length.")
                 buttons.append(spiral_btn)
 
             undo = None
@@ -784,18 +786,18 @@ class ElementTableDock(QWidget):
                 split.setIcon(icons.makeIcon("split"))
                 sk.compact(split)
                 split.setToolTip(
-                    "Insert a new PI at this line's midpoint — lets the fit\n"
-                    "pick up a curve that Douglas-Peucker simplified away.")
+                    "Insert a new PI in the middle of this straight — lets the fit\n"
+                    "pick up a curve that the first fit left out.")
                 buttons.append(split)
             if can_merge:
                 prev_el = self._elements[elem_index - 1]
                 next_el = self._elements[elem_index + 1]
                 meta["pi"] = prev_el.get("_pi")
                 meta["pi_b"] = next_el.get("_pi")
-                merge = self._mk_merge_button("Merge spirals")
+                merge = self._mk_merge_button("Join curves")
                 merge.setToolTip(
                     "Remove this short straight by prolonging the adjacent\n"
-                    "transition spirals (kept symmetrical on both curves).")
+                    "transition curves (kept symmetrical on both curves).")
                 buttons.append(merge)
             wrap = self._wrap_buttons(buttons)
             wrap._meta = meta
@@ -837,7 +839,7 @@ class ElementTableDock(QWidget):
         while arrow-click/wheel stepping (which calls `stepBy()`, not the
         keyboard-typing path) still emits immediately, so that live-preview
         feedback is untouched."""
-        spin = QDoubleSpinBox()
+        spin = nf.DecimalSpinBox()
         spin.setRange(minimum, maximum)
         spin.setDecimals(decimals)
         spin.setSingleStep(step)
@@ -904,7 +906,7 @@ class ElementTableDock(QWidget):
         # (pi, field) don't push again, and _apply_pending below skips its
         # own push once this has already happened.
         if self._preview_gesture != (pi_index, field):
-            self._push_history("radius/spiral change")
+            self._push_history("change of radius or transition length")
             self._preview_gesture = (pi_index, field)
         self._preview_pending = (pi_index, field, value)
         if not self._preview_timer.isActive():
@@ -933,10 +935,10 @@ class ElementTableDock(QWidget):
         if self._model is None or not self._pending:
             return
         if self._preview_gesture is None:
-            self._push_history("radius/spiral change")
+            self._push_history("change of radius or transition length")
         self._preview_gesture = None
         by_index = {p.index: p for p in self._model.pis}
-        labels = {"radius": "radius", "spiral_len": "spiral length"}
+        labels = {"radius": "radius", "spiral_len": "transition length"}
         for pi_idx, changes in self._pending.items():
             pid = by_index.get(pi_idx)
             if pid is None:
@@ -944,8 +946,8 @@ class ElementTableDock(QWidget):
             for field_name, value in changes.items():
                 setattr(pid, field_name, value)
                 self.log_message.emit(
-                    f"PI {pi_idx}: {labels.get(field_name, field_name)} → "
-                    f"{value:.1f} m requested…", "info")
+                    f"PI {pi_idx}: {labels.get(field_name, field_name)} "
+                    f"{nf.number(value, 1)} m…", "info")
         changed = list(self._pending.keys())
         self._pending.clear()
         if changed:
@@ -973,26 +975,26 @@ class ElementTableDock(QWidget):
         from geometry.candidates import add_spirals
         if self._model is None:
             return
-        self._push_history(f"add spirals PI {pi_index}")
+        self._push_history(f"add transition curves PI {pi_index}")
         ok, msg = add_spirals(self._model, pi_index)
         if not ok:
             self._discard_history()
-            self.log_message.emit(f"Add spirals PI {pi_index}: {msg}", "warn")
+            self.log_message.emit(f"Add transition curves PI {pi_index}: {msg}", "warn")
             return
-        self.log_message.emit(f"Add spirals PI {pi_index}: {msg}", "ok")
+        self.log_message.emit(f"Add transition curves PI {pi_index}: {msg}", "ok")
         self._rebuild(span=(pi_index, pi_index))
 
     def _remove_spirals(self, pi_index: int):
         from geometry.candidates import remove_spirals
         if self._model is None:
             return
-        self._push_history(f"remove spirals PI {pi_index}")
+        self._push_history(f"remove transition curves PI {pi_index}")
         ok, msg = remove_spirals(self._model, pi_index)
         if not ok:
             self._discard_history()
-            self.log_message.emit(f"Remove spirals PI {pi_index}: {msg}", "warn")
+            self.log_message.emit(f"Remove transition curves PI {pi_index}: {msg}", "warn")
             return
-        self.log_message.emit(f"Remove spirals PI {pi_index}: {msg}", "ok")
+        self.log_message.emit(f"Remove transition curves PI {pi_index}: {msg}", "ok")
         self._rebuild(span=(pi_index, pi_index))
 
     def _set_pi(self, pi_index: int, omitted: bool):
@@ -1084,7 +1086,7 @@ class ElementTableDock(QWidget):
             f"Discard the alignment {'before' if which == 'start' else 'after'} "
             f"the selected row?\n\n{removed_pts} of {n} OSM points will be "
             "removed. This cannot be undone (other than reloading the "
-            "project or track) — except via the toolbar's Back button, "
+            "project or track) — except via the Undo button, "
             "which still works like any other edit.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No)
@@ -1105,21 +1107,21 @@ class ElementTableDock(QWidget):
         from PySide6.QtWidgets import QMessageBox
         if self._model is None:
             return
-        self._push_history(f"merge spirals PI {pi_a}+{pi_b}")
+        self._push_history(f"join curves PI {pi_a}+{pi_b}")
         ok, msg = merge_intermediate_line(self._model, pi_a, pi_b)
         if not ok:
             self._discard_history()
-            self.log_message.emit(f"Merge spirals PI {pi_a}+{pi_b}: {msg}", "warn")
-            QMessageBox.warning(self, "Cannot merge spirals", msg)
+            self.log_message.emit(f"Join curves PI {pi_a}+{pi_b}: {msg}", "warn")
+            QMessageBox.warning(self, "Cannot join curves", msg)
             return
-        self.log_message.emit(f"Merge spirals PI {pi_a}+{pi_b}: {msg}", "ok")
+        self.log_message.emit(f"Join curves PI {pi_a}+{pi_b}: {msg}", "ok")
         self._rebuild(regenerate=False)   # merge already rebuilt the geometry
 
     def _undo_merge(self, pi_a: int):
         from geometry.candidates import undo_merge
         if self._model is None:
             return
-        self._push_history(f"undo spiral merge PI {pi_a}")
+        self._push_history(f"undo joining of curves PI {pi_a}")
         ok, _ = undo_merge(self._model, pi_a)
         if not ok:
             self._discard_history()
@@ -1202,10 +1204,10 @@ class ElementTableDock(QWidget):
             return
         self._metrics_lbl.setText(
             f"· {len(self._elements)} elements   "
-            f"mean dev {metrics.get('mean_deviation', 0.0):.2f} m   "
-            f"max dev {metrics.get('max_deviation', 0.0):.2f} m   "
-            f"RMSE {metrics.get('rmse', 0.0):.2f} m   "
-            f"C1 {metrics.get('max_heading_jump_deg', 0.0):.3f}°"
+            f"mean deviation {nf.number(metrics.get('mean_deviation', 0.0), 2)} m   "
+            f"largest deviation {nf.number(metrics.get('max_deviation', 0.0), 2)} m   "
+            f"RMS deviation {nf.number(metrics.get('rmse', 0.0), 2)} m   "
+            f"largest kink {nf.number(metrics.get('max_heading_jump_deg', 0.0), 3)}°"
         )
 
     # ------------------------------------------------------------------
@@ -1251,7 +1253,7 @@ class ElementTableDock(QWidget):
             QMessageBox.information(
                 self, "Merge PI range",
                 "Select rows spanning at least two curves first "
-                "(e.g. the first and last tangent of the section).")
+                "(e.g. the first and last straight of the section).")
             return
 
         prefer = None
@@ -1291,9 +1293,9 @@ class ElementTableDock(QWidget):
         lines = ["This range's total turn can be read two ways:"]
         buttons = []
         for i, c in enumerate(choice.candidates):
-            dev_txt = f"{c.max_dev:.2f} m deviation" if c.ok and c.max_dev is not None \
+            dev_txt = f"{nf.number(c.max_dev, 2)} m deviation" if c.ok and c.max_dev is not None \
                 else "could not be built"
-            label = f"{c.total_deg:+.0f}°  ({dev_txt})"
+            label = f"{nf.number(c.total_deg, 0, True)}°  ({dev_txt})"
             lines.append(f"  {i + 1}. {label}")
             btn = box.addButton(label, QMessageBox.ButtonRole.ActionRole)
             buttons.append((btn, c))

@@ -88,7 +88,7 @@ class TestElementTableHeaderScrollable:
     def test_title_carries_the_hint_as_a_tooltip(self):
         from gui.element_table import ElementTableDock
         table = ElementTableDock()
-        assert "Radius" in table._title.toolTip()
+        assert "radius" in table._title.toolTip()
 
     def test_header_row_is_wrapped_in_a_scroll_area(self):
         from gui.element_table import ElementTableDock

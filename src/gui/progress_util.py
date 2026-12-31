@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from gui import number_format as nf
 import time
 
 
@@ -17,11 +18,11 @@ def format_eta(elapsed_s: float, done: int, total: int) -> str:
     rate = done / elapsed_s
     remaining = max(0.0, (total - done) / rate) if rate > 0 else 0.0
     if remaining < 1.0:
-        eta = "<1s left"
+        eta = "less than 1 s left"
     elif remaining < 60.0:
-        eta = f"~{remaining:.0f}s left"
+        eta = f"about {nf.number(remaining, 0)} s left"
     else:
-        eta = f"~{remaining / 60.0:.1f}m left"
+        eta = f"about {nf.number(remaining / 60.0, 1)} min left"
     return f"{done}/{total} ({eta})"
 
 

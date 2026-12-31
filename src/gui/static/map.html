@@ -452,58 +452,48 @@ function setLegend(entries, visible) {
   _legendControl.addTo(map);
 }
 
-function _fmtTooltip(seg) {
-  var p = seg.params || {};
-  var deg = function(rad) { return (rad * 180.0 / Math.PI).toFixed(2); };
-  var num = function(v, n) { if (v === undefined || v === null) return "—"; return Number(v).toFixed(n === undefined ? 2 : n); };
-  var staEnd = (p.sta_start || 0) + (p.length || 0);
+/* Numbers as in gui/number_format.py: 1,650.25, a real minus, a dash when unknown. */
+function _num(v, n) {
+  if (v === undefined || v === null || !isFinite(v)) return "–";
+  n = (n === undefined) ? 2 : n;
+  var text = Number(v).toLocaleString('en-GB', {minimumFractionDigits: n, maximumFractionDigits: n});
+  if (/^-[0.,]*$/.test(text)) text = text.slice(1);
+  return text.replace("-", "−");
+}
+var _KIND_NAMES = {Line: "Straight", Arc: "Circular curve", Spiral: "Transition curve"};
+function _kindName(kind) { return _KIND_NAMES[kind] || kind; }
+function _rotation(rot) { return {cw: "right", ccw: "left"}[rot] || "–"; }
+
+function _fmtElement(seg, p) {
+  var staStart = p.sta_start || 0;
+  var deg = function(rad) { return _num(rad * 180.0 / Math.PI); };
+  var radius = function(r) { return (r === undefined || r === null) ? "∞" : _num(r) + " m"; };
+  var rows = ["Chainage: km " + _num(staStart / 1000, 3) + "–" + _num((staStart + (p.length || 0)) / 1000, 3),
+              "Length: " + _num(p.length) + " m"];
   if (seg.type === "Line") {
-    return "<b>Line</b><br>" +
-           "Length: "      + num(p.length)         + " m<br>" +
-           "Station: "     + num(p.sta_start)      + " → " + num(staEnd) + " m<br>" +
-           "Direction: "   + (p.direction_rad !== undefined ? deg(p.direction_rad) + "°" : "—");
+    if (p.direction_rad !== undefined) rows.push("Direction: " + deg(p.direction_rad) + "°");
   } else if (seg.type === "Arc") {
-    var defl = (p._deflection !== undefined) ? deg(p._deflection) : (p.deflection_deg !== undefined ? num(p.deflection_deg) : "—");
-    return "<b>Arc</b><br>" +
-           "Length: "      + num(p.length)         + " m<br>" +
-           "Radius: "      + num(p.radius)         + " m<br>" +
-           "Deflection: "  + defl                  + "°<br>" +
-           "Rotation: "    + (p.rot || "—")        + "<br>" +
-           "Station: "     + num(p.sta_start)      + " → " + num(staEnd) + " m";
+    rows.push("Radius: " + _num(p.radius) + " m");
+    if (p._deflection !== undefined && p._deflection !== null) rows.push("Angle: " + deg(p._deflection) + "°");
+    else if (p.deflection_deg !== undefined) rows.push("Angle: " + _num(p.deflection_deg) + "°");
+    rows.push("Turns: " + _rotation(p.rot));
   } else if (seg.type === "Spiral") {
-    var rs = (p.radius_start === null || p.radius_start === undefined) ? "∞" : num(p.radius_start) + " m";
-    var re = (p.radius_end   === null || p.radius_end   === undefined) ? "∞" : num(p.radius_end)   + " m";
-    return "<b>Spiral (clothoid)</b><br>" +
-           "Length: "      + num(p.length)         + " m<br>" +
-           "Parameter A: " + num(p.clothoid_A)     + " m<br>" +
-           "Radius: "      + rs + " → " + re        + "<br>" +
-           "Rotation: "    + (p.rot || "—")        + "<br>" +
-           "Station: "     + num(p.sta_start)      + " → " + num(staEnd) + " m";
+    rows.push("Parameter A: " + _num(p.clothoid_A) + " m",
+              "Radius: " + radius(p.radius_start) + " to " + radius(p.radius_end),
+              "Turns: " + _rotation(p.rot));
   }
-  return "<b>" + seg.type + "</b>";
+  return rows.join("<br>");
+}
+
+function _fmtTooltip(seg) {
+  return "<b>" + _kindName(seg.type) + "</b><br>" + _fmtElement(seg, seg.params || {});
 }
 
 function _fmtStatsPopup(seg) {
   var p = seg.params || {};
-  var num = function(v, n) { if (v === undefined || v === null) return "—"; return Number(v).toFixed(n === undefined ? 2 : n); };
-  var eid = p.element_id || "?";
-  var staEnd = (p.sta_start || 0) + (p.length || 0);
-  var html = "<b>" + eid + " · " + seg.type + "</b><br>" +
-             "Length: "  + num(p.length)  + " m<br>" +
-             "Station: " + num((p.sta_start||0)/1000, 3) + " → " + num(staEnd/1000, 3) + " km<br>";
-  if (seg.type === "Arc") {
-    html += "Radius: " + num(p.radius) + " m<br>";
-    if (p._deflection !== undefined && p._deflection !== null)
-      html += "Deflection: " + num(p._deflection * 180 / Math.PI) + "°<br>";
-  }
-  if (seg.type === "Spiral") {
-    var rs = (p.radius_start === null || p.radius_start === undefined) ? "∞" : num(p.radius_start, 0);
-    var re = (p.radius_end   === null || p.radius_end   === undefined) ? "∞" : num(p.radius_end, 0);
-    html += "A: " + num(p.clothoid_A) + " m · R: " + rs + " → " + re + "<br>";
-  }
-  html += "<span style='color:var(--muted)'>Deviation vs OSM — max: " + num(p._max_dev) +
-          " m · mean: " + num(p._mean_dev) + " m</span>";
-  return html;
+  return "<b>" + (p.element_id || "?") + " · " + _kindName(seg.type) + "</b><br>" + _fmtElement(seg, p) +
+         "<br><span style='color:var(--muted)'>Deviation from the OSM track: largest " + _num(p._max_dev) +
+         " m, mean " + _num(p._mean_dev) + " m</span>";
 }
 
 function _clearHover() {
@@ -839,7 +829,7 @@ function _piDragIcon(omitted, locked) {
   var html = '<div class="pi-dot" style="border:2px solid ' + border +
              ';background:' + fill + ';cursor:' + (locked ? 'default' : 'grab') + ';"></div>' +
              '<div class="pi-badge pi-lock-badge' + (locked ? '' : ' unlocked') +
-             '" title="' + (locked ? 'Locked — click to unlock' : 'Unlocked — click to lock') +
+             '" title="' + (locked ? 'Locked, click to unlock' : 'Unlocked, click to lock') +
              '">' + (locked ? _LOCK_SVG : _UNLOCK_SVG) + '</div>';
   if (!locked) {
     html += '<div class="pi-badge pi-restore-badge" title="Restore to fitted position">' + _RESTORE_SVG + '</div>';
@@ -850,10 +840,10 @@ function _piDragIcon(omitted, locked) {
 
 function _piTip(pi, locked) {
   var d = (pi.defl_deg === undefined || pi.defl_deg === null)
-          ? "" : " · δ=" + Number(pi.defl_deg).toFixed(1) + "°";
+          ? "" : " · angle " + _num(pi.defl_deg, 1) + "°";
   var tip = "PI " + pi.id + d + (pi.omitted ? " (omitted)" : "");
   if (!_piEditMode) return tip;
-  return tip + (locked ? " — click the lock to unlock" : " — drag to move");
+  return tip + (locked ? ", click the lock to unlock" : ", drag to move");
 }
 
 /* (Re)bind the lock/restore badge click handlers on a marker's CURRENT DOM
@@ -1175,7 +1165,7 @@ function showStations(stations) {
       renderer: _stationRenderer,
     }).addTo(map);
     mk.bindTooltip((s.name || "?") +
-                   " · km " + Number(s.km || 0).toFixed(3),
+                   " · km " + _num(s.km || 0, 3),
                    {direction: 'top', permanent: false, className: 'aln-tip'});
     stationLayers.push(mk);
   });

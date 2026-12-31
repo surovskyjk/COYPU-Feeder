@@ -1,5 +1,5 @@
 """
-Step 6 — Stations & Stops.
+Step 6 — Stations and stops.
 
 Estimates the chainage (km) of railway stations/stops along the fitted
 alignment and builds the list exported next to the LandXML file as COYPU's
@@ -21,7 +21,7 @@ detecting the stations themselves. The population drives COYPU's Sp rule.
 The Os / Sp / Ex stopping patterns follow COYPU's rules (Os everywhere, Sp at
 the endpoints and in municipalities at or above the population threshold, Ex
 at the endpoints only); ticking Sp or Ex by hand overrides the rule — the
-cell is then marked ✎ in italics, as COYPU's Stops dialog shows it.
+cell is then marked * in italics, as COYPU's Stops dialog shows it.
 
 The station table is too wide for the 340 px step column: the step builds it
 (``table_panel()``) and App shows it in the bottom row under the map.
@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Signal, Qt
 from PySide6.QtGui import QFont, QColor
 
+from gui import number_format as nf
 from gui import style_kit as sk
 from gui.style_kit import ThemedPanel
 from gui.theme import current_tokens
@@ -96,7 +97,7 @@ class Step6Stations(ThemedPanel, QWidget):
         outer.setContentsMargins(10, 10, 10, 10)
         outer.setSpacing(8)
 
-        title = QLabel("Stations & Stops")
+        title = QLabel("Stations and stops")
         self.bolded(title, 4)
         outer.addWidget(title)
 
@@ -104,7 +105,7 @@ class Step6Stations(ThemedPanel, QWidget):
             "Chainages are measured along the fitted alignment — identical "
             "to the LandXML stationing. The station table is in the panel "
             "under the map; it is exported next to the LandXML as COYPU's "
-            "stops CSV (COYPU ▸ Stops ▸ Import CSV)."
+            "stops CSV (COYPU Speed, Stops, Import CSV)."
         )
         self.themed(info, sk.muted_label)
         info.setWordWrap(True)
@@ -140,7 +141,7 @@ class Step6Stations(ThemedPanel, QWidget):
         outer.addLayout(btn_row)
 
         btn_row2 = QHBoxLayout()
-        self._info_btn = QPushButton("Municipality && population")
+        self._info_btn = QPushButton("Municipality and population")
         sk.compact(self._info_btn)
         sk.set_icon(self._info_btn, "municipality")
         self._info_btn.setToolTip(
@@ -174,12 +175,12 @@ class Step6Stations(ThemedPanel, QWidget):
         outer.addStretch(1)
 
         nav_row = QHBoxLayout()
-        self._back_btn = QPushButton("← Back")
+        self._back_btn = QPushButton("Back")
         self._back_btn.setFixedWidth(70)
         self._back_btn.clicked.connect(self.back_requested.emit)
         nav_row.addWidget(self._back_btn)
 
-        self._next_btn = QPushButton("Next →")
+        self._next_btn = QPushButton("Next")
         self._next_btn.setMinimumHeight(36)
         self._next_btn.setProperty("primary", True)
         self._next_btn.clicked.connect(self._on_next)
@@ -242,7 +243,7 @@ class Step6Stations(ThemedPanel, QWidget):
         hint = QLabel(
             "Os stops everywhere. Sp stops at both ends and in municipalities "
             "at or above the threshold. Ex stops at both ends only. Tick Sp "
-            "or Ex in the table to override the rule (marked ✎)."
+            "or Ex in the table to override the rule (marked *)."
         )
         hint.setWordWrap(True)
         self.themed(hint, sk.muted_label)
@@ -258,7 +259,7 @@ class Step6Stations(ThemedPanel, QWidget):
         v.setSpacing(4)
 
         head = QHBoxLayout()
-        cap = QLabel("Stations & stops")
+        cap = QLabel("Stations and stops")
         self.bolded(cap, 1)
         head.addWidget(cap)
         self._table_counts_lbl = QLabel("")
@@ -352,7 +353,7 @@ class Step6Stations(ThemedPanel, QWidget):
             return
         from geometry.stationing import Station, snap_stations
         name, ok = QInputDialog.getText(
-            self, "New station", "Station / stop name:")
+            self, "New station", "Name of the station or stop:")
         if not ok:
             return
         st = Station(name=name.strip(), latlon=(lat, lon), source="manual")
@@ -360,7 +361,7 @@ class Step6Stations(ThemedPanel, QWidget):
         if st.dist_m > 500.0:
             QMessageBox.warning(
                 self, "Too far from alignment",
-                f"The clicked point is {st.dist_m:.0f} m from the alignment "
+                f"The clicked point is {nf.number(st.dist_m, 0)} m from the alignment "
                 "(limit 500 m). Station not added.")
             return
         if not self._unique_name(st.name):
@@ -405,14 +406,14 @@ class Step6Stations(ThemedPanel, QWidget):
         msg = (f"Auto-detect: {added} new station(s) added "
                f"({len(found) - added} already present).")
         if added:
-            msg += (" Use 🏛 Municipality & population to fill in where "
+            msg += (" Use Municipality and population to fill in where "
                     "they lie — the population drives the Sp rule.")
-        self._status_lbl.setText(f"⚠ {note}\n{msg}" if note else msg)
+        self._status_lbl.setText(f"{note}\n{msg}" if note else msg)
 
     def _on_auto_failed(self, msg: str):
         self._auto_btn.setEnabled(True)
         lines = msg.splitlines()
-        self._status_lbl.setText(f"⚠ Auto-detect failed: {lines[0] if lines else msg}")
+        self._status_lbl.setText(f"Auto-detect failed: {lines[0] if lines else msg}")
         # Per-server detail (or a traceback) stays one hover away.
         self._status_lbl.setToolTip(msg if len(lines) > 1 else "")
 
@@ -466,14 +467,14 @@ class Step6Stations(ThemedPanel, QWidget):
             msg += f" · {kept} kept (edited by hand)"
         if missing:
             msg += f" · {missing} not found"
-        self._status_lbl.setText(f"⚠ {note}\n{msg}" if note else msg)
+        self._status_lbl.setText(f"{note}\n{msg}" if note else msg)
 
     def _on_info_failed(self, msg: str):
         self._info_btn.setEnabled(True)
         self._info_targets = []
         lines = msg.splitlines()
         self._status_lbl.setText(
-            f"⚠ Municipality lookup failed: {lines[0] if lines else msg}")
+            f"Municipality lookup failed: {lines[0] if lines else msg}")
         self._status_lbl.setToolTip(msg if len(lines) > 1 else "")
 
     # ------------------------------------------------------------------
@@ -524,13 +525,13 @@ class Step6Stations(ThemedPanel, QWidget):
 
     def _on_add_row(self):
         from geometry.stationing import Station, latlon_at_chainage
-        name, ok = QInputDialog.getText(self, "New station", "Station / stop name:")
+        name, ok = QInputDialog.getText(self, "New station", "Name of the station or stop:")
         if not ok or not name.strip():
             return
         if not self._unique_name(name.strip()):
             return
         km, ok = QInputDialog.getDouble(
-            self, "New station", "Station chainage [km]:",
+            self, "New station", "Chainage [km]:",
             0.0, 0.0, 10_000.0, 3)
         if not ok:
             return
@@ -542,7 +543,7 @@ class Step6Stations(ThemedPanel, QWidget):
         self._stations.append(st)
         self._sort_and_refresh()
         self._status_lbl.setText(
-            f"'{name.strip()}' added at km {km:.3f} — the km value can be "
+            f"'{name.strip()}' added at km {nf.number(km, 3)} — the km value can be "
             "edited in the table.")
 
     def _on_export_csv(self):
@@ -558,7 +559,7 @@ class Step6Stations(ThemedPanel, QWidget):
         try:
             n = write_stations_csv(self._stations, path)
             self._status_lbl.setText(
-                f"✓ {n} station(s) written to {path} (COYPU stops CSV)")
+                f"{n} station(s) written to {path} (COYPU stops CSV)")
         except Exception as exc:
             QMessageBox.warning(self, "Export failed", str(exc))
 
@@ -586,7 +587,7 @@ class Step6Stations(ThemedPanel, QWidget):
                 self._table.insertRow(row)
                 right = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
 
-                km = QTableWidgetItem(f"{s.chainage_m / 1000.0:.3f}")
+                km = QTableWidgetItem(f"{nf.number(s.chainage_m / 1000.0, 3)}")
                 km.setTextAlignment(right)
                 self._table.setItem(row, COL_KM, km)
 
@@ -614,7 +615,7 @@ class Step6Stations(ThemedPanel, QWidget):
                                      else Qt.CheckState.Unchecked)
                     if manual:
                         it.setFont(italic)
-                        it.setText("✎")
+                        it.setText("*")
                         it.setToolTip("Set by hand — 'Reset overrides' "
                                       "returns it to the rule.")
                     self._table.setItem(row, col, it)
@@ -640,7 +641,7 @@ class Step6Stations(ThemedPanel, QWidget):
     @staticmethod
     def _population_tip(s) -> str:
         if s.population is None:
-            return ("Unknown — 🏛 Municipality & population looks it up; "
+            return ("Unknown — Municipality and population looks it up; "
                     "a stop without a population is not in Sp by the rule.")
         bits = [b for b in (str(s.population_year) if s.population_year else "",
                             _POP_SOURCE_TEXT.get(s.population_source, ""))
@@ -653,7 +654,7 @@ class Step6Stations(ThemedPanel, QWidget):
         if s.kind:
             parts.append(f"OSM {s.kind}"
                          + (f" (node {s.osm_id})" if s.osm_id is not None else ""))
-        parts.append(f"{s.dist_m:.0f} m from the alignment")
+        parts.append(f"{nf.number(s.dist_m, 0)} m from the alignment")
         return " · ".join(parts)
 
     def _on_cell_changed(self, row: int, col: int):

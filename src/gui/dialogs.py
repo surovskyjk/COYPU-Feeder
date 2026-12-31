@@ -4,6 +4,7 @@ About and Settings dialogs for COYPU Feeder.
 
 from __future__ import annotations
 
+from gui import number_format as nf
 import os
 import webbrowser
 
@@ -47,7 +48,7 @@ class AboutDialog(QDialog):
         tabs = QTabWidget()
         tabs.addTab(self._about_tab(), "About")
         tabs.addTab(self._algorithm_tab(), "Algorithm")
-        tabs.addTab(self._data_tab(), "Data & License")
+        tabs.addTab(self._data_tab(), "Data and licence")
         v.addWidget(tabs, stretch=1)
 
         # Buttons: README, Releases, Close
@@ -79,8 +80,8 @@ class AboutDialog(QDialog):
             f"<h2>{meta.APP_NAME} <span style='color:{muted};'>v{meta.APP_VERSION}</span></h2>"
             f"<p>{meta.APP_TAGLINE}</p>"
             f"<p>A desktop tool that queries railway route geometry from "
-            f"OpenStreetMap and converts it into a clean, C1-continuous "
-            f"LandXML 1.2 alignment for the COYPU railway software.</p>"
+            f"OpenStreetMap and converts it into a clean "
+            f"LandXML 1.2 alignment without kinks, for the COYPU railway software.</p>"
             f"<p><b>Author:</b> {meta.AUTHOR}<br>"
             f"<b>License:</b> {meta.LICENSE}<br>"
             f"<b>{meta.COPYRIGHT}</b></p>"
@@ -159,29 +160,29 @@ class SettingsDialog(QDialog):
     # remains the per-project override point, this only changes what it
     # starts from.
     ENGINEERING_DEFAULTS = [
-        ("default_max_deviation", "Max deviation (PI tolerance):", " m",
+        ("default_max_deviation", "Largest deviation of the PIs:", " m",
          (0.1, 10.0), 2, 1.0,
          "Douglas-Peucker tolerance used to extract the tangent polygon."),
         ("default_min_radius", "Minimum curve radius:", " m",
          (50.0, 10000.0), 0, 150.0,
-         "Radius floor for all circular arcs."),
-        ("default_spiral_length", "Spiral length:", " m",
+         "Radius floor for all circular curves."),
+        ("default_spiral_length", "Transition length:", " m",
          (0.0, 200.0), 0, 20.0,
-         "Length of each entry/exit clothoid spiral."),
-        ("default_pi_min_tangent", "Auto-merge tangent gate:", " m",
+         "Length of each entry/exit transition curve (clothoid)."),
+        ("default_pi_min_tangent", "Merge over straights up to:", " m",
          (0.0, 500.0), 0, 60.0,
-         "Lines shorter than this between two same-rotation curves\n"
+         "Straights shorter than this between two curves of the same direction\n"
          "auto-merge into one PI when a project is first fitted."),
-        ("default_min_tangent_length", "Min. tangent (initial fit):", " m",
+        ("default_min_tangent_length", "Shortest straight (first fit):", " m",
          (0.0, 500.0), 0, 30.0,
-         "Minimum straight length before two same-sign arcs merge\n"
+         "Minimum straight length before two same-sign curves merge\n"
          "during the initial candidate fit."),
-        ("default_min_line_length", "Min. line length:", " m",
-         (0.0, 200.0), 0, 10.0, "Shortest Line element kept as its own segment."),
-        ("default_min_arc_length", "Min. arc length:", " m",
-         (0.0, 200.0), 0, 10.0, "Shortest Arc element kept as its own segment."),
-        ("default_min_spiral_length", "Min. spiral length:", " m",
-         (0.0, 200.0), 0, 10.0, "Shortest Spiral element kept as its own segment."),
+        ("default_min_line_length", "Shortest straight:", " m",
+         (0.0, 200.0), 0, 10.0, "Shortest straight kept as its own segment."),
+        ("default_min_arc_length", "Shortest circular curve:", " m",
+         (0.0, 200.0), 0, 10.0, "Shortest circular curve kept as its own segment."),
+        ("default_min_spiral_length", "Shortest transition curve:", " m",
+         (0.0, 200.0), 0, 10.0, "Shortest transition curve kept as its own segment."),
     ]
 
     def __init__(self, current: dict, parent=None, basemap_api_key: str = "",
@@ -218,7 +219,7 @@ class SettingsDialog(QDialog):
 
         v.addWidget(appearance)
 
-        basemap = QGroupBox("Map basemap")
+        basemap = QGroupBox("Base map")
         mform = QFormLayout(basemap)
         self._api_key = QLineEdit(str(api_key or ""))
         self._api_key.setEchoMode(QLineEdit.EchoMode.Password)
@@ -262,11 +263,11 @@ class SettingsDialog(QDialog):
         engineering.setToolTip(
             "Pre-fills Step 3 — Configure for a new project. Each project "
             "can still override these there; changing them here only "
-            "affects projects started AFTER this change.")
+            "affects projects started after this change.")
         eform = QFormLayout(engineering)
         self._engineering_spins: dict[str, QDoubleSpinBox] = {}
         for key, label, suffix, rng, decimals, fallback, tip in self.ENGINEERING_DEFAULTS:
-            spin = QDoubleSpinBox()
+            spin = nf.DecimalSpinBox()
             spin.setRange(*rng)
             spin.setDecimals(decimals)
             spin.setSuffix(suffix)

@@ -76,6 +76,7 @@ When touching geometry code, prove behavior preservation: fingerprint every elem
 - `src/coypu_ui/` is an unchanged copy of the COYPU UI manual (version in its README). Never edit it or retype its values; replace the whole copy instead.
 - `gui/design_look.py` is the only reader of that copy. Colours come from `theme.current_tokens()`, icons from `gui/icons.py`, line and point colours from `gui/palette.py`. `tests/test_shared_look.py` guards this.
 - The map page and its legend follow the ground of the tiles (`palette.map_tokens()`), not the app theme. `map.html` holds no colours of its own.
+- Shown numbers and chainages go through `gui/number_format.py`, number fields are its `DecimalSpinBox`. Files and exports never do. Words follow `docs/language.md` of the manual: straight, circular curve, transition curve, chainage, vertical alignment. The model keeps its own names (`Line`, `Arc`, `Spiral`); `palette.kind_name()` translates them.
 - `docs/look/README.md` holds the approved main screen, the list of commands and the gaps found in the manual.
 
 ### Data sources

@@ -15,6 +15,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QWidget, QHBoxLayout, QLabel
 
+from gui import number_format as nf
 from gui import style_kit as sk
 from gui.style_kit import ThemedPanel
 
@@ -40,7 +41,7 @@ class MetricsChip(ThemedPanel, QWidget):
     # ------------------------------------------------------------------
 
     def set_metrics(self, metrics: dict | None, n_points: int = 0,
-                    level: str = ""):
+                    level: str = "", limit: float | None = None):
         """metrics: a `metrics_from_stats`-shaped dict, or None/empty to
         hide the chip (no working alignment yet)."""
         if not metrics:
@@ -49,18 +50,19 @@ class MetricsChip(ThemedPanel, QWidget):
             self._update_cursor()
             return
         self.setVisible(True)
+        beside = f" (limit {nf.number(limit, 2)} m)" if limit else ""
         self._label.setText(
-            f"Δmean {metrics.get('mean_deviation', 0.0):.2f} m  ·  "
-            f"RMSE {metrics.get('rmse', 0.0):.2f} m  ·  "
-            f"Δmax {metrics.get('max_deviation', 0.0):.2f} m  ·  "
-            f"C1 {metrics.get('max_heading_jump_deg', 0.0):.3f}°  ·  "
-            f"{metrics.get('n_elements', 0)} el."
+            f"Mean deviation {nf.number(metrics.get('mean_deviation', 0.0), 2)} m  ·  "
+            f"RMS {nf.number(metrics.get('rmse', 0.0), 2)} m  ·  "
+            f"Largest {nf.number(metrics.get('max_deviation', 0.0), 2)} m{beside}  ·  "
+            f"Largest kink {nf.number(metrics.get('max_heading_jump_deg', 0.0), 3)}°  ·  "
+            f"{metrics.get('n_elements', 0)} elements"
         )
         self._worst_element_id = metrics.get("worst_element_id")
         self._update_cursor()
-        tip = "Deviation vs the OSM baseline polyline"
+        tip = "Deviation from the OSM track"
         if n_points:
-            tip += f" ({n_points} points)"
+            tip += f" ({nf.number(n_points)} points)"
         if level:
             tip += f" — {level}"
         if self._worst_element_id:

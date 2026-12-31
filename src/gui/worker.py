@@ -577,7 +577,7 @@ class FinalExportWorker(QThread):
                         })
                 except Exception as exc:
                     self.segment_build_warning.emit(
-                        f"⚠ Map: per-element segment build failed for "
+                        f"Map: per-element segment build failed for "
                         f"{track.name} ({exc}) — the post-export map falls "
                         "back to a plain merged view for this track.")
 
@@ -591,7 +591,7 @@ class FinalExportWorker(QThread):
                           if idx < len(self._vertical_list) else None)
             if v_elements:
                 self.stage_changed.emit(
-                    f"Using confirmed vertical profile "
+                    f"Using confirmed vertical alignment "
                     f"({idx + 1}/{len(self._tracks)}): {track.name}…"
                 )
             else:

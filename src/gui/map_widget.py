@@ -100,8 +100,7 @@ TILE_PROVIDERS = [
 # Default provider index
 _DEFAULT_PROVIDER = 0   # OpenStreetMap
 
-_CARTO_NEEDS_KEY_TIP = ("Needs a CARTO API key — add one in "
-                        "Settings ▸ Preferences ▸ Map basemap.")
+_CARTO_NEEDS_KEY_TIP = ("Needs a CARTO API key. Add one in Settings, Preferences, Base map.")
 
 
 def tile_url(provider: dict, carto_key: str = "") -> str:

@@ -1,7 +1,7 @@
 """
 Step 7 — Export.
 CRS selection, file chooser, progress bar with named stages, start button.
-After success: shows alignment on map and offers 'Export Another Railway'.
+After success: shows alignment on map and offers 'Export another railway'.
 
 The internal geometry is always fitted in auto-UTM.  Here the user picks
 the output CRS; FinalExportWorker reprojects element coordinates before
@@ -19,6 +19,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont
 
 from geometry.projection import CRS_PRESETS
+from gui import number_format as nf
 from gui.worker import FinalExportWorker
 
 from gui import style_kit as sk
@@ -65,7 +66,7 @@ class Step7Export(ThemedPanel, QWidget):
         layout.addWidget(lbl)
 
         # ── Output CRS ────────────────────────────────────────────────
-        crs_group = QGroupBox("Output Coordinate System")
+        crs_group = QGroupBox("Coordinate system")
         cf = QFormLayout(crs_group)
 
         self._crs_combo = sk.shrinkable(QComboBox())
@@ -80,7 +81,7 @@ class Step7Export(ThemedPanel, QWidget):
         cf.addRow("Preset:", self._crs_combo)
 
         self._epsg_edit = QLineEdit()
-        self._epsg_edit.setPlaceholderText("e.g. 5514  (overrides preset)")
+        self._epsg_edit.setPlaceholderText("e.g. 5514, overrides preset")
         cf.addRow("Custom EPSG:", self._epsg_edit)
 
         self._force_pos_chk = QCheckBox("Force all coordinates positive")
@@ -135,18 +136,18 @@ class Step7Export(ThemedPanel, QWidget):
         ok_lbl = QLabel(
             "Both overlays drawn on map:\n"
             "  Solid line  — fitted LandXML alignment\n"
-            "  Dashed line — original OSM polyline"
+            "  Dashed line — original OSM track"
         )
         self.themed(ok_lbl, sk.ok_label)
         ok_lbl.setWordWrap(True)
         pv.addWidget(ok_lbl)
 
         post_btn_row = QHBoxLayout()
-        self._fit_aln_btn = QPushButton("Zoom to exported line")
+        self._fit_aln_btn = QPushButton("Show exported line")
         sk.set_icon(self._fit_aln_btn, "resetView")
         self._fit_aln_btn.clicked.connect(self.fit_to_alignment_requested.emit)
 
-        self._restart_btn = QPushButton("Export Another Railway")
+        self._restart_btn = QPushButton("Export another railway")
         sk.set_icon(self._restart_btn, "newProject")
         self.bolded(self._restart_btn, 2)
         self._restart_btn.clicked.connect(self.start_over_requested.emit)
@@ -158,7 +159,7 @@ class Step7Export(ThemedPanel, QWidget):
         layout.addWidget(self._post_frame)
 
         # ── Back button ───────────────────────────────────────────────
-        self._back_btn = QPushButton("← Back to Refine")
+        self._back_btn = QPushButton("Back to refining")
         self._back_btn.clicked.connect(self.back_requested.emit)
         layout.addWidget(self._back_btn)
 
@@ -169,12 +170,12 @@ class Step7Export(ThemedPanel, QWidget):
         self._preview_btn.setToolTip(
             "Show the LandXML that will be exported: horizontal geometry and\n"
             "Cant block in the chosen output CRS, plus the vertical <Profile>\n"
-            "once it has been confirmed in the Vertical Profile step."
+            "once it has been confirmed in the Vertical alignment step."
         )
         self._preview_btn.clicked.connect(self._show_preview)
         layout.addWidget(self._preview_btn)
 
-        self._start_btn = QPushButton("Start Export")
+        self._start_btn = QPushButton("Export")
         self._start_btn.setMinimumHeight(44)
         self._start_btn.setProperty("primary", True)
         self._start_btn.clicked.connect(self._start_export)
@@ -386,12 +387,12 @@ class Step7Export(ThemedPanel, QWidget):
     def _on_station_progress(self, current: float, total: float):
         if total > 0:
             self._station_lbl.setText(
-                f"Chainage: {current:.0f} / {total:.0f} m"
+                f"Chainage: {nf.number(current, 0)} / {nf.number(total, 0)} m"
             )
 
     def _on_finished(self, filepath: str, output_epsg: int):
         self._progress.setValue(100)
-        self._stage_lbl.setText("Export complete!")
+        self._stage_lbl.setText("Export finished.")
         self._start_btn.setEnabled(True)
         self._back_btn.setEnabled(True)
         self._post_frame.setVisible(True)

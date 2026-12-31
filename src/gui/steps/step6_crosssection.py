@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Signal, Qt
 
+from gui import number_format as nf
 from gui import style_kit as sk
 from gui.style_kit import ThemedPanel
 from gui.theme import current_tokens
@@ -63,7 +64,7 @@ class Step6CrossSection(ThemedPanel, QWidget):
         root.setSpacing(10)
 
         # Title
-        title = QLabel("Cross-Section Analysis")
+        title = QLabel("Cross-section analysis")
         self.bolded(title, 4)
         sk.set_role(title, "title")
         root.addWidget(title)
@@ -85,7 +86,7 @@ class Step6CrossSection(ThemedPanel, QWidget):
 
         self._offset_spin = _labeled_spin(
             pg, "Offset distance:", 1.0, 500.0, 10.0, " m",
-            "Perpendicular distance from centreline to left/right sample points.",
+            "Perpendicular distance from axis to left/right sample points.",
         )
         self._threshold_spin = _labeled_spin(
             pg, "Colour threshold:", 0.1, 100.0, 2.0, " m",
@@ -105,18 +106,18 @@ class Step6CrossSection(ThemedPanel, QWidget):
         btn_row = QHBoxLayout()
         btn_row.setSpacing(6)
 
-        self._back_btn = QPushButton("← Back")
+        self._back_btn = QPushButton("Back")
         self._back_btn.setFixedHeight(34)
         self._back_btn.clicked.connect(self.back_requested.emit)
         btn_row.addWidget(self._back_btn)
 
-        self._run_btn = QPushButton("Run Analysis")
+        self._run_btn = QPushButton("Run analysis")
         self._run_btn.setFixedHeight(34)
         sk.set_icon(self._run_btn, "run")
         self._run_btn.clicked.connect(self._start_analysis)
         btn_row.addWidget(self._run_btn)
 
-        self._skip_btn = QPushButton("Skip →")
+        self._skip_btn = QPushButton("Skip")
         self._skip_btn.setFixedHeight(34)
         self._skip_btn.clicked.connect(self._skip)
         btn_row.addWidget(self._skip_btn)
@@ -144,9 +145,9 @@ class Step6CrossSection(ThemedPanel, QWidget):
         rg.setSpacing(4)
 
         self._stat_n     = _stat_row(rg, "Stations analysed:")
-        self._stat_left  = _stat_row(rg, "Max |diff| left:")
-        self._stat_right = _stat_row(rg, "Max |diff| right:")
-        self._stat_over  = _stat_row(rg, "Stations > threshold:")
+        self._stat_left  = _stat_row(rg, "Largest difference left:")
+        self._stat_right = _stat_row(rg, "Largest difference right:")
+        self._stat_over  = _stat_row(rg, "Stations over threshold:")
 
         self._results_box.setEnabled(False)
         root.addWidget(self._results_box)
@@ -163,7 +164,7 @@ class Step6CrossSection(ThemedPanel, QWidget):
         self._csv_btn.clicked.connect(self._export_csv)
         bot.addWidget(self._csv_btn)
 
-        self._continue_btn = QPushButton("Continue →")
+        self._continue_btn = QPushButton("Next")
         self._continue_btn.setFixedHeight(32)
         self._continue_btn.setEnabled(False)
         self._continue_btn.setProperty("primary", True)
@@ -197,10 +198,10 @@ class Step6CrossSection(ThemedPanel, QWidget):
         self._progress_bar.hide()
         self._progress_bar.setValue(0)
         self._status_lbl.setText("Ready.")
-        self._stat_n.setText("—")
-        self._stat_left.setText("—")
-        self._stat_right.setText("—")
-        self._stat_over.setText("—")
+        self._stat_n.setText(nf.NO_VALUE_TEXT)
+        self._stat_left.setText(nf.NO_VALUE_TEXT)
+        self._stat_right.setText(nf.NO_VALUE_TEXT)
+        self._stat_over.setText(nf.NO_VALUE_TEXT)
 
     def _set_busy(self, busy: bool):
         self._run_btn.setEnabled(not busy)
@@ -277,10 +278,10 @@ class Step6CrossSection(ThemedPanel, QWidget):
                         or abs(r["diff_right"]) > threshold)
 
         self._stat_n.setText(f"{n_valid} / {n}")
-        self._stat_left.setText(f"{max_left:.2f} m")
-        self._stat_right.setText(f"{max_right:.2f} m")
+        self._stat_left.setText(f"{nf.number(max_left, 2)} m")
+        self._stat_right.setText(f"{nf.number(max_right, 2)} m")
         pct = 100.0 * n_over / n_valid if n_valid else 0.0
-        self._stat_over.setText(f"{n_over} / {n_valid}  ({pct:.1f} %)")
+        self._stat_over.setText(f"{n_over} / {n_valid}  ({nf.number(pct, 1)} %)")
 
     def _emit_map_data(self, results: list, threshold: float):
         from geometry.cross_section import diff_to_color

@@ -5,8 +5,8 @@ Three tabs:
   • Search           — ref / name / number-in-name / direct relation ID
   • Lines in View    — search for all railway lines visible in the current map view
                        (available only when the view is ≤ ~20 km wide/tall)
-  • Czech Railways   — browse / filter all members of OSM relation 2332889
-                       ("Railways in Czech Republic") from a bundled offline
+  • Czech lines   — browse / filter all members of OSM relation 2332889
+                       ("Railways in the Czech Republic") from a bundled offline
                        snapshot; 🔄 Update refreshes it from OSM and stores
                        the copy in the user data folder
 """
@@ -27,7 +27,7 @@ from gui.worker import SearchWorker, FetchWorker
 from gui import style_kit as sk
 from gui.style_kit import ThemedPanel
 
-# OSM relation ID for the Czech Railways collection
+# OSM relation ID for the Czech lines collection
 CZ_RAILWAYS_RELATION = 2332889
 
 
@@ -42,7 +42,7 @@ class Step1Find(ThemedPanel, QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._workers: list = []
-        # Cache for the Czech Railways member list (fetched once)
+        # Cache for the Czech lines member list (fetched once)
         self._cz_all_results: list[dict] = []
         self._cz_loaded = False
         self._build()
@@ -58,8 +58,8 @@ class Step1Find(ThemedPanel, QWidget):
 
         self._tabs = QTabWidget()
         self._tabs.addTab(self._build_search_tab(),  "Search")
-        self._tabs.addTab(self._build_view_tab(),    "In View")
-        self._tabs.addTab(self._build_cz_tab(),      "Czech Railways")
+        self._tabs.addTab(self._build_view_tab(),    "In view")
+        self._tabs.addTab(self._build_cz_tab(),      "Czech lines")
         layout.addWidget(self._tabs)
 
         # The Czech list comes from the bundled/user snapshot — instant, and
@@ -86,7 +86,7 @@ class Step1Find(ThemedPanel, QWidget):
         v.addWidget(mode_lbl)
 
         self._mode_group = QButtonGroup(self)
-        self._radio_ref  = QRadioButton("Timetable line number  (ref tag)")
+        self._radio_ref  = QRadioButton("Timetable line number")
         self._radio_name = QRadioButton("Name")
         self._radio_num  = QRadioButton("Number in relation name")
         self._radio_ref.setChecked(True)
@@ -96,7 +96,7 @@ class Step1Find(ThemedPanel, QWidget):
 
         self._num_hint = QLabel(
             "Searches the number inside the name field.\n"
-            "e.g. '212' → '212 – Čerčany – Světlá nad Sázavou'"
+            "e.g. '212' finds '212 – Čerčany – Světlá nad Sázavou'"
         )
         self.themed(self._num_hint, sk.muted_label)
         self._num_hint.setVisible(False)
@@ -169,7 +169,7 @@ class Step1Find(ThemedPanel, QWidget):
         hint.setWordWrap(True)
         v.addWidget(hint)
 
-        self._view_search_btn = QPushButton("Search Railway Lines in Current View")
+        self._view_search_btn = QPushButton("Search lines in the view")
         sk.set_icon(self._view_search_btn, "search")
         self._view_search_btn.setMinimumHeight(36)
         self._view_search_btn.clicked.connect(self.search_in_view_requested.emit)
@@ -201,7 +201,7 @@ class Step1Find(ThemedPanel, QWidget):
 
         return w
 
-    # ── Czech Railways tab ────────────────────────────────────────────
+    # ── Czech lines tab ────────────────────────────────────────────
 
     def _build_cz_tab(self) -> QWidget:
         w = QWidget()
@@ -209,7 +209,7 @@ class Step1Find(ThemedPanel, QWidget):
         v.setContentsMargins(8, 8, 8, 8)
         v.setSpacing(6)
 
-        hdr = QLabel("Railways in Czech Republic")
+        hdr = QLabel("Railways in the Czech Republic")
         self.bolded(hdr, 2)
         v.addWidget(hdr)
 
@@ -333,7 +333,7 @@ class Step1Find(ThemedPanel, QWidget):
             if r:
                 self._do_fetch(r["id"])
 
-    # ── Czech Railways actions ────────────────────────────────────────
+    # ── Czech lines actions ────────────────────────────────────────
 
     def load_cz_offline(self):
         """Populate the tab instantly from the bundled/user snapshot."""
@@ -421,7 +421,7 @@ class Step1Find(ThemedPanel, QWidget):
             else:
                 label = name
             if fr and to:
-                label += f"  ({fr} → {to})"
+                label += f"  ({fr} – {to})"
             item = QListWidgetItem(label)
             item.setData(Qt.ItemDataRole.UserRole, r)
             self._cz_list.addItem(item)
@@ -487,7 +487,7 @@ class Step1Find(ThemedPanel, QWidget):
             label = r.get("name") or f"Relation {r['id']}"
             sub   = ""
             if r.get("from") and r.get("to"):
-                sub = f"  {r['from']} → {r['to']}"
+                sub = f"  {r['from']} – {r['to']}"
             elif r.get("network"):
                 sub = f"  {r['network']}"
             item = QListWidgetItem(label + sub)
@@ -513,7 +513,7 @@ class Step1Find(ThemedPanel, QWidget):
         self._view_search_btn.setEnabled(not busy)
         self._view_search_btn.setText(
             "Searching…" if busy
-            else "Search Railway Lines in Current View"
+            else "Search lines in the view"
         )
 
     def populate_results(self, results: list):

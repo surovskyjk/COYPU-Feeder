@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QSpinBox, QVBoxLayout,
 )
 
+from gui import number_format as nf
 from gui import style_kit as sk
 
 LABEL_WIDTH = 130
@@ -50,7 +51,7 @@ def _labeled_spin(
     row.setSpacing(6)
     row.addWidget(_row_label(label))
 
-    spin = QDoubleSpinBox()
+    spin = nf.DecimalSpinBox()
     spin.setRange(min_v, max_v)
     spin.setDecimals(decimals)
     spin.setValue(default)
@@ -146,7 +147,7 @@ def _stat_row(layout: QVBoxLayout, label: str) -> QLabel:
     lbl.setFixedWidth(155)
     row.addWidget(lbl)
 
-    val = QLabel("—")
+    val = QLabel(nf.NO_VALUE_TEXT)
     sk.set_role(val, "value")
     row.addWidget(val)
     row.addStretch()

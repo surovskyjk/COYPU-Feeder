@@ -137,7 +137,7 @@ class TestStep5DesignBatchSpiralSection:
         panel._batch_mode_combo.setCurrentIndex(
             panel._batch_mode_combo.findData("fixed_radius"))
         panel._on_batch_extend_run()
-        assert pushed == ["batch extend spirals to 60 m"]
+        assert pushed == ["extend transition curves to 60 m"]
 
         assert changed == [True]
-        assert pushed == ["batch extend spirals to 60 m"]   # no extra push/discard
+        assert pushed == ["extend transition curves to 60 m"]   # no extra push/discard

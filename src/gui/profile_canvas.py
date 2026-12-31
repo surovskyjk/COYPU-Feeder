@@ -24,6 +24,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
+from gui import number_format as nf
 from gui.style_kit import ThemedPanel
 from gui.theme import current_tokens
 
@@ -356,18 +357,18 @@ class ProfileCanvas(ThemedPanel, QWidget):
         painter.drawLine(QPointF(sx(sv), rect.top()),
                          QPointF(sx(sv), rect.bottom()))
 
-        parts = [f"{sv / 1000.0:.3f} km"]
+        parts = [f"km {nf.number(sv / 1000.0, 3)}"]
         z_raw = np.asarray(getattr(p, "z_raw", ()), dtype=float)
         if len(z_raw) == len(s):
             v = float(np.interp(sv, s, np.nan_to_num(z_raw, nan=np.nan)))
             if np.isfinite(v):
-                parts.append(f"terrain {v:.1f} m")
+                parts.append(f"terrain {nf.number(v, 1)} m")
         z_des = np.asarray(getattr(p, "z_design", ()), dtype=float)
         if len(z_des) == len(s):
-            parts.append(f"design {float(np.interp(sv, s, z_des)):.1f} m")
+            parts.append(f"design {nf.number(float(np.interp(sv, s, z_des)), 1)} m")
             g = self._grade_at(sv)
             if g is not None:
-                parts.append(f"{g:+.1f} ‰")
+                parts.append(f"{nf.number(g, 1, True)} ‰")
 
         text = "   ".join(parts)
         painter.setPen(QPen(QColor(t["ink"])))

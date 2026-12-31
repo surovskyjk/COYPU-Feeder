@@ -13,7 +13,7 @@ Two smoothing methods share one PVI back end (see ``geometry.profile``):
     constant-grade tangents within Δz tolerance, then clamp every grade to
     s_max.  Where the terrain is steeper than the limit the design deviates
     into cut/fill, which the read-out reports.
-  • Moving window filter — Savitzky-Golay (or a plain moving average at
+  • Moving window — Savitzky-Golay (or a plain moving average at
     polynomial order 0) to strip DEM micro-spikes first, then the same
     simplification and clamp.
 
@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
+from gui import number_format as nf
 from gui import style_kit as sk
 from gui.style_kit import ThemedPanel
 from gui.steps._widgets import (
@@ -55,8 +56,8 @@ _SOURCE_ITEMS = [
 _SOURCE_KEYS = ["cuzk_dmr5g", "opentopodata"]
 
 _METHOD_ITEMS = [
-    "Gradient-constrained (PVI)",
-    "Moving window filter",
+    "Gradient limit",
+    "Moving window",
 ]
 _METHOD_KEYS = [vprof.METHOD_GRADIENT, vprof.METHOD_WINDOW]
 
@@ -120,7 +121,7 @@ class Step8Vertical(ThemedPanel, QWidget):
         root.setContentsMargins(12, 12, 12, 12)
         root.setSpacing(10)
 
-        title = QLabel("Vertical Profile")
+        title = QLabel("Vertical alignment")
         self.bolded(title, 4)
         sk.set_role(title, "title")
         root.addWidget(title)
@@ -151,7 +152,7 @@ class Step8Vertical(ThemedPanel, QWidget):
 
         self._source_combo = _labeled_combo(
             g, "Elevation source:", _SOURCE_ITEMS,
-            "Source for terrain elevation along the fitted centreline.\n"
+            "Source for terrain elevation along the fitted axis.\n"
             "ČÚZK DMR 5G: Czech national lidar terrain model, © ČÚZK – on-line.\n"
             "Falls back to OpenTopoData outside its coverage.",
         )
@@ -191,14 +192,14 @@ class Step8Vertical(ThemedPanel, QWidget):
 
         self._method_combo = _labeled_combo(
             g, "Algorithm:", _METHOD_ITEMS,
-            "Gradient-constrained: simplify straight to PVIs.\n"
+            "Gradient limit: simplify straight to PVIs.\n"
             "Moving window: filter DEM micro-spikes first, then simplify.\n"
             "Both then enforce the gradient limit below.",
         )
         self._method_combo.currentIndexChanged.connect(self._on_method_changed)
 
         self._grade_spin = _labeled_spin(
-            g, "Max gradient:", 0.5, vprof.MAX_GRADE_PM_LIMIT,
+            g, "Largest gradient:", 0.5, vprof.MAX_GRADE_PM_LIMIT,
             vprof.DEFAULT_MAX_GRADE_PM, " ‰",
             "Hard limit on |dz/ds|. Where the terrain is steeper the design\n"
             "profile deviates into cut/fill rather than exceeding the limit.",
@@ -208,13 +209,13 @@ class Step8Vertical(ThemedPanel, QWidget):
             g, "Δz tolerance:", 0.05, 5.0, vprof.DEFAULT_Z_TOL, " m",
             "Simplification tolerance: the design profile stays within this\n"
             "vertical distance of the terrain before the gradient clamp.\n"
-            "Larger ⇒ fewer PVIs.",
+            "Larger means fewer PVIs.",
             decimals=2, step=0.05,
         )
         self._window_spin = _labeled_spin(
             g, "Window:", vprof.WINDOW_M_RANGE[0], vprof.WINDOW_M_RANGE[1],
             vprof.DEFAULT_WINDOW_M, " m",
-            "Filter window length. Longer ⇒ smoother, less terrain detail.",
+            "Filter window length. Longer means smoother, less terrain detail.",
             decimals=0, step=10.0,
         )
         self._order_spin = _labeled_int_spin(
@@ -223,9 +224,9 @@ class Step8Vertical(ThemedPanel, QWidget):
         )
 
         self._vc_check = _labeled_check(
-            g, "Insert vertical curves (ParaCurve)", True,
+            g, "Insert vertical curves (parabola)", True,
             "Emit a parabolic vertical curve at every interior PVI.\n"
-            "Without them the exported profile is a kinked polyline.",
+            "Without them the exported profile is a kinked track line.",
         )
         self._vc_spin = _labeled_spin(
             g, "Curve length:", 20.0, 2000.0, vprof.DEFAULT_VC_LENGTH, " m",
@@ -248,7 +249,7 @@ class Step8Vertical(ThemedPanel, QWidget):
         g.setSpacing(6)
 
         hint = QLabel(
-            "Terrain inside a range is replaced by a straight line between\n"
+            "Terrain inside a range is replaced by a straight line between "
             "its boundary elevations, and its ends become fixed PVIs."
         )
         hint.setWordWrap(True)
@@ -292,10 +293,10 @@ class Step8Vertical(ThemedPanel, QWidget):
         box = QGroupBox("Profile")
         g = QVBoxLayout(box)
         g.setSpacing(4)
-        self._stat_grade = _stat_row(g, "Max gradient:")
-        self._stat_zmin  = _stat_row(g, "Min / max elevation:")
-        self._stat_cut   = _stat_row(g, "Max cut / fill:")
-        self._stat_pvi   = _stat_row(g, "PVIs / samples:")
+        self._stat_grade = _stat_row(g, "Largest gradient:")
+        self._stat_zmin  = _stat_row(g, "Lowest, highest point:")
+        self._stat_cut   = _stat_row(g, "Largest cut, fill:")
+        self._stat_pvi   = _stat_row(g, "PVIs, samples:")
         self._results_box = box
         box.setEnabled(False)
         return box
@@ -304,12 +305,12 @@ class Step8Vertical(ThemedPanel, QWidget):
         bot = QHBoxLayout()
         bot.setSpacing(6)
 
-        self._back_btn = QPushButton("← Back")
+        self._back_btn = QPushButton("Back")
         self._back_btn.setFixedHeight(32)
         self._back_btn.clicked.connect(self.back_requested.emit)
         bot.addWidget(self._back_btn)
 
-        self._confirm_btn = QPushButton("Apply / Confirm Profile →")
+        self._confirm_btn = QPushButton("Confirm and continue")
         self._confirm_btn.setFixedHeight(32)
         self._confirm_btn.setEnabled(False)
         self._confirm_btn.setProperty("primary", True)
@@ -372,7 +373,7 @@ class Step8Vertical(ThemedPanel, QWidget):
         self._status_lbl.setText("Sample terrain to begin.")
         for lbl in (self._stat_grade, self._stat_zmin, self._stat_cut,
                     self._stat_pvi):
-            lbl.setText("—")
+            lbl.setText(nf.NO_VALUE_TEXT)
         if self._canvas is not None:
             self._canvas.clear()
 
@@ -459,16 +460,16 @@ class Step8Vertical(ThemedPanel, QWidget):
         if not has:
             for lbl in (self._stat_grade, self._stat_zmin, self._stat_cut,
                         self._stat_pvi):
-                lbl.setText("—")
+                lbl.setText(nf.NO_VALUE_TEXT)
             return
 
         limit = float(self._grade_spin.value())
-        self._stat_grade.setText(f"{st['max_grade_pm']:.2f} ‰  "
-                                 f"(limit {limit:.1f} ‰)")
+        self._stat_grade.setText(f"{nf.number(st['max_grade_pm'], 2)} ‰  "
+                                 f"(limit {nf.number(limit, 1)} ‰)")
         sk.set_role(self._stat_grade,
                     "ok" if st["max_grade_pm"] <= limit + 1e-6 else "warn")
-        self._stat_zmin.setText(f"{st['z_min']:.1f} / {st['z_max']:.1f} m")
-        self._stat_cut.setText(f"{st['max_cut']:.2f} / {st['max_fill']:.2f} m")
+        self._stat_zmin.setText(f"{nf.number(st['z_min'], 1)} / {nf.number(st['z_max'], 1)} m")
+        self._stat_cut.setText(f"{nf.number(st['max_cut'], 2)} / {nf.number(st['max_fill'], 2)} m")
         nodata = (f"  ({st['n_nodata']} no-data)" if st["n_nodata"] else "")
         self._stat_pvi.setText(f"{st['n_pvi']} / {st['n_samples']}{nodata}")
 
@@ -538,7 +539,7 @@ class Step8Vertical(ThemedPanel, QWidget):
             + (f" ({n_bad} without DEM data, bridged)." if n_bad else "."))
         self.log_message.emit(
             f"Terrain sampled along the fitted alignment: {len(p.s)} points "
-            f"at {p.sample_interval:.0f} m"
+            f"at {nf.number(p.sample_interval, 0)} m"
             + (f", {n_bad} no-data." if n_bad else "."), "info")
         self._recompute()
 
@@ -546,7 +547,7 @@ class Step8Vertical(ThemedPanel, QWidget):
         self._set_busy(False)
         self._progress.hide()
         self._status_lbl.setText(f"Sampling failed: {error}")
-        self.log_message.emit(f"⚠ Terrain sampling failed: {error}", "warn")
+        self.log_message.emit(f"Terrain sampling failed: {error}", "warn")
 
     def _check_fingerprint(self) -> None:
         """Warn when the horizontal alignment moved after the DEM query.
@@ -561,11 +562,11 @@ class Step8Vertical(ThemedPanel, QWidget):
         live = vprof.geom_fingerprint(self._elements)
         if live != tuple(p.geom_fingerprint):
             self._status_lbl.setText(
-                "⚠ The alignment changed after sampling — re-sample terrain "
+                "The alignment changed after sampling — re-sample terrain "
                 "for an exact profile.")
             sk.set_role(self._status_lbl, "warn")
             self.log_message.emit(
-                "⚠ Vertical profile: the horizontal alignment changed after "
+                "Vertical alignment: the horizontal alignment changed after "
                 "the terrain was sampled; the existing samples were kept.",
                 "warn")
 
@@ -585,7 +586,7 @@ class Step8Vertical(ThemedPanel, QWidget):
                 self._table.insertRow(row)
 
                 for col, value in ((COL_START, c.s_start), (COL_END, c.s_end)):
-                    item = QTableWidgetItem(f"{value / 1000.0:.3f}")
+                    item = QTableWidgetItem(f"{nf.number(value / 1000.0, 3)}")
                     item.setTextAlignment(Qt.AlignmentFlag.AlignRight
                                           | Qt.AlignmentFlag.AlignVCenter)
                     self._table.setItem(row, col, item)
@@ -677,7 +678,7 @@ class Step8Vertical(ThemedPanel, QWidget):
         self._pick_btn.setChecked(False)
         self._refresh_connections()
         self._status_lbl.setText(
-            f"Range {s_start / 1000.0:.3f}–{s_end / 1000.0:.3f} km added.")
+            f"Range {nf.chainageRange(s_start / 1000.0, s_end / 1000.0)} added.")
 
     # ------------------------------------------------------------------
     # Confirm
@@ -690,7 +691,7 @@ class Step8Vertical(ThemedPanel, QWidget):
         self._recompute(emit=False)
         st = p.stats
         self.log_message.emit(
-            f"Vertical profile confirmed: {st['n_pvi']} PVIs, max gradient "
-            f"{st['max_grade_pm']:.2f} ‰, max cut {st['max_cut']:.2f} m / "
-            f"fill {st['max_fill']:.2f} m.", "info")
+            f"Vertical alignment confirmed: {st['n_pvi']} PVIs, max gradient "
+            f"{nf.number(st['max_grade_pm'], 2)} ‰, max cut {nf.number(st['max_cut'], 2)} m / "
+            f"fill {nf.number(st['max_fill'], 2)} m.", "info")
         self.profile_confirmed.emit(p)

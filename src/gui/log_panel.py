@@ -97,7 +97,8 @@ class LogPanel(QWidget):
 
     def _html(self, ts: str, message: str, level: str) -> str:
         t = self._tokens or current_tokens()
-        safe = (message.replace("&", "&amp;")
+        word = {"warn": "Warning: ", "error": "Error: "}.get(level, "")
+        safe = (word + message.replace("&", "&amp;")
                        .replace("<", "&lt;").replace(">", "&gt;"))
         return (f'<span style="color:{t["inkSoft"]};">{ts}</span>&nbsp;'
                 f'<span style="color:{_level_color(level, t)};">{safe}</span>')

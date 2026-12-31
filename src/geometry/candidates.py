@@ -532,9 +532,9 @@ class CandidateGenerator:
     COLORS = ["#e040fb", "#ff9800", "#26c6da"]
     LABELS = {
         # Level-based algorithms (current UI)
-        "level1":              "Level 1 — OSM Polyline",
-        "level2":              "Level 2 — Lines + Arcs",
-        "level3":              "Level 3 — Lines + Spirals + Arcs",
+        "level1":              "Level 1 — OSM track",
+        "level2":              "Level 2 — Straights and circular curves",
+        "level3":              "Level 3 — With transition curves",
         # Legacy algorithms (kept callable, not shown in the UI)
         "segment_fit":         "Segment & Fit",
         "segment_fit_spirals": "Segment & Fit (Spirals)",

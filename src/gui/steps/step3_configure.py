@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Signal, Qt
 from PySide6.QtGui import QFont
+from gui import number_format as nf
 from gui import style_kit as sk
 
 
@@ -64,47 +65,47 @@ class Step3Configure(QWidget):
         pf.addRow("Project name:", self._project_edit)
         v.addWidget(proj_group)
 
-        # ── Alignment Geometry ────────────────────────────────────────
-        geo_group = QGroupBox("Alignment Geometry")
+        # ── Alignment geometry ────────────────────────────────────────
+        geo_group = QGroupBox("Alignment geometry")
         geo_group.setToolTip(
             "Parameters for the Level 2 / Level 3 alignment construction.\n"
-            "Level 1 (raw OSM polyline) has no parameters."
+            "Level 1 (raw OSM track) has no parameters."
         )
         gf = QFormLayout(geo_group)
 
-        self._max_dev_spin = QDoubleSpinBox()
+        self._max_dev_spin = nf.DecimalSpinBox()
         self._max_dev_spin.setRange(0.1, 10.0)
         self._max_dev_spin.setSingleStep(0.1)
         self._max_dev_spin.setValue(self._default_max_deviation)
         self._max_dev_spin.setSuffix(" m")
         self._max_dev_spin.setToolTip(
-            "Douglas-Peucker tolerance used to extract the tangent polygon\n"
-            "(the Points of Intersection) from the OSM polyline.\n\n"
+            "Tolerance used to extract the tangent polygon\n"
+            "(the Points of Intersection) from the OSM track.\n\n"
             "  0.5 m — hugs the OSM data, many PIs / short elements\n"
             "  1.0 m — balanced (default)\n"
             "  3.0 m — generalises heavily, few PIs / long elements\n\n"
             "Step 4 automatically tries 0.5× / 1× / 2.5× of this value and\n"
             "keeps the best result per level."
         )
-        gf.addRow("Max deviation (PI tolerance):", self._max_dev_spin)
+        gf.addRow("Largest deviation:", self._max_dev_spin)
 
-        self._min_radius_spin = QDoubleSpinBox()
+        self._min_radius_spin = nf.DecimalSpinBox()
         self._min_radius_spin.setRange(50.0, 10000.0)
         self._min_radius_spin.setSingleStep(25.0)
         self._min_radius_spin.setDecimals(0)
         self._min_radius_spin.setValue(self._default_min_radius)
         self._min_radius_spin.setSuffix(" m")
         self._min_radius_spin.setToolTip(
-            "Minimum horizontal curve radius for all circular arcs.\n"
+            "Minimum horizontal curve radius for all circular curves.\n"
             "Mainline railway: ≥ 300 m  |  Secondary line: ≥ 150 m\n"
             "Tramway / light rail: 50–100 m  |  High-speed rail: ≥ 1500 m\n\n"
             "Note: where two PIs are so close that even this radius cannot\n"
-            "fit tangentially, a smaller radius is used — C1 continuity\n"
+            "fit tangentially, a smaller radius is used — an alignment without kinks\n"
             "always wins over the radius floor."
         )
-        gf.addRow("Minimum curve radius:", self._min_radius_spin)
+        gf.addRow("Smallest radius:", self._min_radius_spin)
 
-        self._spiral_length_spin = QDoubleSpinBox()
+        self._spiral_length_spin = nf.DecimalSpinBox()
         self._spiral_length_spin.setRange(0.0, 200.0)
         self._spiral_length_spin.setSingleStep(5.0)
         self._spiral_length_spin.setDecimals(0)
@@ -112,18 +113,18 @@ class Step3Configure(QWidget):
         self._spiral_length_spin.setSuffix(" m")
         self._spiral_length_spin.setSpecialValueText("Disabled")
         self._spiral_length_spin.setToolTip(
-            "Length of each entry/exit clothoid spiral (Level 3 only).\n"
+            "Length of each transition curve (clothoid), Level 3 only.\n"
             "Automatically shortened where tangents are too short;\n"
-            "curves where no spiral fits fall back to a plain arc.\n"
+            "curves where no transition curve fits fall back to a plain curve.\n"
             "Typical mainline railway: 20–80 m."
         )
-        gf.addRow("Spiral length (Level 3):", self._spiral_length_spin)
+        gf.addRow("Transition length:", self._spiral_length_spin)
 
-        self._auto_consolidate_chk = QCheckBox("Auto-consolidate curve runs (recommended)")
+        self._auto_consolidate_chk = QCheckBox("Merge curve runs")
         self._auto_consolidate_chk.setChecked(True)
         self._auto_consolidate_chk.setToolTip(
             "Level 2/3 fitting often splits one physical curve into several\n"
-            "same-direction PIs (Douglas-Peucker noise). When checked, runs\n"
+            "same-direction PIs (noise in the OSM points). When checked, runs\n"
             "of same-direction curves joined by short straights are merged\n"
             "into a single curve automatically during fitting, bounded by\n"
             "the Max deviation above — Step 5's 'Consolidate curve runs'\n"
@@ -134,8 +135,8 @@ class Step3Configure(QWidget):
 
         v.addWidget(geo_group)
 
-        # ── Export Settings ───────────────────────────────────────────
-        exp_group = QGroupBox("Export Settings")
+        # ── Export settings ───────────────────────────────────────────
+        exp_group = QGroupBox("Export settings")
         exp_group.setToolTip(
             "These settings control the LandXML output — elevation sampling\n"
             "density and vertical curve shape. They do not affect the\n"
@@ -143,7 +144,7 @@ class Step3Configure(QWidget):
         )
         ef = QFormLayout(exp_group)
 
-        self._sample_spin = QDoubleSpinBox()
+        self._sample_spin = nf.DecimalSpinBox()
         self._sample_spin.setRange(1.0, 500.0)
         self._sample_spin.setSingleStep(5.0)
         self._sample_spin.setValue(20.0)
@@ -152,9 +153,9 @@ class Step3Configure(QWidget):
             "Distance between elevation sampling points along the alignment.\n"
             "Smaller = more elevation detail in the LandXML output."
         )
-        ef.addRow("Elevation sample interval:", self._sample_spin)
+        ef.addRow("Sample interval:", self._sample_spin)
 
-        self._vc_spin = QDoubleSpinBox()
+        self._vc_spin = nf.DecimalSpinBox()
         self._vc_spin.setRange(10.0, 2000.0)
         self._vc_spin.setSingleStep(10.0)
         self._vc_spin.setValue(100.0)
@@ -170,7 +171,7 @@ class Step3Configure(QWidget):
         self._elev_source_combo.addItem("OpenTopoData (EU-DEM/SRTM, ~25–30 m)")
         self._elev_source_combo.setCurrentIndex(0)
         self._elev_source_combo.setToolTip(
-            "Source for the LandXML vertical profile.\n"
+            "Source for the LandXML vertical alignment.\n"
             "ČÚZK DMR 5G: Czech national lidar terrain model, © ČÚZK – on-line.\n"
             "Falls back to OpenTopoData for any point outside its coverage.\n"
             "OpenTopoData: coarser, but works anywhere (not CZ-specific)."
@@ -185,12 +186,12 @@ class Step3Configure(QWidget):
 
         # Navigation row (outside scroll)
         nav_row = QHBoxLayout()
-        self._back_btn = QPushButton("← Back")
+        self._back_btn = QPushButton("Back")
         self._back_btn.setFixedWidth(80)
         self._back_btn.clicked.connect(self.back_requested.emit)
         nav_row.addWidget(self._back_btn)
 
-        self._next_btn = QPushButton("Next →  Candidates")
+        self._next_btn = QPushButton("Next")
         self._next_btn.setMinimumHeight(38)
         self._next_btn.setProperty("primary", True)
         self._next_btn.clicked.connect(self._on_next)

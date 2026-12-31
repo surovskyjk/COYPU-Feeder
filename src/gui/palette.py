@@ -130,14 +130,20 @@ def osm_reference_default() -> str:
     return design_look.groundTokens(False)["lineStrong"]
 
 
+def kind_name(kind: str) -> str:
+    """The word people see for an element type of the model."""
+    return {"Line": "Straight", "Arc": "Circular curve",
+            "Spiral": "Transition curve"}.get(kind, kind)
+
+
 def legend_entries() -> list[dict]:
     """Map legend. `dashed` gives the swatch the pattern of the reference."""
-    return [{"label": kind, "color": element_color(kind)}
+    return [{"label": kind_name(kind), "color": element_color(kind)}
             for kind in ("Line", "Arc", "Spiral")] + [_reference_entry()]
 
 
 def _reference_entry() -> dict:
-    return {"label": "OSM reference", "color": map_colors()["osmReference"],
+    return {"label": "OSM track", "color": map_colors()["osmReference"],
             "dashed": True}
 
 
@@ -187,9 +193,9 @@ def _rgb(hex_color: str) -> tuple:
 def deviation_legend_entries() -> list[dict]:
     """Legend while the map is coloured by deviation."""
     return [
-        {"label": "Within tolerance",  "color": _PALE},
-        {"label": "Approaching limit", "color": _DARK},
-        {"label": "At/over limit",     "color": _LIMIT},
+        {"label": "Within the limit",  "color": _PALE},
+        {"label": "Close to the limit", "color": _DARK},
+        {"label": "At or over the limit",     "color": _LIMIT},
         _reference_entry(),
     ]
 

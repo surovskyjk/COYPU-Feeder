@@ -19,14 +19,14 @@ from gui.theme import current_tokens
 
 
 STEPS = [
-    ("1", "Find Railway"),
-    ("2", "Select Section"),
+    ("1", "Find railway"),
+    ("2", "Select section"),
     ("3", "Configure"),
     ("4", "Candidates"),
-    ("5", "Refine & Consolidate"),
+    ("5", "Refine and consolidate"),
     ("6", "Stations"),
-    ("7", "Cross-Section"),
-    ("8", "Vertical Profile"),
+    ("7", "Cross-section"),
+    ("8", "Vertical alignment"),
     ("9", "Export"),
 ]
 
@@ -109,7 +109,7 @@ class StepSidebar(QWidget):
         self._title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self._title)
 
-        self._sub = QLabel("OSM → LandXML")
+        self._sub = QLabel("OSM to LandXML")
         self._sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self._sub)
 

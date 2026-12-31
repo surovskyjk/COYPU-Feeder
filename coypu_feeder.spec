@@ -72,6 +72,7 @@ hidden_imports = [
     "gui.branding",
     "gui.dialogs",
     "gui.log_panel",
+    "gui.number_format",
     "gui.element_table",
     "gui.edit_history",
     "gui.metrics_chip",

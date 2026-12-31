@@ -15,7 +15,9 @@ from PySide6.QtWidgets import (
     QToolBar, QLabel, QScrollArea, QFrame, QToolButton, QComboBox,
 )
 
+from gui import number_format as nf
 from gui import design_look, icons
+from gui import palette
 from gui.palette import osm_reference_default
 from gui.theme import (
     ACCENT_CHOICES, SERIES_CHOICES, THEME_CHOICES, theme_choice, theme_prefs,
@@ -348,7 +350,7 @@ class App(QMainWindow):
         self._act_live_drag_preview.setChecked(self._prefs["live_drag_preview"])
         self._act_live_drag_preview.setToolTip(
             "Update the map continuously while dragging a PI or adjusting a "
-            "radius/spiral length, instead of only once you release it/stop "
+            "radius or transition length, instead of only once you release it/stop "
             "typing. Turn off on very long alignments if edits feel laggy.")
         self._act_live_drag_preview.toggled.connect(self._on_toggle_live_drag_preview)
         view_menu.addAction(self._act_live_drag_preview)
@@ -414,8 +416,8 @@ class App(QMainWindow):
         brand = QLabel("COYPU Feeder")
         brand.setObjectName("brandLabel")
         brand.setToolTip(
-            "COYPU Feeder — converts OSM railway polylines into "
-            "C1-continuous LandXML alignments for COYPU.")
+            "COYPU Feeder — converts OSM tracks into "
+            "LandXML alignments without kinks for COYPU.")
         tb.addWidget(brand)
         tb.addSeparator()
 
@@ -465,7 +467,7 @@ class App(QMainWindow):
         self._act_merge_selection = QAction(
             icons.makeIcon("merge"), "Merge selection", self)
         self._act_merge_selection.setToolTip(
-            "Merge PI range → single curve (select rows spanning\n"
+            "Replace the curves of the selected rows by one curve (select rows spanning\n"
             "two or more curves in the element table first).")
         self._act_merge_selection.triggered.connect(
             lambda: self.element_table._on_merge_range())
@@ -491,7 +493,7 @@ class App(QMainWindow):
         self._act_edit_mode = QAction(icons.makeIcon("edit"), "Edit mode", self)
         self._act_edit_mode.setCheckable(True)
         self._act_edit_mode.setToolTip(
-            "Default mode keeps the tangent polygon locked (radius, spiral,\n"
+            "Default mode keeps the tangent polygon locked (radius, transition curve,\n"
             "merge, omit, split and delete all still work). Edit mode also\n"
             "lets you drag PI markers on the map to reshape the alignment.")
         self._act_edit_mode.toggled.connect(self._on_edit_mode_toggled)
@@ -536,7 +538,7 @@ class App(QMainWindow):
 
         tb.addSeparator()
         self._act_coypu_repo = QAction(
-            icons.makeIcon("externalLink"), "Explore COYPU", self)
+            icons.makeIcon("externalLink"), "COYPU Speed", self)
         self._act_coypu_repo.setToolTip(
             "COYPU is a separate railway design application this Feeder "
             "exports for — open its GitHub repository.")
@@ -802,14 +804,14 @@ class App(QMainWindow):
             if p.omitted or j not in built:
                 continue
             if p.radius_applied < m.min_radius - 1e-6:
-                out.append(f"PI {j}: R {p.radius_applied:.0f} m is below the "
-                           f"{m.min_radius:.0f} m minimum radius")
+                out.append(f"PI {j}: R {nf.number(p.radius_applied, 0)} m is below the "
+                           f"{nf.number(m.min_radius, 0)} m minimum radius")
             if m.use_spirals:
                 want = (m.spiral_default if (j == adding or p.spiral_len < 0)
                         else p.spiral_len)
                 if want >= _PI_L_MIN and p.spiral_len_applied + 0.05 < want:
-                    out.append(f"PI {j}: no room for its {want:.0f} m "
-                               "transition spiral")
+                    out.append(f"PI {j}: no room for its {nf.number(want, 0)} m "
+                               "transition curve")
         return out
 
     def _log_new_geometry_notes(self, n0: int):
@@ -1024,10 +1026,10 @@ class App(QMainWindow):
         self._on_consolidation_model_changed(splice=model.last_splice)
         self.element_table.select_pi_curve(k)
         p = model.pis[k - 1]
-        spiral = (f", spirals {p.spiral_len_applied:.0f} m"
+        spiral = (f", transition curves {nf.number(p.spiral_len_applied, 0)} m"
                   if model.use_spirals else "")
         self.log_panel.log(
-            f"PI {k} added (R={p.radius_applied:.0f} m{spiral}).", "ok")
+            f"PI {k} added (R={nf.number(p.radius_applied, 0)} m{spiral}).", "ok")
         self._log_new_geometry_notes(n0)
 
     def _on_radius_spiral_preview(self, elements: list, splice: dict | None):
@@ -1358,13 +1360,13 @@ class App(QMainWindow):
             save_project(path, self._collect_state())
         except Exception as exc:
             QMessageBox.critical(self, "Save failed", str(exc))
-            self.log_panel.log(f"⚠ Save failed: {exc}", "error")
+            self.log_panel.log(f"Save failed: {exc}", "error")
             return False
         self._project_path = path
         self._set_dirty(False)
         self._push_recent(path)
         self.log_panel.log(f"Project saved: {path}", "ok")
-        self.statusBar().showMessage(f"✓ Project saved: {path}")
+        self.statusBar().showMessage(f"Project saved: {path}")
         return True
 
     def _load_project(self, path: str):
@@ -1378,7 +1380,7 @@ class App(QMainWindow):
             st = load_project(path)
         except Exception as exc:
             QMessageBox.critical(self, "Open failed", str(exc))
-            self.log_panel.log(f"⚠ Open failed: {exc}", "error")
+            self.log_panel.log(f"Open failed: {exc}", "error")
             return
 
         self._start_over()
@@ -1395,7 +1397,7 @@ class App(QMainWindow):
         self._profile         = st.get("profile")
         self._project_path    = path
         if st.get("version_warning"):
-            self.log_panel.log(f"⚠ {st['version_warning']}", "warn")
+            self.log_panel.log(st["version_warning"], "warn")
         self._refine_baseline = self._make_baseline(self._pi_model)
 
         # Repopulate the steps that own UI state
@@ -1408,7 +1410,7 @@ class App(QMainWindow):
             # is clickable" if this goes unnoticed. Surface it loudly rather
             # than silently falling back to that.
             self.log_panel.log(
-                "⚠ This project has no alignment elements to display "
+                "This project has no alignment elements to display "
                 "(no PI model in the file, or it rebuilt to nothing) — only "
                 "the raw OSM track is shown, and it isn't interactive. Re-run "
                 "Candidates for this section to rebuild the alignment.", "warn")
@@ -1538,7 +1540,7 @@ class App(QMainWindow):
 
         h.addWidget(self.stack)
         self.statusBar().showMessage(
-            "Ready. Search for a railway or use 'Lines in View' after zooming in."
+            "Ready. Search for a railway or use 'In view' after zooming in."
         )
 
     # ------------------------------------------------------------------
@@ -1551,7 +1553,7 @@ class App(QMainWindow):
 
         # Map JS errors → status bar
         self.map_widget.js_error.connect(
-            lambda msg: self.statusBar().showMessage(f"⚠ {msg}")
+            self.statusBar().showMessage
         )
 
         # Map bounds → "Lines in View" search
@@ -1712,29 +1714,29 @@ class App(QMainWindow):
     # ------------------------------------------------------------------
 
     _STEP_TIPS = {
-        S_FIND: ("Step 1 — Find Railway", [
+        S_FIND: ("Step 1 — Find railway", [
             "Search by line number, name or OSM relation ID,",
-            "or zoom the map and use 'Lines in View'.",
+            "or zoom the map and use 'In view'.",
         ]),
-        S_SELECT: ("Step 2 — Select Section", [
+        S_SELECT: ("Step 2 — Select section", [
             "Tick the tracks that belong to your section;",
             "click a row to highlight it on the map.",
         ]),
         S_CONFIG: ("Step 3 — Configure", [
             "Max deviation = PI extraction tolerance;",
-            "spiral length applies to Level 3.",
+            "transition length applies to Level 3.",
         ]),
         S_CANDIDATES: ("Step 4 — Candidates", [
-            "Three levels are computed; hover a card to emphasise",
-            "its line on the map, then Select one.",
+            "Three levels are computed; point at a card to highlight",
+            "its line on the map, then select one.",
         ]),
-        S_DESIGN: ("Step 5 — Refine & Consolidate", [
-            "Edit Radius / Spiral L in the table; the map updates live.",
+        S_DESIGN: ("Step 5 — Refine and consolidate", [
+            "Edit the radius or the transition length in the table; the map updates live.",
             "Click elements on the map to select rows; Ctrl+click multi-selects.",
-            "Select first & last tangent → 'Merge PI range → single curve'.",
-            "Short straights between curves offer 'Merge spirals'.",
+            "Select the first and the last straight, then 'Merge PI range'.",
+            "Short straights between curves offer 'Join curves'.",
             "'Consolidate curve runs' replaces runs of same-direction curves",
-            "joined by short straights with one transition–circular–transition",
+            "joined by short straights with one transition curve – circular curve – transition curve",
             "curve — most runs are already auto-merged during fitting.",
             "'Show alignment' re-draws everything after a map reload.",
         ]),
@@ -1743,18 +1745,18 @@ class App(QMainWindow):
             "Municipality & population fills in where each stop lies (Sp rule).",
             "COYPU's stops CSV is written next to the LandXML.",
         ]),
-        S_CROSSSEC: ("Step 7 — Cross-Section", [
+        S_CROSSSEC: ("Step 7 — Cross-section", [
             "Optional terrain cross-slope check at perpendicular offsets.",
         ]),
-        S_VERTICAL: ("Step 8 — Vertical Profile", [
-            "'Sample terrain' queries the DEM along the fitted centreline.",
+        S_VERTICAL: ("Step 8 — Vertical alignment", [
+            "'Sample terrain' reads the heights along the fitted axis.",
             "Pick a smoothing algorithm; the profile redraws as you tune it.",
-            "Max gradient is a hard limit — steeper terrain becomes cut/fill.",
+            "The gradient limit always holds, steeper terrain becomes cut or fill.",
             "Add tunnel/bridge ranges to connect two points in a straight line.",
             "Drag to pan the profile, wheel to zoom, double-click to reset.",
         ]),
         S_EXPORT: ("Step 9 — Export", [
-            "Pick the output CRS and file; Preview shows the LandXML first.",
+            "Choose the coordinate system and the file; the preview shows the LandXML first.",
         ]),
     }
 
@@ -1859,7 +1861,7 @@ class App(QMainWindow):
                 self._chainage_lookup = chainage_lookup(self._elements, self._work_epsg)
             except Exception as exc:
                 self._chainage_lookup = None
-                self.log_panel.log(f"⚠ Profile/map hover link unavailable: {exc}", "warn")
+                self.log_panel.log(f"Profile/map hover link unavailable: {exc}", "warn")
                 return None
             self._chainage_lookup_for = self._elements
         return self._chainage_lookup
@@ -1976,7 +1978,7 @@ class App(QMainWindow):
                 f"Step {idx + 1} refreshed from the edited alignment "
                 f"({len(self._elements)} elements).", "info")
         except Exception as exc:
-            self.log_panel.log(f"⚠ Could not refresh step {idx + 1}: {exc}", "warn")
+            self.log_panel.log(f"Could not refresh step {idx + 1}: {exc}", "warn")
 
     # ------------------------------------------------------------------
     # Step 2 map interactions
@@ -2009,7 +2011,7 @@ class App(QMainWindow):
         if alignments and any(len(a) > 0 for a in alignments):
             self.map_widget.show_osm_reference(alignments)
             self.statusBar().showMessage(
-                "OSM reference polyline drawn (dashed cyan). Fitting geometry…"
+                "OSM reference drawn (dashed line). Fitting geometry…"
             )
 
     def _on_alignment_ready(self, alignments: list):
@@ -2037,7 +2039,7 @@ class App(QMainWindow):
             return
         if not alignments or not any(len(a) > 0 for a in alignments):
             self.statusBar().showMessage(
-                "⚠ Export finished but alignment contains no points — "
+                "Export finished but alignment contains no points — "
                 "nothing drawn on map."
             )
             return
@@ -2066,8 +2068,8 @@ class App(QMainWindow):
         n_arc    = sum(1 for s in segments if s.get("type") == "Arc")
         n_spiral = sum(1 for s in segments if s.get("type") == "Spiral")
         self.statusBar().showMessage(
-            f"Per-element view drawn — {n_line} Lines · {n_arc} Arcs · "
-            f"{n_spiral} Spirals. Hover any segment for parameters."
+            f"Per-element view drawn — {n_line} straights · {n_arc} circular curves · "
+            f"{n_spiral} transition curves. Hover any segment for parameters."
         )
 
     def _on_fit_to_alignment(self):
@@ -2084,7 +2086,7 @@ class App(QMainWindow):
         self.map_widget.request_bounds()
 
     def _on_map_bounds_ready(self, s: float, w: float, n: float, e: float):
-        """Map returned its bounds; run 'Lines in View' search."""
+        """Map returned its bounds; run 'In view' search."""
         # ── Overpass "Lines in View" search ──────────────────────────
         center_lat = (s + n) / 2.0
         lat_km = (n - s) * 111.0
@@ -2095,17 +2097,17 @@ class App(QMainWindow):
             self.step1.show_view_results(
                 [],
                 status=(
-                    f"⚠ View too large ({lat_km:.0f} × {lon_km:.0f} km). "
-                    f"Zoom in to ≤ {_MAX_VIEW_KM:.0f} km and try again."
+                    f"View too large ({nf.number(lat_km, 0)} × {nf.number(lon_km, 0)} km). "
+                    f"Zoom in to ≤ {nf.number(_MAX_VIEW_KM, 0)} km and try again."
                 ),
             )
             self.statusBar().showMessage(
-                "View too large for 'Lines in View' search — zoom in more."
+                "View too large for 'In view' search — zoom in more."
             )
             return
 
         self.statusBar().showMessage(
-            f"Searching railway lines in {lat_km:.1f} × {lon_km:.1f} km view…"
+            f"Searching railway lines in {nf.number(lat_km, 1)} × {nf.number(lon_km, 1)} km view…"
         )
 
         from gui.worker import SearchWorker
@@ -2147,7 +2149,7 @@ class App(QMainWindow):
         except Exception as exc:
             QMessageBox.critical(self, "Parse error",
                                  f"Failed to parse track data:\n{exc}")
-            self.statusBar().showMessage(f"⚠ Parse error: {exc}")
+            self.statusBar().showMessage(f"Parse error: {exc}")
             return
 
         if not self._tracks:
@@ -2157,7 +2159,7 @@ class App(QMainWindow):
                 "extracted.\nThe relation may have no ways, or its ways are "
                 "not connected."
             )
-            self.statusBar().showMessage("⚠ No tracks found in relation.")
+            self.statusBar().showMessage("No tracks found in relation.")
             return
 
         self.map_widget.clear_alignment()
@@ -2166,7 +2168,7 @@ class App(QMainWindow):
         n = len(self._tracks)
         name = relation_info.get("name", "")
         self.statusBar().showMessage(
-            f"✓ Loaded '{name}' — {n} track{'s' if n != 1 else ''} drawn on map. "
+            f"Loaded '{name}' — {n} track{'s' if n != 1 else ''} drawn on map. "
             "Select tracks and click Next."
         )
         self._goto_step(S_SELECT)
@@ -2289,7 +2291,7 @@ class App(QMainWindow):
         n_arc    = sum(1 for s in segments if s.get("type") == "Arc")
         n_spiral = sum(1 for s in segments if s.get("type") == "Spiral")
         print(f"[App] candidate '{getattr(candidate, 'label', '?')}' selected: "
-              f"{len(segments)} segments ({n_line} Lines, {n_arc} Arcs, {n_spiral} Spirals); "
+              f"{len(segments)} segments ({n_line} straights, {n_arc} circular curves, {n_spiral} transition curves); "
               f"merged_pts={len(merged) if merged else 0}")
         if segments:
             self.map_widget.show_alignment_segmented(segments)
@@ -2305,9 +2307,8 @@ class App(QMainWindow):
         self._update_metrics_chip()
 
         self.statusBar().showMessage(
-            f"Candidate '{getattr(candidate, 'label', '')}' selected — "
-            f"{n_line} Lines · {n_arc} Arcs · {n_spiral} Spirals shown. "
-            "Hover any segment for parameters."
+            f"{n_line} straights, {n_arc} circular curves and "
+            f"{n_spiral} transition curves. Point at one to see its values."
         )
         self._goto_step(S_DESIGN)
 
@@ -2341,7 +2342,8 @@ class App(QMainWindow):
                     getattr(self._pi_model, "last_stats", {}) or {}, self._elements)
             xy_ref = getattr(self._pi_model, "xy_ref", None)
             n_points = len(xy_ref) if xy_ref is not None else 0
-            chip.set_metrics(metrics, n_points=n_points, level=self._level)
+            chip.set_metrics(metrics, n_points=n_points, level=self._level,
+                             limit=float(self._settings.get("max_deviation", 1.0) or 1.0))
         elif self._elements and self._level1_metrics is not None:
             chip.set_metrics(self._level1_metrics, level=self._level)
         else:
@@ -2402,7 +2404,7 @@ class App(QMainWindow):
             # fresh-wizard path which draws a pre-baked payload instead —
             # so a real failure here needs to be visible, not swallowed.
             self.log_panel.log(
-                f"⚠ Map: per-element sampling failed ({exc}) — falling back "
+                f"Map: per-element sampling failed ({exc}) — falling back "
                 "to a plain merged redraw (no hover/click on the map until "
                 "the next successful refresh).", "warn")
             return None
@@ -2482,7 +2484,7 @@ class App(QMainWindow):
                 self.map_widget.show_alignment(
                     [[[lat, lon] for lat, lon in geo_latlon]], style="degraded")
         except Exception as exc:
-            self.statusBar().showMessage(f"⚠ Map update failed: {exc}")
+            self.statusBar().showMessage(f"Map update failed: {exc}")
 
     def _show_pi_overlay(self, pi_model, moved_only: int | None = None,
                          tangents_only: bool = False):
@@ -2553,7 +2555,7 @@ class App(QMainWindow):
 
             self.map_widget.show_pi_overlay(payload)
         except Exception as exc:
-            self.statusBar().showMessage(f"⚠ PI overlay failed: {exc}")
+            self.statusBar().showMessage(f"PI overlay failed: {exc}")
 
     def _on_elements_rebuilt(self, elements: list, metrics: dict,
                              splice: dict | None = None):
@@ -2575,9 +2577,9 @@ class App(QMainWindow):
         self._update_metrics_chip(metrics)
         n_spirals = sum(1 for e in elements if e.get("type") == "Spiral")
         msg = (f"Alignment rebuilt — {len(elements)} elements "
-               f"({n_spirals} spiral{'s' if n_spirals != 1 else ''}), "
-               f"max dev {metrics.get('max_deviation', 0.0):.2f} m, "
-               f"C1 {metrics.get('max_heading_jump_deg', 0.0):.3f}°")
+               f"({n_spirals} transition curve{'s' if n_spirals != 1 else ''}), "
+               f"largest deviation {nf.number(metrics.get('max_deviation', 0.0), 2)} m, "
+               f"largest kink {nf.number(metrics.get('max_heading_jump_deg', 0.0), 3)}°")
         self.statusBar().showMessage(msg)
         self.log_panel.log(msg, "ok")
         # Geometry notes from the rebuild (radius clamps, skipped curves, …)
@@ -2586,7 +2588,8 @@ class App(QMainWindow):
         new_notes, self._pi_log_replayed = _replay_tail(
             getattr(model, "log", None) or [], self._pi_log_replayed)
         for note in new_notes:
-            self.log_panel.log(note, "warn" if note.startswith("⚠") else "info")
+            self.log_panel.log(note.removeprefix("⚠ "),
+                               "warn" if note.startswith("⚠") else "info")
         # The route statistics' C1 number should read ~0.000° (the solver
         # builds elements exactly C1 by construction) — a non-empty report
         # here means a genuine continuity break, not the old small-angle
@@ -2595,10 +2598,10 @@ class App(QMainWindow):
         if junctions:
             worst = max(junctions, key=lambda j: j["jump_deg"])
             self.log_panel.log(
-                f"⚠ C1 continuity break at {len(junctions)} junction"
-                f"{'s' if len(junctions) != 1 else ''} — worst "
-                f"{worst['jump_deg']:.3f}° between {worst['a_type']} "
-                f"{worst.get('a_id') or '?'} and {worst['b_type']} "
+                f"Kink at {len(junctions)} joint"
+                f"{'s' if len(junctions) != 1 else ''}, largest "
+                f"{nf.number(worst['jump_deg'], 3)}° between {palette.kind_name(worst['a_type'])} "
+                f"{worst.get('a_id') or '?'} and {palette.kind_name(worst['b_type'])} "
                 f"{worst.get('b_id') or '?'}.", "warn")
 
     def _on_element_rows_selected(self, element_ids: list, pan: bool = True):
@@ -2766,7 +2769,7 @@ class App(QMainWindow):
         self._refresh_nav()
         self.statusBar().showMessage(
             f"Alignment now has {len(self._elements)} elements "
-            f"(max dev {metrics.get('max_deviation', 0.0):.2f} m).")
+            f"(largest deviation {nf.number(metrics.get('max_deviation', 0.0), 2)} m).")
 
     # ------------------------------------------------------------------
     # Stations done → go to Cross-section
@@ -2792,7 +2795,7 @@ class App(QMainWindow):
         self._stale.discard(S_CROSSSEC)
         self.statusBar().showMessage(
             f"{len(stations)} station(s) recorded. Run cross-section "
-            "analysis or skip to the vertical profile."
+            "analysis or skip to the vertical alignment."
         )
         self._goto_step(S_CROSSSEC)
 
@@ -2807,9 +2810,9 @@ class App(QMainWindow):
         n = len(results)
         msg = (
             f"Cross-section: {n} stations analysed. Now build the "
-            "vertical profile."
+            "vertical alignment."
             if n else
-            "Skipped cross-section analysis. Now build the vertical profile."
+            "Skipped cross-section analysis. Now build the vertical alignment."
         )
         self.statusBar().showMessage(msg)
         self._goto_step(S_VERTICAL)
@@ -2853,8 +2856,8 @@ class App(QMainWindow):
         self._set_dirty(True)
         st = getattr(profile, "stats", None) or {}
         self.statusBar().showMessage(
-            f"Vertical profile confirmed: {st.get('n_pvi', 0)} PVIs, "
-            f"max gradient {st.get('max_grade_pm', 0.0):.2f} ‰. "
+            f"Vertical alignment confirmed: {st.get('n_pvi', 0)} PVIs, "
+            f"max gradient {nf.number(st.get('max_grade_pm', 0.0), 2)} ‰. "
             "Choose a file and export.")
         self._goto_step(S_EXPORT)
 
@@ -2869,7 +2872,7 @@ class App(QMainWindow):
     def _on_export_finished(self, filepath: str, work_epsg: int):
         # alignment_ready signal from step6 already triggered map display
         self.statusBar().showMessage(
-            f"✓ Export complete (EPSG:{work_epsg}) — alignment shown on map. {filepath}"
+            f"Export complete (EPSG:{work_epsg}) — alignment shown on map. {filepath}"
         )
 
     # ------------------------------------------------------------------
@@ -2905,5 +2908,5 @@ class App(QMainWindow):
         self._update_metrics_chip()
         self._goto_step(S_FIND)
         self.statusBar().showMessage(
-            "Ready. Search for a new railway or use 'Lines in View'."
+            "Ready. Search for a new railway or use 'In view'."
         )
