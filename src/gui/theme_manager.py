@@ -191,6 +191,11 @@ QLabel[role="note"], QToolButton {{
 QTabBar::tab {{
     padding: 6px 12px 4px;
 }}
+QTabBar::tab:selected:focus {{
+    border: 2px solid {accent};
+    border-bottom: 3px solid {accent};
+    padding: 4px 10px;
+}}
 QPushButton {{
     padding: 4px 10px;
 }}
@@ -250,6 +255,9 @@ QScrollArea, QScrollArea > QWidget > QWidget {{
 }}
 #ribbonBar QTabBar::tab {{
     padding: 11px 11px 9px;
+}}
+#ribbonBar QTabBar::tab:selected:focus {{
+    padding: 9px;
 }}
 #ribbonRow {{
     background: {tokens['sunken']};
