@@ -332,6 +332,6 @@ class TestWorkflowResults:
         assert App._step_results(fake)[app_module.S_STATIONS][0] == STATE_WAITING
 
     def test_a_calculated_profile_is_done(self):
-        fake = _fake(_profile=SimpleNamespace(pvis=[1, 2, 3]))
+        fake = _fake(_profile=SimpleNamespace(pvis=[1, 2, 3], stats={"n_pvi": 2}))
         state, text = App._step_results(fake)[app_module.S_VERTICAL]
-        assert state == STATE_DONE and text == "3 vertices"
+        assert state == STATE_DONE and text == "2 PVIs"

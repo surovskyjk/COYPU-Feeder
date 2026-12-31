@@ -1709,7 +1709,7 @@ class App(QMainWindow):
             tr("or zoom the map and use 'In view'."),
         ]),
         S_SELECT: (tr("Step 2 — Select section"), [
-            tr("Tick the tracks that belong to your section;"),
+            tr("Select the tracks that belong to your section;"),
             tr("click a row to highlight it on the map."),
         ]),
         S_CONFIG: (tr("Step 3 — Settings"), [
@@ -2062,7 +2062,9 @@ class App(QMainWindow):
             r[S_CROSSSEC] = (done, nf.count(self._n_cross_sections, "section", "sections"))
         pvis = getattr(self._profile, "pvis", None)
         if pvis:
-            r[S_VERTICAL] = (done, nf.count(len(pvis), "vertex", "vertices"))
+            # pvis also holds the vertical curves, one beside each inner PVI
+            n = (getattr(self._profile, "stats", None) or {}).get("n_pvi", 0)
+            r[S_VERTICAL] = (done, nf.count(n, "PVI", "PVIs"))
         if self._export_path:
             import os
             r[S_EXPORT] = (done, os.path.basename(self._export_path))
@@ -3030,6 +3032,7 @@ class App(QMainWindow):
         self._stale.add(S_EXPORT)
         self._outdated.add(S_EXPORT)
         self._set_dirty(True)
+        self._refresh_nav()      # the workflow says how many PVIs there are
 
     def _on_profile_confirmed(self, profile):
         self._profile = profile

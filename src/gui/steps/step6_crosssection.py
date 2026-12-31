@@ -84,7 +84,7 @@ class Step6CrossSection(ThemedPanel, QWidget):
         )
         self._elev_source_combo = _labeled_combo(
             pg, tr("Elevation source:"),
-            [tr("ČÚZK DMR 5G (CZ, ~0.2 m)"), tr("OpenTopoData (~25–30 m)")],
+            [tr("ČÚZK DMR 5G (~0.2 m)"), tr("OpenTopoData (~25–30 m)")],
             tr("Source for terrain elevation at each station and offset point.\n"
                "ČÚZK DMR 5G: Czech national lidar terrain model, © ČÚZK – on-line.\n"
                "Falls back to OpenTopoData for any point outside its coverage."),

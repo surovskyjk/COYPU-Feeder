@@ -259,7 +259,7 @@ class Step4Candidates(ThemedPanel, QWidget):
             "Exact but not a design alignment (it has kinks).")),
         ("level2", tr("Level 2 — Straights and circular curves"),
          tr("Tangent polygon from the OSM line; a circular curve tangent "
-            "to both tangents at every PI. No kinks.")),
+            "to both tangents at every vertex. No kinks.")),
         ("level3", tr("Level 3 — With transition curves"),
          tr("As Level 2, plus transition curves (clothoids) at every curve. "
             "No kinks and no jumps in the radius.")),

@@ -53,7 +53,7 @@ COL_START, COL_END, COL_LABEL, COL_DEL = range(4)
 RECOMPUTE_DEBOUNCE_MS = 120
 
 _SOURCE_ITEMS = [
-    tr("ČÚZK DMR 5G (CZ, ~0.2 m)"),
+    tr("ČÚZK DMR 5G (~0.2 m)"),
     tr("OpenTopoData (~25–30 m)"),
 ]
 _SOURCE_KEYS = ["cuzk_dmr5g", "opentopodata"]

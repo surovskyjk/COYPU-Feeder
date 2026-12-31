@@ -157,7 +157,7 @@ class Step3Configure(QWidget):
         ef.addRow(tr("Vertical curve length:"), self._vc_spin)
 
         self._elev_source_combo = sk.shrinkable(QComboBox())
-        self._elev_source_combo.addItem(tr("ČÚZK DMR 5G (CZ, ~0.2 m)"))
+        self._elev_source_combo.addItem(tr("ČÚZK DMR 5G (~0.2 m)"))
         self._elev_source_combo.addItem(tr("OpenTopoData (~25–30 m)"))
         self._elev_source_combo.setCurrentIndex(0)
         self._elev_source_combo.setToolTip(
