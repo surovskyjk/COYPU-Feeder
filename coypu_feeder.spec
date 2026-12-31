@@ -21,6 +21,8 @@ datas = [
     # Values, font, icons and logo of the COYPU UI manual (gui/design_look.py)
     *[(str(src_dir / "coypu_ui" / folder), f"coypu_ui/{folder}")
       for folder in ("fonts", "icons", "logo", "qt")],
+    # Words of the interface (i18n.py)
+    (str(src_dir / "translations" / "de.json"),      "translations"),
     # Curated railway lines database
     (str(src_dir / "data" / "suggested_lines.py"),   "data"),
     # Offline snapshot of the Czech railway line list (relation 2332889)
@@ -78,6 +80,7 @@ hidden_imports = [
     "gui.metrics_chip",
     "gui.progress_util",
     "gui.scroll_row",
+    "i18n",
     "gui.states",
     "gui.window",
     "gui.ribbon",

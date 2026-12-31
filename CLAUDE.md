@@ -89,6 +89,13 @@ When touching geometry code, prove behavior preservation: fingerprint every elem
 - Shown numbers and chainages go through `gui/number_format.py`, number fields are its `DecimalSpinBox`. Files and exports never do. Words follow `docs/language.md` of the manual: straight, circular curve, transition curve, chainage, vertical alignment. The model keeps its own names (`Line`, `Arc`, `Spiral`); `palette.kind_name()` translates them.
 - `docs/look/README.md` holds the approved main screen, the list of commands and the gaps found in the manual.
 
+### Languages
+
+- Every text people read goes through `tr("English text {0}", value)` from `src/i18n.py`. The English text is the key, the German one is in `src/translations/de.json`. `tests/test_i18n.py` fails when one is missing, left over or holds other values.
+- Never pass an f-string to `tr`, and use `nf.count(n, "track", "tracks")` for a number with its noun. Texts of `map.html` go through its own `T("…")`; the app hands it the table.
+- Constants of a module are translated when it is imported, so `main.py` sets the language before it imports the GUI, and a change needs a restart.
+- Texts written into LandXML, CSV and `.coypuf` are never translated. Terms to check with a German speaker: `docs/look/german-terms.md`.
+
 ### Data sources
 
 - Overpass API with OSM API fallback (`src/osm/query.py`). Overpass **rejects the default python-requests User-Agent with 406** — all HTTP goes through the shared `_http()` session carrying `HTTP_HEADERS`. Overpass mirrors are frequently down or queue requests for 20–30 s under weekday load; keep the fallback path working:

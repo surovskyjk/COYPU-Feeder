@@ -9,6 +9,8 @@ next edit, a failure stays until the same thing succeeds or it is closed.
 
 from __future__ import annotations
 
+import errno
+
 from PySide6.QtCore import QEvent, QObject, QSize, Qt
 from PySide6.QtWidgets import (
     QAbstractItemView, QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
@@ -16,20 +18,32 @@ from PySide6.QtWidgets import (
 )
 
 from gui import icons
+from i18n import tr
 
 HINT = "hint"
 OUTDATED = "heights"      # the terrain belongs to another alignment
 # level → sign, colour of the sign, spoken word
 LEVELS = {
-    "warning":  ("warning", "warning", "Warning"),
-    "error":    ("error", "error", "Error"),
-    "outdated": ("outdated", "inkSoft", "Out of date"),
+    "warning":  ("warning", "warning", tr("Warning")),
+    "error":    ("error", "error", tr("Error")),
+    "outdated": ("outdated", "inkSoft", tr("Out of date")),
+}
+
+
+# The system answers in English, so the usual reasons have words of their own
+_SYSTEM_REASONS = {
+    errno.EACCES: tr("The file is open in another program or you may not write there."),
+    errno.EPERM: tr("The file is open in another program or you may not write there."),
+    errno.ENOENT: tr("The folder or the file does not exist."),
+    errno.ENOSPC: tr("The disk is full."),
 }
 
 
 def reason(exc: BaseException) -> str:
     """Why something failed, as a sentence and without the number the system
     gives to it."""
+    if isinstance(exc, OSError) and exc.errno in _SYSTEM_REASONS:
+        return _SYSTEM_REASONS[exc.errno]
     text = (getattr(exc, "strerror", None) or str(exc) or type(exc).__name__).strip()
     return text if text.endswith((".", "!", "?")) else text + "."
 
@@ -70,8 +84,8 @@ class MessageRow(QFrame):
             row.addWidget(self.action)
         self.close_button = QToolButton()
         self.close_button.setAutoRaise(True)
-        self.close_button.setToolTip("Close the message")
-        self.close_button.setAccessibleName("Close the message")
+        self.close_button.setToolTip(tr("Close the message"))
+        self.close_button.setAccessibleName(tr("Close the message"))
         row.addWidget(self.close_button)
         self.retheme()
 

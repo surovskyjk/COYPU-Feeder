@@ -84,7 +84,7 @@ class TestRulesInTheStep:
         t = w._table
         assert [t.horizontalHeaderItem(i).text() for i in range(t.columnCount())] == COLS
         assert t.rowCount() == 4
-        assert t.item(1, COL_POP).text() == "5 000"
+        assert t.item(1, COL_POP).text() == "5,000"
         assert t.item(3, COL_POP).text() == ""
         assert t.item(1, COL_SP).checkState() == Qt.CheckState.Checked
         assert t.item(2, COL_SP).checkState() == Qt.CheckState.Unchecked

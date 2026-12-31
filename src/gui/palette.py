@@ -15,6 +15,7 @@ says which ground is under the lines (``set_map_ground``).
 from __future__ import annotations
 
 from gui import design_look
+from i18n import tr
 
 # Position in the chart colours and line width for every element type. The
 # width tells the types apart where the colours do not (black and white).
@@ -132,14 +133,14 @@ def osm_reference_default() -> str:
 
 def kind_name(kind: str) -> str:
     """The word people see for an element type of the model."""
-    return {"Line": "Straight", "Arc": "Circular curve",
-            "Spiral": "Transition curve"}.get(kind, kind)
+    return {"Line": tr("Straight"), "Arc": tr("Circular curve"),
+            "Spiral": tr("Transition curve")}.get(kind, kind)
 
 
 def element_name(el: dict) -> str:
     """The word people see for one element, a curve with its direction."""
     if el.get("type") == "Arc":
-        return "Right-hand curve" if el.get("rot") == "cw" else "Left-hand curve"
+        return tr("Right-hand curve") if el.get("rot") == "cw" else tr("Left-hand curve")
     return kind_name(el.get("type", "?"))
 
 
@@ -148,12 +149,12 @@ def legend_entries() -> list[dict]:
     return [{"label": kind_name(kind), "color": element_color(kind)}
             for kind in ("Line", "Arc", "Spiral")] + [
         _reference_entry(),
-        {"label": "Vertex (PI)", "color": map_colors()["piBorder"],
+        {"label": tr("Vertex (PI)"), "color": map_colors()["piBorder"],
          "shape": "diamond"}]
 
 
 def _reference_entry() -> dict:
-    return {"label": "OSM track", "color": map_colors()["osmReference"],
+    return {"label": tr("OSM track"), "color": map_colors()["osmReference"],
             "dashed": True}
 
 
@@ -203,9 +204,9 @@ def _rgb(hex_color: str) -> tuple:
 def deviation_legend_entries() -> list[dict]:
     """Legend while the map is coloured by deviation."""
     return [
-        {"label": "Within the limit",  "color": _PALE},
-        {"label": "Close to the limit", "color": _DARK},
-        {"label": "At or over the limit",     "color": _LIMIT},
+        {"label": tr("Within the limit"),  "color": _PALE},
+        {"label": tr("Close to the limit"), "color": _DARK},
+        {"label": tr("At or over the limit"),     "color": _LIMIT},
         _reference_entry(),
     ]
 

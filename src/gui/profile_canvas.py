@@ -27,6 +27,7 @@ from PySide6.QtWidgets import QSizePolicy, QWidget
 from gui import number_format as nf
 from gui.style_kit import ThemedPanel
 from gui.theme import current_tokens
+from i18n import tr
 
 # Plot margins: the left gutter holds elevation labels, the bottom one holds
 # chainage labels.
@@ -230,7 +231,7 @@ class ProfileCanvas(ThemedPanel, QWidget):
     def _draw_placeholder(self, painter: QPainter, t: dict):
         painter.setPen(QPen(QColor(t["inkSoft"])))
         painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter,
-                         "No terrain samples yet — run “Sample terrain”.")
+                         tr("No terrain samples yet — run “Sample terrain”."))
 
     def _draw_grid(self, painter, t, rect, s0, s1, z0, z1, sx, sy):
         grid_pen = QPen(QColor(t["gridMajor"]), 1)
@@ -362,10 +363,10 @@ class ProfileCanvas(ThemedPanel, QWidget):
         if len(z_raw) == len(s):
             v = float(np.interp(sv, s, np.nan_to_num(z_raw, nan=np.nan)))
             if np.isfinite(v):
-                parts.append(f"terrain {nf.number(v, 1)} m")
+                parts.append(tr("terrain {0} m", nf.number(v, 1)))
         z_des = np.asarray(getattr(p, "z_design", ()), dtype=float)
         if len(z_des) == len(s):
-            parts.append(f"design {nf.number(float(np.interp(sv, s, z_des)), 1)} m")
+            parts.append(tr("design {0} m", nf.number(float(np.interp(sv, s, z_des)), 1)))
             g = self._grade_at(sv)
             if g is not None:
                 parts.append(f"{nf.number(g, 1, True)} ‰")

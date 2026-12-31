@@ -13,6 +13,7 @@ from PySide6.QtGui import QKeySequence, QShortcut, QStandardItem, QStandardItemM
 from PySide6.QtWidgets import QCompleter, QLineEdit
 
 from gui import number_format as nf
+from i18n import tr
 
 
 class CommandField(QLineEdit):
@@ -21,8 +22,8 @@ class CommandField(QLineEdit):
 
     def __init__(self, window, parent=None):
         super().__init__(parent)
-        self.setPlaceholderText("Command, station or km (Ctrl K)")
-        self.setAccessibleName("Command, station or km")
+        self.setPlaceholderText(tr("Command, station or km (Ctrl K)"))
+        self.setAccessibleName(tr("Command, station or km"))
         self.setClearButtonEnabled(True)
         # Returns [(text, callable)], asked for each time the field is entered,
         # because commands turn on and off and stations change.

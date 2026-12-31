@@ -16,15 +16,18 @@ import http.server
 import json
 import posixpath
 import os
+import re
 import socket
 import threading
 from collections import deque
+from pathlib import Path
 from urllib.parse import quote
 
+from i18n import tr
 from PySide6.QtCore import QObject, Signal, Slot, QUrl, QTimer, Qt
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWebEngineCore import QWebEnginePage
+from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineScript
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout,
     QComboBox, QCheckBox, QSizePolicy, QSlider,
@@ -100,7 +103,7 @@ TILE_PROVIDERS = [
 # Default provider index
 _DEFAULT_PROVIDER = 0   # OpenStreetMap
 
-_CARTO_NEEDS_KEY_TIP = ("Needs a CARTO API key. Add one in Settings, Preferences, Base map.")
+_CARTO_NEEDS_KEY_TIP = (tr("Needs a CARTO API key. Add one in Settings, Preferences, Base map."))
 
 
 def tile_url(provider: dict, carto_key: str = "") -> str:
@@ -113,6 +116,17 @@ def tile_url(provider: dict, carto_key: str = "") -> str:
     return url
 
 from gui import design_look, palette   # noqa: E402
+from gui import number_format as nf    # noqa: E402
+
+_PAGE_WORD = re.compile(r"""\bT\((["'])(.+?)\1\)""")
+
+
+def page_texts() -> dict[str, str]:
+    """The words of map.html, marked there with T(...), in the language."""
+    page = Path(__file__).with_name("static") / "map.html"
+    return {word: tr(word) for _, word
+            in _PAGE_WORD.findall(page.read_text(encoding="utf-8"))}
+
 
 
 # ---------------------------------------------------------------------------
@@ -165,7 +179,7 @@ class DebugPage(QWebEnginePage):
         message = basemap_key.redactKey(message)
         print(f"[MapJS {names.get(level,'LOG')}] {message}  (line {line_number})")
         if level == ERROR:
-            self.js_error.emit(f"Map JS error: {message}")
+            self.js_error.emit(tr("Map error: {0}", message))
 
 
 # ---------------------------------------------------------------------------
@@ -298,7 +312,7 @@ class MapWidget(QWidget):
         for p in TILE_PROVIDERS:
             self._provider_combo.addItem(p["label"])
         self._provider_combo.setCurrentIndex(_DEFAULT_PROVIDER)
-        self._provider_combo.setToolTip("Choose base map tile provider")
+        self._provider_combo.setToolTip(tr("Choose base map tile provider"))
         self._provider_combo.currentIndexChanged.connect(self._on_provider_changed)
         # `activated` only fires for USER selections (not programmatic
         # setCurrentIndex) — once the user picks a provider, theme switches
@@ -308,19 +322,19 @@ class MapWidget(QWidget):
         self._provider_combo.setFixedWidth(160)
         self._apply_carto_availability()
 
-        self._rail_chk = QCheckBox("Railway overlay", self)
+        self._rail_chk = QCheckBox(tr("Railway overlay"), self)
         self._rail_chk.hide()
         self._rail_chk.setChecked(True)
-        self._rail_chk.setToolTip("Show OpenRailwayMap overlay on top of base tiles")
+        self._rail_chk.setToolTip(tr("Show OpenRailwayMap overlay on top of base tiles"))
         self._rail_chk.toggled.connect(self._on_rail_overlay_toggled)
 
-        self._cadastre_chk = QCheckBox("Land register overlay", self)
+        self._cadastre_chk = QCheckBox(tr("Land register overlay"), self)
         self._cadastre_chk.hide()
         self._cadastre_chk.setChecked(False)
         self._cadastre_chk.setToolTip(
-            "Cadastral parcel/building outlines — © ČÚZK – on-line.\n"
-            "For orientation only; not a legally binding land-register extract.\n"
-            "Only renders when zoomed in close (parcels don't draw at low zoom)."
+            tr("Cadastral parcel/building outlines — © ČÚZK – on-line.\n"
+               "For orientation only; not a legally binding land-register extract.\n"
+               "Only renders when zoomed in close (parcels don't draw at low zoom).")
         )
         self._cadastre_chk.toggled.connect(self._on_cadastre_overlay_toggled)
 
@@ -329,7 +343,7 @@ class MapWidget(QWidget):
         self._cadastre_opacity_slider.setValue(60)
         self._cadastre_opacity_slider.setMinimumWidth(140)
         self._cadastre_opacity_slider.setEnabled(False)
-        self._cadastre_opacity_slider.setToolTip("Land register overlay opacity")
+        self._cadastre_opacity_slider.setToolTip(tr("Land register overlay opacity"))
         self._cadastre_opacity_slider.valueChanged.connect(self._on_cadastre_opacity_changed)
 
         # ── Web view ──────────────────────────────────────────────────
@@ -367,6 +381,15 @@ class MapWidget(QWidget):
         # here (an earlier embedded-HTML write-out silently reverted every
         # map feature on each launch).
         static_dir = os.path.join(os.path.dirname(__file__), "static")
+
+        # The words of the page have to be there before it runs
+        words = QWebEngineScript()
+        words.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation)
+        words.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld)
+        words.setSourceCode(
+            f"window.TEXTS = {json.dumps(page_texts())};"
+            f"window.LOCALE = {json.dumps(nf.qtLocaleName().replace('_', '-'))};")
+        self._view.page().scripts().insert(words)
 
         self._server_port = _start_static_server(static_dir)
         self._view.setUrl(QUrl(f"http://127.0.0.1:{self._server_port}/map.html"))

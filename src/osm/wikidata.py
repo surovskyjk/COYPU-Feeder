@@ -20,6 +20,7 @@ from typing import Callable, Optional
 import requests
 
 from osm.query import CONNECT_TIMEOUT, _http
+from i18n import tr
 
 WIKIDATA_API     = "https://www.wikidata.org/w/api.php"
 WIKIDATA_TIMEOUT = (CONNECT_TIMEOUT, 20)
@@ -84,7 +85,7 @@ def fetch_populations(
     if not wanted:
         return {}, 0
     if progress_cb:
-        progress_cb(f"Reading {len(wanted)} population(s) from Wikidata…")
+        progress_cb(tr("Reading {0} population(s) from Wikidata…", len(wanted)))
     offline = threading.Event()
 
     def one(qid: str):

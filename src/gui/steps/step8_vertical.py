@@ -42,8 +42,9 @@ from gui.steps._widgets import (
     step_footer, step_form,
 )
 from geometry import profile as vprof
+from i18n import tr
 
-COLS = ["Start [km]", "End [km]", "Label", ""]
+COLS = [tr("Start [km]"), tr("End [km]"), tr("Label"), ""]
 COL_START, COL_END, COL_LABEL, COL_DEL = range(4)
 
 # The smoothing pipeline is pure numpy over a few thousand points, so a slider
@@ -52,14 +53,14 @@ COL_START, COL_END, COL_LABEL, COL_DEL = range(4)
 RECOMPUTE_DEBOUNCE_MS = 120
 
 _SOURCE_ITEMS = [
-    "ČÚZK DMR 5G (CZ, ~0.2 m accuracy)",
-    "OpenTopoData (EU-DEM/SRTM, ~25–30 m)",
+    tr("ČÚZK DMR 5G (CZ, ~0.2 m)"),
+    tr("OpenTopoData (~25–30 m)"),
 ]
 _SOURCE_KEYS = ["cuzk_dmr5g", "opentopodata"]
 
 _METHOD_ITEMS = [
-    "Gradient limit",
-    "Moving window",
+    tr("Gradient limit"),
+    tr("Moving window"),
 ]
 _METHOD_KEYS = [vprof.METHOD_GRADIENT, vprof.METHOD_WINDOW]
 
@@ -107,9 +108,9 @@ class Step8Vertical(ThemedPanel, QWidget):
 
     def _build(self):
         root = step_form(
-            self, "Vertical alignment",
-            "Smooths the measured terrain into straight gradients that never "
-            "exceed the limit, with vertical curves between them.")
+            self, tr("Vertical alignment"),
+            tr("Smooths the measured terrain into straight gradients that never "
+               "exceed the limit, with vertical curves between them."))
 
         root.addWidget(self._build_sampling_box())
         root.addWidget(self._build_smoothing_box())
@@ -119,32 +120,32 @@ class Step8Vertical(ThemedPanel, QWidget):
         self._build_footer()
 
     def _build_sampling_box(self) -> QGroupBox:
-        box = QGroupBox("Terrain sampling")
+        box = QGroupBox(tr("Terrain sampling"))
         g = QVBoxLayout(box)
         g.setSpacing(6)
 
         self._source_combo = _labeled_combo(
-            g, "Elevation source:", _SOURCE_ITEMS,
-            "Source for terrain elevation along the fitted axis.\n"
-            "ČÚZK DMR 5G: Czech national lidar terrain model, © ČÚZK – on-line.\n"
-            "Falls back to OpenTopoData outside its coverage.",
+            g, tr("Elevation source:"), _SOURCE_ITEMS,
+            tr("Source for terrain elevation along the fitted axis.\n"
+               "ČÚZK DMR 5G: Czech national lidar terrain model, © ČÚZK – on-line.\n"
+               "Falls back to OpenTopoData outside its coverage."),
         )
         self._interval_spin = _labeled_spin(
-            g, "Sample interval:", 5.0, 200.0,
+            g, tr("Sample interval:"), 5.0, 200.0,
             vprof.DEFAULT_SAMPLE_INTERVAL, " m",
-            "Distance between DEM samples along the alignment.\n"
-            "Smaller is more faithful but means proportionally more queries.",
+            tr("Distance between DEM samples along the alignment.\n"
+               "Smaller is more faithful but means proportionally more queries."),
         )
 
         row = QHBoxLayout()
         row.setSpacing(6)
-        self._sample_btn = QPushButton("Sample terrain")
+        self._sample_btn = QPushButton(tr("Sample terrain"))
         sk.set_icon(self._sample_btn, "run")
         self._sample_btn.clicked.connect(self._start_sampling)
         row.addWidget(self._sample_btn)
         g.addLayout(row)
 
-        self._status_lbl = QLabel("Sample terrain to begin.")
+        self._status_lbl = QLabel(tr("Sample terrain to begin."))
         self._status_lbl.setWordWrap(True)
         self.themed(self._status_lbl, sk.muted_label)
         g.addWidget(self._status_lbl)
@@ -158,52 +159,52 @@ class Step8Vertical(ThemedPanel, QWidget):
         return box
 
     def _build_smoothing_box(self) -> QGroupBox:
-        box = QGroupBox("Smoothing")
+        box = QGroupBox(tr("Smoothing"))
         g = QVBoxLayout(box)
         g.setSpacing(6)
 
         self._method_combo = _labeled_combo(
-            g, "Algorithm:", _METHOD_ITEMS,
-            "Gradient limit: simplify straight to PVIs.\n"
-            "Moving window: filter DEM micro-spikes first, then simplify.\n"
-            "Both then enforce the gradient limit below.",
+            g, tr("Algorithm:"), _METHOD_ITEMS,
+            tr("Gradient limit: simplify straight to PVIs.\n"
+               "Moving window: filter DEM micro-spikes first, then simplify.\n"
+               "Both then enforce the gradient limit below."),
         )
         self._method_combo.currentIndexChanged.connect(self._on_method_changed)
 
         self._grade_spin = _labeled_spin(
-            g, "Largest gradient:", 0.5, vprof.MAX_GRADE_PM_LIMIT,
+            g, tr("Largest gradient:"), 0.5, vprof.MAX_GRADE_PM_LIMIT,
             vprof.DEFAULT_MAX_GRADE_PM, " ‰",
-            "Hard limit on |dz/ds|. Where the terrain is steeper the design\n"
-            "profile deviates into cut/fill rather than exceeding the limit.",
+            tr("Hard limit on |dz/ds|. Where the terrain is steeper the design\n"
+               "profile deviates into cut/fill rather than exceeding the limit."),
             decimals=1, step=0.5,
         )
         self._tol_spin = _labeled_spin(
-            g, "Δz tolerance:", 0.05, 5.0, vprof.DEFAULT_Z_TOL, " m",
-            "Simplification tolerance: the design profile stays within this\n"
-            "vertical distance of the terrain before the gradient clamp.\n"
-            "Larger means fewer PVIs.",
+            g, tr("Δz tolerance:"), 0.05, 5.0, vprof.DEFAULT_Z_TOL, " m",
+            tr("Simplification tolerance: the design profile stays within this\n"
+               "vertical distance of the terrain before the gradient clamp.\n"
+               "Larger means fewer PVIs."),
             decimals=2, step=0.05,
         )
         self._window_spin = _labeled_spin(
-            g, "Window:", vprof.WINDOW_M_RANGE[0], vprof.WINDOW_M_RANGE[1],
+            g, tr("Window:"), vprof.WINDOW_M_RANGE[0], vprof.WINDOW_M_RANGE[1],
             vprof.DEFAULT_WINDOW_M, " m",
-            "Filter window length. Longer means smoother, less terrain detail.",
+            tr("Filter window length. Longer means smoother, less terrain detail."),
             decimals=0, step=10.0,
         )
         self._order_spin = _labeled_int_spin(
-            g, "Polynomial order:", 0, 4, vprof.DEFAULT_POLY_ORDER, "",
-            "0 = plain moving average; 1–4 = Savitzky-Golay local polynomial.",
+            g, tr("Polynomial order:"), 0, 4, vprof.DEFAULT_POLY_ORDER, "",
+            tr("0 = plain moving average; 1–4 = Savitzky-Golay local polynomial."),
         )
 
         self._vc_check = _labeled_check(
-            g, "Insert vertical curves (parabola)", True,
-            "Emit a parabolic vertical curve at every interior PVI.\n"
-            "Without them the exported profile is a kinked track line.",
+            g, tr("Insert vertical curves (parabola)"), True,
+            tr("Emit a parabolic vertical curve at every interior PVI.\n"
+               "Without them the exported profile is a kinked track line."),
         )
         self._vc_spin = _labeled_spin(
-            g, "Curve length:", 20.0, 2000.0, vprof.DEFAULT_VC_LENGTH, " m",
-            "Nominal vertical-curve length; automatically shortened where the\n"
-            "neighbouring tangents are too short to hold it.",
+            g, tr("Curve length:"), 20.0, 2000.0, vprof.DEFAULT_VC_LENGTH, " m",
+            tr("Nominal vertical-curve length; automatically shortened where the\n"
+               "neighbouring tangents are too short to hold it."),
             decimals=0, step=10.0,
         )
 
@@ -216,13 +217,13 @@ class Step8Vertical(ThemedPanel, QWidget):
         return box
 
     def _build_connections_box(self) -> QGroupBox:
-        box = QGroupBox("Direct connections (tunnels / bridges)")
+        box = QGroupBox(tr("Direct connections (tunnels / bridges)"))
         g = QVBoxLayout(box)
         g.setSpacing(6)
 
         hint = QLabel(
-            "Terrain inside a range is replaced by a straight line between "
-            "its boundary elevations, and its ends become fixed PVIs."
+            tr("Terrain inside a range is replaced by a straight line between "
+               "its boundary elevations, and its ends become fixed PVIs.")
         )
         hint.setWordWrap(True)
         self.themed(hint, sk.muted_label)
@@ -230,18 +231,18 @@ class Step8Vertical(ThemedPanel, QWidget):
 
         row = QHBoxLayout()
         row.setSpacing(6)
-        self._add_btn = QPushButton("Add range")
+        self._add_btn = QPushButton(tr("Add range"))
         sk.set_icon(self._add_btn, "add")
         self._add_btn.setFixedHeight(28)
         self._add_btn.clicked.connect(self._on_add_range)
         row.addWidget(self._add_btn)
 
-        self._pick_btn = QPushButton("Pick on profile")
+        self._pick_btn = QPushButton(tr("Pick on profile"))
         sk.set_icon(self._pick_btn, "pin")
         self._pick_btn.setFixedHeight(28)
         self._pick_btn.setCheckable(True)
         self._pick_btn.setToolTip(
-            "Drag across the profile canvas to define a range.")
+            tr("Drag across the profile canvas to define a range."))
         self._pick_btn.toggled.connect(self._on_pick_toggled)
         row.addWidget(self._pick_btn)
         row.addStretch()
@@ -262,21 +263,21 @@ class Step8Vertical(ThemedPanel, QWidget):
         return box
 
     def _build_results_box(self) -> QGroupBox:
-        box = QGroupBox("Profile")
+        box = QGroupBox(tr("Profile"))
         g = QVBoxLayout(box)
         g.setSpacing(4)
-        self._stat_grade = _stat_row(g, "Largest gradient:")
-        self._stat_zmin  = _stat_row(g, "Lowest, highest point:")
-        self._stat_cut   = _stat_row(g, "Largest cut, fill:")
-        self._stat_pvi   = _stat_row(g, "PVIs, samples:")
+        self._stat_grade = _stat_row(g, tr("Largest gradient:"))
+        self._stat_zmin  = _stat_row(g, tr("Lowest, highest point:"))
+        self._stat_cut   = _stat_row(g, tr("Largest cut, fill:"))
+        self._stat_pvi   = _stat_row(g, tr("PVIs, samples:"))
         self._results_box = box
         box.setEnabled(False)
         return box
 
     def _build_footer(self):
-        self._back_btn = QPushButton("Back")
+        self._back_btn = QPushButton(tr("Back"))
         self._back_btn.clicked.connect(self.back_requested.emit)
-        self._confirm_btn = QPushButton("Confirm profile")
+        self._confirm_btn = QPushButton(tr("Confirm profile"))
         self._confirm_btn.setEnabled(False)
         self._confirm_btn.clicked.connect(self._on_confirm)
         step_footer(self, self._back_btn, self._confirm_btn)
@@ -333,7 +334,7 @@ class Step8Vertical(ThemedPanel, QWidget):
         self._confirm_btn.setEnabled(False)
         self._progress.hide()
         self._progress.setValue(0)
-        self._status_lbl.setText("Sample terrain to begin.")
+        self._status_lbl.setText(tr("Sample terrain to begin."))
         for lbl in (self._stat_grade, self._stat_zmin, self._stat_cut,
                     self._stat_pvi):
             lbl.setText(nf.NO_VALUE_TEXT)
@@ -427,13 +428,14 @@ class Step8Vertical(ThemedPanel, QWidget):
             return
 
         limit = float(self._grade_spin.value())
-        self._stat_grade.setText(f"{nf.number(st['max_grade_pm'], 2)} ‰  "
-                                 f"(limit {nf.number(limit, 1)} ‰)")
+        self._stat_grade.setText(tr("{0} ‰  "
+                                    "(limit {1} ‰)",
+                                    nf.number(st['max_grade_pm'], 2), nf.number(limit, 1)))
         sk.set_role(self._stat_grade,
                     "ok" if st["max_grade_pm"] <= limit + 1e-6 else "warn")
         self._stat_zmin.setText(f"{nf.number(st['z_min'], 1)} / {nf.number(st['z_max'], 1)} m")
         self._stat_cut.setText(f"{nf.number(st['max_cut'], 2)} / {nf.number(st['max_fill'], 2)} m")
-        nodata = (f"  ({st['n_nodata']} no-data)" if st["n_nodata"] else "")
+        nodata = (tr("  ({0} no-data)", st['n_nodata']) if st["n_nodata"] else "")
         self._stat_pvi.setText(f"{st['n_pvi']} / {st['n_samples']}{nodata}")
 
     # ------------------------------------------------------------------
@@ -451,10 +453,10 @@ class Step8Vertical(ThemedPanel, QWidget):
 
     def _start_sampling(self) -> None:
         if not self._elements:
-            self._status_lbl.setText("No alignment to sample along.")
+            self._status_lbl.setText(tr("No alignment to sample along."))
             return
         if self._profile is None:
-            self._status_lbl.setText("No profile bound.")
+            self._status_lbl.setText(tr("No profile bound."))
             return
 
         from gui.progress_util import ElapsedTimer
@@ -464,7 +466,7 @@ class Step8Vertical(ThemedPanel, QWidget):
         self._timerx = ElapsedTimer()
         self._set_busy(True)
         self._progress.setValue(0)
-        self._status_lbl.setText("Querying terrain elevation…")
+        self._status_lbl.setText(tr("Querying terrain elevation…"))
         settle(self, "terrain")
 
         self._worker = ProfileSampleWorker(
@@ -482,7 +484,7 @@ class Step8Vertical(ThemedPanel, QWidget):
         from gui.progress_util import format_eta
         self._progress.setValue(int(100 * done / max(total, 1)))
         self._status_lbl.setText(
-            "Querying terrain elevation… "
+            tr("Querying terrain elevation… ")
             + format_eta(self._timerx.elapsed(), done, total))
 
     def _on_sample_finished(self, s, z) -> None:
@@ -503,21 +505,21 @@ class Step8Vertical(ThemedPanel, QWidget):
 
         n_bad = int(np.count_nonzero(~np.isfinite(p.z_raw)))
         self._status_lbl.setText(
-            f"Sampled {len(p.s)} points"
-            + (f" ({n_bad} without DEM data, bridged)." if n_bad else "."))
+            tr("Sampled {0} points", len(p.s))
+            + (tr(" ({0} without DEM data, bridged).", n_bad) if n_bad else "."))
         self.log_message.emit(
-            f"Terrain sampled along the fitted alignment: {len(p.s)} points "
-            f"at {nf.number(p.sample_interval, 0)} m"
-            + (f", {n_bad} no-data." if n_bad else "."), "info")
+            tr("Terrain sampled along the fitted alignment: {0} points "
+               "at {1} m", len(p.s), nf.number(p.sample_interval, 0))
+            + (tr(", {0} no-data.", n_bad) if n_bad else "."), "info")
         self._recompute()
 
     def _on_sample_failed(self, error: str) -> None:
         self._set_busy(False)
         self._progress.hide()
-        self._status_lbl.setText("The terrain was not sampled.")
-        tell(self, "error", f"The terrain could not be sampled. {error}",
-             key="terrain", action=("Try again", self._start_sampling))
-        self.log_message.emit(f"Terrain sampling failed: {error}", "warn")
+        self._status_lbl.setText(tr("The terrain was not sampled."))
+        tell(self, "error", tr("The terrain could not be sampled. {0}", error),
+             key="terrain", action=(tr("Try again"), self._start_sampling))
+        self.log_message.emit(tr("Terrain sampling failed: {0}", error), "warn")
 
     def _check_fingerprint(self) -> None:
         """Warn when the horizontal alignment moved after the DEM query.
@@ -532,8 +534,8 @@ class Step8Vertical(ThemedPanel, QWidget):
         live = vprof.geom_fingerprint(self._elements)
         if live != tuple(p.geom_fingerprint):
             self.log_message.emit(
-                "Vertical alignment: the horizontal alignment changed after "
-                "the terrain was sampled; the existing samples were kept.",
+                tr("Vertical alignment: the horizontal alignment changed after "
+                   "the terrain was sampled; the existing samples were kept."),
                 "warn")
 
     # ------------------------------------------------------------------
@@ -562,8 +564,8 @@ class Step8Vertical(ThemedPanel, QWidget):
 
                 btn = QPushButton()
                 sk.set_icon(btn, "close")
-                btn.setToolTip("Delete this row")
-                btn.setAccessibleName("Delete this row")
+                btn.setToolTip(tr("Delete this row"))
+                btn.setAccessibleName(tr("Delete this row"))
                 btn.setFixedWidth(28)
                 sk.compact(btn)
                 btn.clicked.connect(lambda _=False, idx=i: self._on_delete(idx))
@@ -619,8 +621,8 @@ class Step8Vertical(ThemedPanel, QWidget):
         self._profile.connections.append(vprof.DirectConnection(a, b, ""))
         self._refresh_connections()
         self._status_lbl.setText(
-            "Range added — edit the km values in the table, or use "
-            "“Pick on profile”.")
+            tr("Range added — edit the km values in the table, or use "
+               "“Pick on profile”."))
 
     def _on_delete(self, idx: int) -> None:
         conns = self._connections()
@@ -634,7 +636,7 @@ class Step8Vertical(ThemedPanel, QWidget):
             self._canvas.set_pick_mode(self._pick_armed)
         self.range_pick_mode.emit(self._pick_armed)
         if on:
-            self._status_lbl.setText("Drag across the profile to set a range.")
+            self._status_lbl.setText(tr("Drag across the profile to set a range."))
 
     def _on_range_picked(self, s_start: float, s_end: float) -> None:
         if self._profile is None:
@@ -644,7 +646,7 @@ class Step8Vertical(ThemedPanel, QWidget):
         self._pick_btn.setChecked(False)
         self._refresh_connections()
         self._status_lbl.setText(
-            f"Range {nf.chainageRange(s_start / 1000.0, s_end / 1000.0)} added.")
+            tr("Range {0} added.", nf.chainageRange(s_start / 1000.0, s_end / 1000.0)))
 
     # ------------------------------------------------------------------
     # Confirm
@@ -657,7 +659,8 @@ class Step8Vertical(ThemedPanel, QWidget):
         self._recompute(emit=False)
         st = p.stats
         self.log_message.emit(
-            f"Vertical alignment confirmed: {st['n_pvi']} PVIs, max gradient "
-            f"{nf.number(st['max_grade_pm'], 2)} ‰, max cut {nf.number(st['max_cut'], 2)} m / "
-            f"fill {nf.number(st['max_fill'], 2)} m.", "info")
+            tr("Vertical alignment confirmed: {0} PVIs, max gradient "
+               "{1} ‰, max cut {2} m / "
+               "fill {3} m.",
+               st['n_pvi'], nf.number(st['max_grade_pm'], 2), nf.number(st['max_cut'], 2), nf.number(st['max_fill'], 2)), "info")
         self.profile_confirmed.emit(p)

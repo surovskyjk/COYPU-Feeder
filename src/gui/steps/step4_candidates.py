@@ -34,6 +34,7 @@ from gui.steps._widgets import step_footer, step_form
 from gui.states import settle, tell
 from gui.style_kit import ThemedPanel
 from gui.palette import level_color
+from i18n import tr
 
 
 # ---------------------------------------------------------------------------
@@ -99,14 +100,14 @@ class CandidateCard(ThemedPanel, QGroupBox):
         gform.setSpacing(2)
 
         dev_row = QHBoxLayout()
-        dev_row.addWidget(QLabel("Largest deviation:"))
+        dev_row.addWidget(QLabel(tr("Largest deviation:")))
         self._dev_lbl = QLabel(nf.NO_VALUE_TEXT)
         sk.set_role(self._dev_lbl, "value")
         # Over the limit is said by a sign and not only by the colour
         self._dev_sign = QLabel()
         self._dev_sign.setPixmap(icons.makeSign("warning").pixmap(16, 16))
-        self._dev_sign.setToolTip("Some elements are farther from the OSM track "
-                                  "than the limit from the step Settings.")
+        self._dev_sign.setToolTip(tr("Some elements are farther from the OSM track "
+                                     "than the limit from the step Settings."))
         self._dev_sign.hide()
         dev_row.addWidget(self._dev_sign)
         dev_row.addWidget(self._dev_lbl)
@@ -114,7 +115,7 @@ class CandidateCard(ThemedPanel, QGroupBox):
         gform.addLayout(dev_row)
 
         rmse_row = QHBoxLayout()
-        rmse_row.addWidget(QLabel("RMS deviation:"))
+        rmse_row.addWidget(QLabel(tr("RMS deviation:")))
         self._rmse_lbl = QLabel(nf.NO_VALUE_TEXT)
         sk.set_role(self._rmse_lbl, "value")
         rmse_row.addWidget(self._rmse_lbl)
@@ -122,7 +123,7 @@ class CandidateCard(ThemedPanel, QGroupBox):
         gform.addLayout(rmse_row)
 
         n_row = QHBoxLayout()
-        n_row.addWidget(QLabel("Elements:"))
+        n_row.addWidget(QLabel(tr("Elements:")))
         self._n_lbl = QLabel(nf.NO_VALUE_TEXT)
         sk.set_role(self._n_lbl, "value")
         n_row.addWidget(self._n_lbl)
@@ -130,18 +131,18 @@ class CandidateCard(ThemedPanel, QGroupBox):
         gform.addLayout(n_row)
 
         jump_row = QHBoxLayout()
-        jump_lbl = QLabel("Largest kink:")
+        jump_lbl = QLabel(tr("Largest kink:"))
         jump_lbl.setToolTip(
-            "Largest change of direction at a joint between two elements\n"
-            "(0° means no kink)."
+            tr("Largest change of direction at a joint between two elements\n"
+               "(0° means no kink).")
         )
         jump_row.addWidget(jump_lbl)
         self._jump_lbl = QLabel(nf.NO_VALUE_TEXT)
         sk.set_role(self._jump_lbl, "value")
         self._jump_sign = QLabel()
         self._jump_sign.setPixmap(icons.makeSign("warning").pixmap(16, 16))
-        self._jump_sign.setAccessibleName("Warning")
-        self._jump_sign.setToolTip("The direction changes abruptly at a joint.")
+        self._jump_sign.setAccessibleName(tr("Warning"))
+        self._jump_sign.setToolTip(tr("The direction changes abruptly at a joint."))
         self._jump_sign.hide()
         jump_row.addWidget(self._jump_sign)
         jump_row.addWidget(self._jump_lbl)
@@ -151,7 +152,7 @@ class CandidateCard(ThemedPanel, QGroupBox):
         layout.addLayout(gform)
 
         # ── Select button ─────────────────────────────────────────────
-        self._btn = QPushButton("Select")
+        self._btn = QPushButton(tr("Select"))
         self._btn.setEnabled(False)
         self._btn.clicked.connect(lambda: self.select_clicked.emit(self._algo_id))
         layout.addWidget(self._btn)
@@ -175,9 +176,9 @@ class CandidateCard(ThemedPanel, QGroupBox):
         self._status_lbl.setVisible(False)
         self._status_lbl.setText("")
 
-    def set_running(self, message: str = "Starting…"):
+    def set_running(self, message: str = tr("Starting…")):
         """Mark card as actively computing."""
-        self._dev_lbl.setText("computing…")
+        self._dev_lbl.setText(tr("computing…"))
         sk.set_role(self._dev_lbl, "muted")
         self._progress_bar.setVisible(True)
         self._status_lbl.setText(message)
@@ -194,17 +195,17 @@ class CandidateCard(ThemedPanel, QGroupBox):
     def set_preview(self, candidate):
         """Show preliminary metrics while the algorithm is still computing."""
         if candidate.n_elements > 0:
-            self._n_lbl.setText(f"{candidate.n_elements}  (preliminary)")
+            self._n_lbl.setText(tr("{0}  (preliminary)", candidate.n_elements))
             sk.set_role(self._n_lbl, "muted")
         # max_deviation is 0 in preview CandidateAlignment objects (not computed yet)
         # so only show it if it's non-zero
         if candidate.max_deviation > 0:
-            self._dev_lbl.setText(f"{nf.number(candidate.max_deviation, 2)} m, preliminary")
+            self._dev_lbl.setText(tr("{0} m, preliminary", nf.number(candidate.max_deviation, 2)))
             sk.set_role(self._dev_lbl, "muted")
 
     def set_result(self, candidate):
         """Update card with completed CandidateAlignment metrics."""
-        limit = f", limit {nf.number(self.limit, 2)} m" if self.limit else ""
+        limit = tr(", limit {0} m", nf.number(self.limit, 2)) if self.limit else ""
         self._dev_lbl.setText(f"{nf.number(candidate.max_deviation, 2)} m{limit}")
         over = bool(self.limit) and candidate.max_deviation > self.limit
         sk.set_role(self._dev_lbl, "warn" if over else "value")
@@ -214,7 +215,7 @@ class CandidateCard(ThemedPanel, QGroupBox):
         auto_merged = int(getattr(candidate, "auto_merged", 0) or 0)
         n_text = str(candidate.n_elements)
         if auto_merged > 0:
-            n_text += f"  ({auto_merged} run{'s' if auto_merged != 1 else ''} auto-merged)"
+            n_text += tr("  ({0} merged)", nf.count(auto_merged, 'run', 'runs'))
         self._n_lbl.setText(n_text)
         sk.set_role(self._n_lbl, "value")
         # Heading-jump (C1 sanity)
@@ -229,7 +230,7 @@ class CandidateCard(ThemedPanel, QGroupBox):
 
     def set_error(self):
         """Mark card as failed."""
-        self._dev_lbl.setText("error")
+        self._dev_lbl.setText(tr("error"))
         sk.set_role(self._dev_lbl, "error")
         self._rmse_lbl.setText(nf.NO_VALUE_TEXT)
         self._n_lbl.setText(nf.NO_VALUE_TEXT)
@@ -253,15 +254,15 @@ class Step4Candidates(ThemedPanel, QWidget):
 
     # (algo_id, card title, description)
     ALGO_DEFS = [
-        ("level1", "Level 1 — OSM track",
-         "The raw OSM geometry, one straight per pair of points. "
-         "Exact but not a design alignment (it has kinks)."),
-        ("level2", "Level 2 — Straights and circular curves",
-         "Tangent polygon from the OSM line; a circular curve tangent "
-         "to both tangents at every PI. No kinks."),
-        ("level3", "Level 3 — With transition curves",
-         "As Level 2, plus transition curves (clothoids) at every curve. "
-         "No kinks and no jumps in the radius."),
+        ("level1", tr("Level 1 — OSM track"),
+         tr("The raw OSM geometry, one straight per pair of points. "
+            "Exact but not a design alignment (it has kinks).")),
+        ("level2", tr("Level 2 — Straights and circular curves"),
+         tr("Tangent polygon from the OSM line; a circular curve tangent "
+            "to both tangents at every PI. No kinks.")),
+        ("level3", tr("Level 3 — With transition curves"),
+         tr("As Level 2, plus transition curves (clothoids) at every curve. "
+            "No kinks and no jumps in the radius.")),
     ]
 
     def __init__(self, parent=None):
@@ -274,7 +275,7 @@ class Step4Candidates(ThemedPanel, QWidget):
         self._build()
 
     def _build(self):
-        layout = step_form(self, "Candidates")
+        layout = step_form(self, tr("Candidates"))
 
         # Overall progress bar (determinate: 0 → number of algorithms)
         self._progress = QProgressBar()
@@ -285,7 +286,7 @@ class Step4Candidates(ThemedPanel, QWidget):
         self._progress.setVisible(False)
         layout.addWidget(self._progress)
 
-        self._status_lbl = QLabel("The candidates are calculated from the step Settings.")
+        self._status_lbl = QLabel(tr("The candidates are calculated from the step Settings."))
         self.themed(self._status_lbl, sk.muted_label)
         self._status_lbl.setWordWrap(True)
         layout.addWidget(self._status_lbl)
@@ -301,7 +302,7 @@ class Step4Candidates(ThemedPanel, QWidget):
 
         layout.addStretch()
 
-        self._back_btn = QPushButton("Back")
+        self._back_btn = QPushButton(tr("Back"))
         self._back_btn.clicked.connect(self.back_requested.emit)
         step_footer(self, self._back_btn)
 
@@ -342,12 +343,12 @@ class Step4Candidates(ThemedPanel, QWidget):
             card.set_pending()
 
         if not xy_list:
-            self._status_lbl.setText("No projected coordinates available.")
+            self._status_lbl.setText(tr("No projected coordinates available."))
             self._progress.setVisible(False)
             return
 
         n_algos = len(self.ALGO_DEFS)
-        self._status_lbl.setText(f"Computing {n_algos} levels…")
+        self._status_lbl.setText(tr("Computing {0} levels…", n_algos))
         self._progress.setRange(0, n_algos)
         self._progress.setValue(0)
         self._progress.setVisible(True)
@@ -424,15 +425,16 @@ class Step4Candidates(ThemedPanel, QWidget):
         remaining = len(self.ALGO_DEFS) - self._n_done
         if remaining > 0:
             self._status_lbl.setText(
-                f"{self._n_done}/{len(self.ALGO_DEFS)} done — "
-                f"{remaining} level{'s' if remaining > 1 else ''} still computing…"
+                tr("{0}/{1} done — "
+                   "{2} still computing…",
+                   self._n_done, len(self.ALGO_DEFS), nf.count(remaining, 'level', 'levels'))
             )
 
     def _on_all_done(self):
         self._progress.setVisible(False)
         n = sum(1 for c in self._candidates.values() if c.elements)
-        text = (f"{n} of {len(self.ALGO_DEFS)} levels are ready. "
-                "Select the one you want to work with.")
+        text = (tr("{0} of {1} levels are ready. "
+                   "Select the one you want to work with.", n, len(self.ALGO_DEFS)))
         self._status_lbl.setText(text)
         self.result_ready.emit(text)
 
@@ -445,14 +447,14 @@ class Step4Candidates(ThemedPanel, QWidget):
                 card.set_error()
         short = error.split("\n")[0][:120]
         name = next((d[1] for d in self.ALGO_DEFS if d[0] == algo_id), algo_id)
-        tell(self, "error", f"{name} could not be calculated. {short}",
+        tell(self, "error", tr("{0} could not be calculated. {1}", name, short),
              key=f"candidate-{algo_id}")
 
     def _on_failed(self, error: str):
         self._progress.setVisible(False)
-        self._status_lbl.setText("The candidates were not calculated.")
-        tell(self, "error", f"The calculation of the candidates failed. {error}",
-             key="candidates", action=("Change the values", self.back_requested.emit))
+        self._status_lbl.setText(tr("The candidates were not calculated."))
+        tell(self, "error", tr("The calculation of the candidates failed. {0}", error),
+             key="candidates", action=(tr("Change the values"), self.back_requested.emit))
 
     def _on_select(self, algo_id: str):
         c = self._candidates.get(algo_id)

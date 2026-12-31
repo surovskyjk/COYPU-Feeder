@@ -13,13 +13,18 @@ sys.path.insert(0, str(SRC))
 import pytest
 from PySide6.QtWidgets import QApplication, QListWidget, QTableWidget, QWidget
 
+from gui import theme
 from gui.app import S_CROSSSEC, S_EXPORT, S_VERTICAL, App
 from gui.states import OUTDATED, EmptyNote, MessageBar, settle, tell
 
 
 @pytest.fixture(scope="module")
 def qapp():
-    return QApplication.instance() or QApplication([])
+    app = QApplication.instance() or QApplication([])
+    # As in main.py: the style is set before the first widget exists. Setting
+    # it later repaints widgets of earlier tests that are half gone.
+    theme.manager()
+    return app
 
 
 @pytest.fixture()
@@ -117,7 +122,7 @@ def test_a_failed_save_stays_until_it_works(qapp, monkeypatch):
     monkeypatch.setattr(project_io, "save_project", full)
     assert App._save_project(app, "/x/y.coypuf") is False
     said = app.message_bar.message("save")
-    assert "was not saved to /x/y.coypuf. No space left on device." in said
+    assert "was not saved to /x/y.coypuf. The disk is full." in said
     app.message_bar.row("save").action.click()
     app._on_save_project_as.assert_called_once()
     app.message_bar.settle()

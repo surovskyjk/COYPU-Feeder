@@ -7,6 +7,7 @@ import math
 from functools import lru_cache
 
 from pyproj import Transformer, CRS
+from i18n import tr
 
 
 def utm_epsg_for_lon(lon: float) -> int:
@@ -191,12 +192,12 @@ def transform_elements(
 
 # Preset CRS options shown in the GUI
 CRS_PRESETS: list[tuple[str, int]] = [
-    ("WGS 84 (EPSG:4326)", 4326),
-    ("S-JTSK / Krovak East North (EPSG:5514)", 5514),
-    ("UTM zone 32N (EPSG:32632)", 32632),
-    ("UTM zone 33N (EPSG:32633)", 32633),
-    ("UTM zone 34N (EPSG:32634)", 32634),
-    ("ETRS89 / UTM zone 32N (EPSG:25832)", 25832),
-    ("ETRS89 / UTM zone 33N (EPSG:25833)", 25833),
-    ("Auto UTM (from track centroid)", -1),
+    (tr("WGS 84 (EPSG:4326)"), 4326),
+    (tr("S-JTSK / Krovak East North (EPSG:5514)"), 5514),
+    (tr("UTM zone 32N (EPSG:32632)"), 32632),
+    (tr("UTM zone 33N (EPSG:32633)"), 32633),
+    (tr("UTM zone 34N (EPSG:32634)"), 32634),
+    (tr("ETRS89 / UTM zone 32N (EPSG:25832)"), 25832),
+    (tr("ETRS89 / UTM zone 33N (EPSG:25833)"), 25833),
+    (tr("Auto UTM (from track centroid)"), -1),
 ]

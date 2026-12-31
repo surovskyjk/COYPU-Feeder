@@ -51,6 +51,8 @@ from .steps.step6_crosssection  import Step6CrossSection
 from .steps.step8_vertical      import Step8Vertical
 from .steps.step7_export        import Step7Export
 from .profile_canvas import ProfileCanvas
+import i18n
+from i18n import tr
 
 # Stack indices — the UI numbers them 1-9. Steps 5 (Refine) and 6
 # (Consolidate) were merged into one "Refine & Design" workspace;
@@ -83,9 +85,9 @@ PROFILE_HEIGHT = 300
 
 # What the chosen candidate is, said beside its step
 _LEVEL_NOTES = {
-    "level1": "Track as drawn in OSM",
-    "level2": "Without transition curves",
-    "level3": "With transition curves",
+    "level1": tr("Track as drawn in OSM"),
+    "level2": tr("Without transition curves"),
+    "level3": tr("With transition curves"),
 }
 
 
@@ -111,7 +113,7 @@ def _make_splitter(orientation, panes: list, stretch: list, sizes: list) -> QSpl
 class App(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("COYPU Feeder — OSM Railway to LandXML")
+        self.setWindowTitle(tr("COYPU Feeder — OSM Railway to LandXML"))
         self.resize(1340, 820)
         self.setMinimumSize(1050, 680)
 
@@ -214,6 +216,7 @@ class App(QMainWindow):
             "theme_accent":  s.value("theme_accent", design_look.DEFAULT_ACCENT, str),
             "theme_series":  s.value("theme_series",
                                      design_look.DEFAULT_SERIES_PALETTE, str),
+            "language":   s.value("language", i18n.DEFAULT_LANGUAGE, str),
             "font_pt":    int(s.value("font_pt", 9, int)),
             # Keys of their own: the older show_log, show_toolbar and
             # show_metrics_chip belong to the former layout and stay as they
@@ -318,126 +321,126 @@ class App(QMainWindow):
         # Undo / Redo are dual-purpose: while the alignment is edited they
         # drain the edit history first; everywhere else (and once it is
         # empty) they step through the workflow — see _on_toolbar_back.
-        c("back", "Undo", "undo", self._on_toolbar_back,
+        c("back", tr("Undo"), "undo", self._on_toolbar_back,
           shortcut=QKeySequence.StandardKey.Undo)
-        c("forward", "Redo", "redo", self._on_toolbar_forward,
+        c("forward", tr("Redo"), "redo", self._on_toolbar_forward,
           shortcut=QKeySequence.StandardKey.Redo)
 
         # Project
-        c("new", "New", "newProject", self._on_new_project,
-          "Start with an empty project.", "Ctrl+N")
-        c("open", "Open…", "open", self._on_open_project,
-          "Open a saved .coypuf project.", "Ctrl+O")
+        c("new", tr("New"), "newProject", self._on_new_project,
+          tr("Start with an empty project."), "Ctrl+N")
+        c("open", tr("Open…"), "open", self._on_open_project,
+          tr("Open a saved .coypuf project."), "Ctrl+O")
         self._recent_menu = QMenu(self)
         self._recent_menu.setToolTipsVisible(True)
-        c("recent", "Recent", "time", tip="Projects opened lately",
+        c("recent", tr("Recent"), "time", tip=tr("Projects opened lately"),
           menu=self._recent_menu)
         self._rebuild_recent_menu()
-        c("save", "Save", "save", self._on_save_project,
-          "Save the project to its .coypuf file.", "Ctrl+S")
-        c("save_as", "Save as…", "copy", self._on_save_project_as,
-          "Save the project to another file.", "Ctrl+Shift+S")
-        c("preferences", "Preferences…", "settings", self._open_settings,
-          "Theme, text size, base map key and default values")
-        c("manual", "Manual", "guide", self._open_readme, "Open the README.")
-        c("versions", "New versions", "download", self._open_releases,
-          "Open the list of released versions in the browser.")
+        c("save", tr("Save"), "save", self._on_save_project,
+          tr("Save the project to its .coypuf file."), "Ctrl+S")
+        c("save_as", tr("Save as…"), "copy", self._on_save_project_as,
+          tr("Save the project to another file."), "Ctrl+Shift+S")
+        c("preferences", tr("Preferences…"), "settings", self._open_settings,
+          tr("Theme, text size, base map key and default values"))
+        c("manual", tr("Manual"), "guide", self._open_readme, tr("Open the README."))
+        c("versions", tr("New versions"), "download", self._open_releases,
+          tr("Open the list of released versions in the browser."))
         c("speed", "COYPU Speed", "externalLink", self._open_coypu_repo,
-          "COYPU Speed calculates running times on the exported line. Opens "
-          "its page in the browser.")
-        c("about", "About…", "help", self._open_about, "About COYPU Feeder")
-        c("exit", "Exit", "exit", self.close, "Close COYPU Feeder", "Alt+F4")
+          tr("COYPU Speed calculates running times on the exported line. Opens "
+             "its page in the browser."))
+        c("about", tr("About…"), "help", self._open_about, tr("About COYPU Feeder"))
+        c("exit", tr("Exit"), "exit", self.close, tr("Close COYPU Feeder"), "Alt+F4")
 
         # Line
-        c("find", "Find line", "search", lambda: self._open_find(0),
-          "Find a line by its number, name or OSM relation.")
-        c("find_view", "In view", "viewMap", lambda: self._open_find(1),
-          "Find the lines in the part of the map that is shown.")
-        c("find_cz", "Czech lines", "library", lambda: self._open_find(2),
-          "Pick a line from the list of Czech lines.")
+        c("find", tr("Find line"), "search", lambda: self._open_find(0),
+          tr("Find a line by its number, name or OSM relation."))
+        c("find_view", tr("In view"), "viewMap", lambda: self._open_find(1),
+          tr("Find the lines in the part of the map that is shown."))
+        c("find_cz", tr("Czech lines"), "library", lambda: self._open_find(2),
+          tr("Pick a line from the list of Czech lines."))
         for key, text, icon, button in (
-            ("tracks_all", "Select all", "check", "_select_all_btn"),
-            ("tracks_none", "Clear selection", "close", "_clear_sel_btn"),
-            ("tracks_split", "Split on map", "split", "_split_track_btn"),
-            ("tracks_join", "Join tracks", "merge", "_merge_tracks_btn"),
-            ("tracks_remove", "Remove", "delete", "_remove_track_btn"),
-            ("tracks_show", "Highlight", "show", "_highlight_btn"),
-            ("tracks_reset", "Reset colours", "resetLayout", "_reset_hl_btn"),
+            ("tracks_all", tr("Select all"), "check", "_select_all_btn"),
+            ("tracks_none", tr("Clear selection"), "close", "_clear_sel_btn"),
+            ("tracks_split", tr("Split on map"), "split", "_split_track_btn"),
+            ("tracks_join", tr("Join tracks"), "merge", "_merge_tracks_btn"),
+            ("tracks_remove", tr("Remove"), "delete", "_remove_track_btn"),
+            ("tracks_show", tr("Highlight"), "show", "_highlight_btn"),
+            ("tracks_reset", tr("Reset colours"), "resetLayout", "_reset_hl_btn"),
         ):
             source = getattr(self.step2, button)
             c(key, text, icon, source.click, " ".join(source.toolTip().split()))
-        c("fit", "Whole line", "resetView", self._on_fit_whole_line,
-          "Show the whole line on the map.")
+        c("fit", tr("Whole line"), "resetView", self._on_fit_whole_line,
+          tr("Show the whole line on the map."))
 
         # Alignment
-        c("edit_mode", "Edit mode", "edit", self._on_edit_mode_toggled,
-          "Move the vertices (PI) on the map or add new ones. Without it the "
-          "vertices are locked, the table can be edited in both cases.",
+        c("edit_mode", tr("Edit mode"), "edit", self._on_edit_mode_toggled,
+          tr("Move the vertices (PI) on the map or add new ones. Without it the "
+             "vertices are locked, the table can be edited in both cases."),
           checkable=True)
-        c("merge", "Merge curves", "merge",
+        c("merge", tr("Merge curves"), "merge",
           self.element_table.merge_selection,
-          "Replace the curves between the selected elements by one curve. "
-          "Select the first and the last straight of the section first.")
-        c("undo_merge", "Undo merge", "close",
+          tr("Replace the curves between the selected elements by one curve. "
+             "Select the first and the last straight of the section first."))
+        c("undo_merge", tr("Undo merge"), "close",
           self.element_table.undo_selected_merge,
-          "Take back the merge of the selected curve.")
-        c("insert_pi", "Insert vertex", "add", self._on_split_pick_mode,
-          "Click a point on the map to insert a vertex (PI) there. Stays on "
-          "for more points, press again to stop.", checkable=True)
-        c("trim_start", "Trim before", "trimStart",
+          tr("Take back the merge of the selected curve."))
+        c("insert_pi", tr("Insert vertex"), "add", self._on_split_pick_mode,
+          tr("Click a point on the map to insert a vertex (PI) there. Stays on "
+             "for more points, press again to stop."), checkable=True)
+        c("trim_start", tr("Trim before"), "trimStart",
           lambda: self.element_table.trim("start"),
-          "Leave out everything before the selected element.")
-        c("trim_end", "Trim after", "trimEnd",
+          tr("Leave out everything before the selected element."))
+        c("trim_end", tr("Trim after"), "trimEnd",
           lambda: self.element_table.trim("end"),
-          "Leave out everything after the selected element.")
-        c("runs", "Curve runs…", "batch",
+          tr("Leave out everything after the selected element."))
+        c("runs", tr("Curve runs…"), "batch",
           lambda: self.step5_design.open_window(self.step5_design.runs_window),
-          "Replace runs of curves in the same direction by single curves.")
-        c("transitions", "Transition curves…", "style",
+          tr("Replace runs of curves in the same direction by single curves."))
+        c("transitions", tr("Transition curves…"), "style",
           lambda: self.step5_design.open_window(
               self.step5_design.transitions_window),
-          "Lengthen the transition curves of the whole alignment.")
-        c("default", "Default alignment…", "resetLayout",
+          tr("Lengthen the transition curves of the whole alignment."))
+        c("default", tr("Default alignment…"), "resetLayout",
           self._on_restore_default,
-          "Take back every edit and return to the alignment of the chosen "
-          "candidate.")
+          tr("Take back every edit and return to the alignment of the chosen "
+             "candidate."))
 
         # View
-        c("base_map", "Base map", "layers", tip="Map under the line",
+        c("base_map", tr("Base map"), "layers", tip=tr("Map under the line"),
           menu=self._build_base_map_menu())
-        c("rail_layer", "Railway layer", "railway",
+        c("rail_layer", tr("Railway layer"), "railway",
           self.map_widget._rail_chk.setChecked,
-          "Railway lines of OpenRailwayMap over the base map",
+          tr("Railway lines of OpenRailwayMap over the base map"),
           checkable=True, checked=self.map_widget._rail_chk.isChecked())
-        c("cadastre", "Cadastre", "grid",
+        c("cadastre", tr("Cadastre"), "grid",
           self.map_widget._cadastre_chk.setChecked,
-          "Land register map of ČÚZK, for orientation only. It is drawn only "
-          "when zoomed in close.",
+          tr("Land register map of ČÚZK, for orientation only. It is drawn only "
+             "when zoomed in close."),
           checkable=True, checked=self.map_widget._cadastre_chk.isChecked())
-        c("original", "Original track", "showAlignment",
-          tip="How the track from OSM is drawn under the alignment",
+        c("original", tr("Original track"), "showAlignment",
+          tip=tr("How the track from OSM is drawn under the alignment"),
           menu=self._build_original_menu())
-        c("colours", "Alignment colours", "highlight",
-          tip="What the colours of the alignment mean",
+        c("colours", tr("Alignment colours"), "highlight",
+          tip=tr("What the colours of the alignment mean"),
           menu=self._build_colour_menu())
-        c("legend", "Legend", "panel", self._on_toggle_map_legend,
-          "Legend on the map", checkable=True,
+        c("legend", tr("Legend"), "panel", self._on_toggle_map_legend,
+          tr("Legend on the map"), checkable=True,
           checked=prefs["show_map_legend"])
-        c("deviations", "Deviations", "measure", self._on_toggle_deviations,
-          "Mean and largest deviation in the status bar", checkable=True,
+        c("deviations", tr("Deviations"), "measure", self._on_toggle_deviations,
+          tr("Mean and largest deviation in the status bar"), checkable=True,
           checked=prefs["show_deviations"])
-        c("log", "Log", "report", self._on_toggle_log,
-          "Everything the program has done, under the map", checkable=True,
+        c("log", tr("Log"), "report", self._on_toggle_log,
+          tr("Everything the program has done, under the map"), checkable=True,
           checked=prefs["show_log_drawer"])
-        c("live", "Live preview", "show", self._on_toggle_live_drag_preview,
-          "Change the map while a vertex is dragged or a value is tuned. "
-          "Turn it off when a very long line reacts slowly.", checkable=True,
+        c("live", tr("Live preview"), "show", self._on_toggle_live_drag_preview,
+          tr("Change the map while a vertex is dragged or a value is tuned. "
+             "Turn it off when a very long line reacts slowly."), checkable=True,
           checked=prefs["live_drag_preview"])
-        c("redraw", "Redraw alignment", "run", self._on_redraw_alignment,
-          "Draw the alignment again and bring the table, the map and the "
-          "strip into step.")
-        c("layout", "Default layout", "layout", self._reset_layout,
-          "Put the sizes of the panels back.")
+        c("redraw", tr("Redraw alignment"), "run", self._on_redraw_alignment,
+          tr("Draw the alignment again and bring the table, the map and the "
+             "strip into step."))
+        c("layout", tr("Default layout"), "layout", self._reset_layout,
+          tr("Put the sizes of the panels back."))
 
     def _build_look_menu(self) -> QMenu:
         menu = QMenu(self)
@@ -451,9 +454,9 @@ class App(QMainWindow):
             menu.addAction(a)
         menu.addSeparator()
         self._accent_group = self._add_look_menu(
-            menu, "Accent", "theme_accent", ACCENT_CHOICES)
+            menu, tr("Accent"), "theme_accent", ACCENT_CHOICES)
         self._series_group = self._add_look_menu(
-            menu, "Chart colours", "theme_series", SERIES_CHOICES)
+            menu, tr("Chart colours"), "theme_series", SERIES_CHOICES)
         self._sync_look_menu()
         return menu
 
@@ -477,7 +480,7 @@ class App(QMainWindow):
         v = QVBoxLayout(opacity)
         v.setContentsMargins(12, 4, 12, 6)
         v.setSpacing(2)
-        v.addWidget(QLabel("Opacity of the cadastre"))
+        v.addWidget(QLabel(tr("Opacity of the cadastre")))
         v.addWidget(self.map_widget._cadastre_opacity_slider)
         slider_act = QWidgetAction(menu)
         slider_act.setDefaultWidget(opacity)
@@ -501,8 +504,8 @@ class App(QMainWindow):
     def _build_colour_menu(self) -> QMenu:
         menu = QMenu(self)
         group = QActionGroup(self)
-        for label, mode in (("By type of element", "type"),
-                            ("By deviation from OSM", "deviation")):
+        for label, mode in ((tr("By type of element"), "type"),
+                            (tr("By deviation from OSM"), "deviation")):
             a = QAction(label, self, checkable=True)
             a.setChecked(self._prefs["map_color_mode"] == mode)
             a.triggered.connect(lambda _=False, m=mode: self._set_color_mode(m))
@@ -515,18 +518,18 @@ class App(QMainWindow):
     # ------------------------------------------------------------------
 
     _RIBBON = (
-        ("project", "Project", (
+        ("project", tr("Project"), (
             "new", "open", "recent", "save", "save_as", None, "preferences",
             None, "manual", "versions", "speed", "about", None, "exit")),
-        ("line", "Line", (
+        ("line", tr("Line"), (
             "find", "find_view", "find_cz", None, "tracks_all", "tracks_none",
             None, "tracks_split", "tracks_join", "tracks_remove", None,
             "tracks_show", "tracks_reset", "fit")),
-        ("alignment", "Alignment", (
+        ("alignment", tr("Alignment"), (
             "edit_mode", None, "merge", "undo_merge", "insert_pi", None,
             "trim_start", "trim_end", None, "runs", "transitions", None,
             "default")),
-        ("view", "View", (
+        ("view", tr("View"), (
             "base_map", "rail_layer", "cadastre", "original", "colours", None,
             "legend", "deviations", "log", "live", None, "redraw", "layout")),
     )
@@ -540,10 +543,10 @@ class App(QMainWindow):
         self.command_field.chainage_requested.connect(self._on_chainage_picked)
         self.command_field.nothing_found.connect(
             lambda text: self.statusBar().showMessage(
-                f"Nothing found for “{text}”."))
+                tr("Nothing found for “{0}”.", text)))
         look = QToolButton()
-        look.setText("Appearance")
-        look.setToolTip("Theme, accent and chart colours")
+        look.setText(tr("Appearance"))
+        look.setToolTip(tr("Theme, accent and chart colours"))
         look.setMenu(self._build_look_menu())
         self._look_button = look
         self.ribbon = RibbonBar(self.command_field, look,
@@ -580,7 +583,7 @@ class App(QMainWindow):
         locked = self._step_reasons()
         for i, (_num, label) in enumerate(STEPS):
             if i not in locked:
-                entries.append((f"Step: {label}",
+                entries.append((tr("Step: {0}", label),
                                 lambda k=i: self._on_step_clicked(k)))
         for st in self._stations:
             entries.append((f"{st.name}, km {nf.number(st.chainage_m / 1000.0, 3)}",
@@ -624,12 +627,12 @@ class App(QMainWindow):
         v.setContentsMargins(10, 8, 10, 8)
         v.setSpacing(6)
 
-        chk = QCheckBox("Show original alignment")
+        chk = QCheckBox(tr("Show original alignment"))
         chk.setChecked(bool(self._prefs["osm_ref_visible"]))
         v.addWidget(chk)
 
         op_row = QHBoxLayout()
-        op_row.addWidget(QLabel("Opacity:"))
+        op_row.addWidget(QLabel(tr("Opacity:")))
         slider = QSlider(Qt.Orientation.Horizontal)
         slider.setRange(5, 100)
         slider.setValue(int(round(float(self._prefs["osm_ref_opacity"]) * 100)))
@@ -637,7 +640,7 @@ class App(QMainWindow):
         op_row.addWidget(slider)
         v.addLayout(op_row)
 
-        color_btn = QPushButton("Colour…")
+        color_btn = QPushButton(tr("Colour…"))
         color_btn.setFixedHeight(24)
 
         def _swatch(hex_color: str):
@@ -660,7 +663,7 @@ class App(QMainWindow):
             from PySide6.QtWidgets import QColorDialog
             c = QColorDialog.getColor(
                 QColor(self._prefs["osm_ref_color"]), self,
-                "Original alignment colour")
+                tr("Original alignment colour"))
             if c.isValid():
                 self._prefs["osm_ref_color"] = c.name()
                 _swatch(c.name())
@@ -690,18 +693,18 @@ class App(QMainWindow):
     def _on_restore_default(self):
         if self._pi_model is None or self._refine_baseline is None:
             return
-        if not ask(self, "Default alignment",
-                   "Discard every edit and return to the alignment as it was "
-                   "when it was selected or the project was opened?\n\nThis "
-                   "cannot be undone.",
-                   "Discard edits", "Keep edits"):
+        if not ask(self, tr("Default alignment"),
+                   tr("Discard every edit and return to the alignment as it was "
+                      "when it was selected or the project was opened?\n\nThis "
+                      "cannot be undone."),
+                   tr("Discard edits"), tr("Keep edits")):
             return
         from gui.edit_history import apply_model_snapshot
         apply_model_snapshot(self._pi_model, self._refine_baseline)
         self._edit_history.clear()
         self._refine_baseline = self._make_baseline(self._pi_model)
         self._on_consolidation_model_changed()
-        self.log_panel.log("Alignment restored to its default (unedited) state.", "ok")
+        self.log_panel.log(tr("Alignment restored to its default (unedited) state."), "ok")
 
     def _on_edit_mode_toggled(self, on: bool):
         if on:
@@ -716,9 +719,9 @@ class App(QMainWindow):
             self._adding_pi = None
             self._pending_add = None
         self.log_panel.log(
-            "Edit mode ON — unlock a PI and drag it to move it; drag the "
-            "small handle on a tangent to add a PI there."
-            if on else "Edit mode off — PI markers are locked again.",
+            tr("Edit mode ON — unlock a vertex and drag it to move it; drag the "
+               "small handle on a tangent to add a vertex there.")
+            if on else tr("Edit mode off — vertex markers are locked again."),
             "info")
 
     # -- Edit-mode feedback ---------------------------------------------
@@ -741,14 +744,15 @@ class App(QMainWindow):
             if p.omitted or j not in built:
                 continue
             if p.radius_applied < m.min_radius - 1e-6:
-                out.append(f"PI {j}: R {nf.number(p.radius_applied, 0)} m is below the "
-                           f"{nf.number(m.min_radius, 0)} m minimum radius")
+                out.append(tr("Vertex {0}: R {1} m is below the "
+                              "{2} m minimum radius",
+                              j, nf.number(p.radius_applied, 0), nf.number(m.min_radius, 0)))
             if m.use_spirals:
                 want = (m.spiral_default if (j == adding or p.spiral_len < 0)
                         else p.spiral_len)
                 if want >= _PI_L_MIN and p.spiral_len_applied + 0.05 < want:
-                    out.append(f"PI {j}: no room for its {nf.number(want, 0)} m "
-                               "transition curve")
+                    out.append(tr("Vertex {0}: no room for its {1} m "
+                                  "transition curve", j, nf.number(want, 0)))
         return out
 
     def _log_new_geometry_notes(self, n0: int):
@@ -787,18 +791,17 @@ class App(QMainWindow):
         live_preview_ran = self._drag_history_pushed
         self._drag_history_pushed = False
         if not live_preview_ran:
-            self._history_push(f"move PI {pi_index}")
+            self._history_push(tr("move vertex {0}", pi_index))
         xy = wgs84_to_projected([(lat, lon)], self._work_epsg)[0]
         n0 = len(self._pi_model.log)
         ok, msg = move_pi(self._pi_model, pi_index, xy)
         self.map_widget.set_pi_marker_state(pi_index, "")
         if not ok:
             self.log_panel.log(
-                f"Move PI {pi_index}: {msg} It stays at its last valid "
-                "position.", "warn")
+                tr("Move vertex {0}: {1} It stays at its last valid "
+                   "position.", pi_index, msg), "warn")
             self.message_bar.tell(
-                "warning", f"Vertex {pi_index} cannot be moved there. {msg} It "
-                "stays at its last valid position.")
+                "warning", tr("{0} It stays at its last valid position.", msg))
             if live_preview_ran:
                 # The model still reflects the last accepted live tick — a
                 # real edit the map already shows; the table/chip catch up
@@ -820,7 +823,7 @@ class App(QMainWindow):
         ONE history entry that covers the whole gesture."""
         if self._pi_model is None:
             return
-        self._history_push(f"move PI {pi_index}")
+        self._history_push(tr("move vertex {0}", pi_index))
         self._drag_history_pushed = True
 
     def _on_pi_drag_preview(self, pi_index: int, lat: float, lon: float):
@@ -898,7 +901,7 @@ class App(QMainWindow):
         from geometry.projection import wgs84_to_projected
         xy = wgs84_to_projected([(lat, lon)], self._work_epsg)[0]
         if self._adding_pi is None:
-            self._history_push(f"add PI {leg + 1}")
+            self._history_push(tr("add vertex {0}", leg + 1))
             ok, _msg = add_pi(self._pi_model, leg, xy)
             if ok:
                 self._adding_pi = leg + 1
@@ -937,13 +940,13 @@ class App(QMainWindow):
         n0 = len(model.log)
         k, self._adding_pi = self._adding_pi, None
         if k is None:
-            self._history_push(f"add PI {leg + 1}")
+            self._history_push(tr("add vertex {0}", leg + 1))
             ok, msg = add_pi(model, leg, xy)
             if not ok:
                 self._edit_history.discard_last_push()
-                self.log_panel.log(f"Add PI: {msg}", "warn")
+                self.log_panel.log(tr("Add vertex: {0}", msg), "warn")
                 self.message_bar.tell(
-                    "warning", f"A vertex cannot be added there. {msg}")
+                    "warning", msg)
                 self.map_widget.invalidate_pi_overlay()
                 self._show_pi_overlay(model)        # the ghost back on its leg
                 return
@@ -952,13 +955,13 @@ class App(QMainWindow):
             ok, msg = move_pi(model, k, xy, auto_curve=True)
             if not ok:
                 self.log_panel.log(
-                    f"Add PI {k}: {msg} It stays at its last valid "
-                    "position.", "warn")
+                    tr("Add vertex {0}: {1} It stays at its last valid "
+                       "position.", k, msg), "warn")
         if not any(e.get("type") == "Arc" and e.get("_pi") == k
                    for e in model.elements):
             self._edit_history.cancel_last(model)
             self.log_panel.log(
-                "No curve there (released on the tangent) — PI not added.",
+                tr("No curve there (released on the tangent) — vertex not added."),
                 "info")
             self.map_widget.invalidate_pi_overlay()
             self._on_consolidation_model_changed()
@@ -968,10 +971,10 @@ class App(QMainWindow):
         self._on_consolidation_model_changed(splice=model.last_splice)
         self.element_table.select_pi_curve(k)
         p = model.pis[k - 1]
-        spiral = (f", transition curves {nf.number(p.spiral_len_applied, 0)} m"
+        spiral = (tr(", transition curves {0} m", nf.number(p.spiral_len_applied, 0))
                   if model.use_spirals else "")
         self.log_panel.log(
-            f"PI {k} added (R={nf.number(p.radius_applied, 0)} m{spiral}).", "ok")
+            tr("Vertex {0} added (R={1} m{2}).", k, nf.number(p.radius_applied, 0), spiral), "ok")
         self._log_new_geometry_notes(n0)
 
     def _on_radius_spiral_preview(self, elements: list, splice: dict | None):
@@ -998,21 +1001,21 @@ class App(QMainWindow):
         # same PI in both models.
         if len(self._pi_model.V) != len(self._refine_baseline.V):
             self.log_panel.log(
-                "Restore is only available when the PI layout hasn't "
-                "changed since fitting (no merges/inserts/deletes) — use "
-                "Restore default to revert everything instead.", "warn")
+                tr("Restore is only available when the vertex layout hasn't "
+                   "changed since fitting (no merges/inserts/deletes) — use "
+                   "Restore default to revert everything instead."), "warn")
             return
         target_xy = self._refine_baseline.V[pi_index]
-        self._history_push(f"restore PI {pi_index}")
+        self._history_push(tr("restore vertex {0}", pi_index))
         ok, msg = move_pi(self._pi_model, pi_index, target_xy)
         if not ok:
             self._edit_history.discard_last_push()
-            self.log_panel.log(f"Restore PI {pi_index}: {msg}", "warn")
+            self.log_panel.log(tr("Restore vertex {0}: {1}", pi_index, msg), "warn")
             self.message_bar.tell(
-                "warning", f"Vertex {pi_index} cannot be put back. {msg}")
+                "warning", msg)
             return
         self._on_consolidation_model_changed(moved_pi=pi_index)
-        self.log_panel.log(f"PI {pi_index} restored to its fitted position.", "ok")
+        self.log_panel.log(tr("Vertex {0} restored to its fitted position.", pi_index), "ok")
 
     def _on_toolbar_back(self):
         """In the Refine & Consolidate step, Back drains the undo stack
@@ -1022,7 +1025,8 @@ class App(QMainWindow):
         if (self._current_step == S_DESIGN
                 and self._edit_history.can_undo()):
             label = self._edit_history.undo(self._pi_model)
-            self._after_history_change("Undid", label)
+            self._after_history_change(
+                tr("Undone: {0}.", label) if label else tr("Last edit undone."))
             return
         handler = self._toolbar_back_map.get(self._current_step)
         if handler:
@@ -1032,18 +1036,18 @@ class App(QMainWindow):
         if (self._current_step == S_DESIGN
                 and self._edit_history.can_redo()):
             label = self._edit_history.redo(self._pi_model)
-            self._after_history_change("Redid", label)
+            self._after_history_change(
+                tr("Redone: {0}.", label) if label else tr("Last edit redone."))
             return
         if self._suggested_step is not None:
             self._goto_step(self._suggested_step)
 
-    def _after_history_change(self, verb: str, label: str | None):
+    def _after_history_change(self, message: str):
         """Undo/redo restores the PI model's V/idx/pis/elements/stats
         in place — refresh exactly like a Consolidate-driven model change
         (same shared-model rebind, no rebuild needed)."""
         self._on_consolidation_model_changed()
-        msg = f"{verb}: {label}." if label else f"{verb} last edit."
-        self.log_panel.log(msg, "info")
+        self.log_panel.log(message, "info")
 
     def _refresh_commands(self):
         """Offer the commands that make sense for the step and the selection."""
@@ -1099,7 +1103,7 @@ class App(QMainWindow):
         self._map_column.setSizes([460, 220, 160])
         self._apply_side_width(self._current_step)
         self._show_strip_page(force=True)
-        self.log_panel.log("Panel layout reset.", "info")
+        self.log_panel.log(tr("Panel layout reset."), "info")
 
     def _add_look_menu(self, menu, title: str, key: str, choices) -> QActionGroup:
         """A submenu with one preference of the shared look."""
@@ -1127,7 +1131,7 @@ class App(QMainWindow):
 
     def _set_theme(self, choice: str):
         self._set_look(theme_prefs(choice))
-        self.log_panel.log(f"Theme set to '{choice}'.", "info")
+        self.log_panel.log(tr("Theme set to '{0}'.", choice), "info")
 
     def _set_look(self, changes: dict):
         self._prefs.update(changes)
@@ -1148,7 +1152,11 @@ class App(QMainWindow):
             # keep the menu toggles in sync
             self._cmd["log"].setChecked(self._prefs["show_log_drawer"])
             self._sync_look_menu()
-            self.log_panel.log("Preferences updated.", "info")
+            self.log_panel.log(tr("Preferences updated."), "info")
+            if self._prefs["language"] != i18n.language():
+                self.message_bar.tell(
+                    "warning", tr("The language changes the next time COYPU "
+                                  "Feeder is started."))
 
     def _store_carto_api_key(self, api_key: str):
         """Vault the CARTO key (ported from COYPU's storeCartoApiKey).
@@ -1165,19 +1173,19 @@ class App(QMainWindow):
         stored = basemap_key.saveKey(api_key) if api_key else basemap_key.deleteKey()
         if not stored:
             self.log_panel.log(
-                "The CARTO key could not be saved securely (credential vault "
-                "unavailable) — it applies to this session only.", "warn")
+                tr("The CARTO key could not be saved securely (credential vault "
+                   "unavailable) — it applies to this session only."), "warn")
             effective = api_key
         else:
             effective = basemap_key.loadKey() if not api_key else api_key
         self.map_widget.set_carto_api_key(effective)
         if api_key:
-            self.log_panel.log("CARTO API key saved.", "info")
+            self.log_panel.log(tr("CARTO API key saved."), "info")
         elif effective:
-            self.log_panel.log("CARTO API key removed — the key saved by "
-                               "COYPU (or the environment) still applies.", "info")
+            self.log_panel.log(tr("CARTO API key removed — the key saved by "
+                                  "COYPU (or the environment) still applies."), "info")
         else:
-            self.log_panel.log("CARTO API key removed — CARTO basemaps disabled.",
+            self.log_panel.log(tr("CARTO API key removed — CARTO basemaps disabled."),
                                "info")
 
     def _open_about(self):
@@ -1207,7 +1215,7 @@ class App(QMainWindow):
     def _update_title(self):
         import os
         name = (os.path.basename(self._project_path) if self._project_path
-                else "Untitled project")
+                else tr("Untitled project"))
         star = "*" if getattr(self, "_dirty", False) else ""
         self.setWindowTitle(f"{star}{name} — COYPU Feeder")
         shown = (os.path.splitext(name)[0] if self._project_path
@@ -1224,7 +1232,7 @@ class App(QMainWindow):
         self._recent_menu.clear()
         recent = self._qsettings.value("recent_projects", [], list) or []
         if not recent:
-            act = QAction("(none)", self)
+            act = QAction(tr("(none)"), self)
             act.setEnabled(False)
             self._recent_menu.addAction(act)
             return
@@ -1245,9 +1253,9 @@ class App(QMainWindow):
         """Ask to save when there are unsaved changes. False = cancel."""
         if not getattr(self, "_dirty", False):
             return True
-        answer = choose(self, "Unsaved changes",
-                        "This project has changes that are not saved.",
-                        ["Save", "Do not save"])
+        answer = choose(self, tr("Unsaved changes"),
+                        tr("This project has changes that are not saved."),
+                        [tr("Save"), tr("Do not save")])
         if answer is None:
             return False
         if answer == 0:
@@ -1277,15 +1285,15 @@ class App(QMainWindow):
         self._project_path = None
         self._start_over()
         self._set_dirty(False)
-        self.log_panel.log("New project.", "step")
+        self.log_panel.log(tr("New project."), "step")
 
     def _on_open_project(self):
         from PySide6.QtWidgets import QFileDialog
         if not self._confirm_discard():
             return
         path, _ = QFileDialog.getOpenFileName(
-            self, "Open COYPU Feeder project", "",
-            "COYPU Feeder project (*.coypuf);;All files (*.*)")
+            self, tr("Open COYPU Feeder project"), "",
+            tr("COYPU Feeder project (*.coypuf);;All files (*.*)"))
         if path:
             self._load_project(path)
 
@@ -1298,8 +1306,8 @@ class App(QMainWindow):
         from PySide6.QtWidgets import QFileDialog
         suggested = self._settings.get("project_name", "project") + ".coypuf"
         path, _ = QFileDialog.getSaveFileName(
-            self, "Save COYPU Feeder project", suggested,
-            "COYPU Feeder project (*.coypuf)")
+            self, tr("Save COYPU Feeder project"), suggested,
+            tr("COYPU Feeder project (*.coypuf)"))
         if not path:
             return False
         if not path.lower().endswith(".coypuf"):
@@ -1310,23 +1318,23 @@ class App(QMainWindow):
         from project_io import save_project
         if not self._tracks:
             self.message_bar.tell(
-                "warning", "There is nothing to save yet. Load a line first.")
+                "warning", tr("There is nothing to save yet. Load a line first."))
             return False
         try:
             save_project(path, self._collect_state())
         except Exception as exc:
             self.message_bar.tell(
-                "error", f"The project was not saved to {path}. {reason(exc)} "
-                "Your changes are kept here.", key="save",
-                action=("Save as…", self._on_save_project_as))
-            self.log_panel.log(f"Save failed: {exc}", "error")
+                "error", tr("The project was not saved to {0}. {1} "
+                   "Your changes are kept here.", path, reason(exc)), key="save",
+                action=(tr("Save as…"), self._on_save_project_as))
+            self.log_panel.log(tr("Save failed: {0}", reason(exc)), "error")
             return False
         self.message_bar.settle("save")
         self._project_path = path
         self._set_dirty(False)
         self._push_recent(path)
-        self.log_panel.log(f"Project saved: {path}", "ok")
-        self.statusBar().showMessage(f"Project saved: {path}")
+        self.log_panel.log(tr("Project saved: {0}", path), "ok")
+        self.statusBar().showMessage(tr("Project saved: {0}", path))
         return True
 
     def _load_project(self, path: str):
@@ -1334,17 +1342,17 @@ class App(QMainWindow):
         import os
         if not os.path.exists(path):
             self.message_bar.tell(
-                "error", f"The project was not opened, {path} does not exist any "
-                "more. It may have been moved or renamed.", key="open",
-                action=("Open another…", self._on_open_project))
+                "error", tr("The project was not opened, {0} does not exist any "
+                   "more. It may have been moved or renamed.", path), key="open",
+                action=(tr("Open another…"), self._on_open_project))
             return
         try:
             st = load_project(path)
         except Exception as exc:
             self.message_bar.tell(
-                "error", f"{path} could not be opened. {reason(exc)}", key="open",
-                action=("Open another…", self._on_open_project))
-            self.log_panel.log(f"Open failed: {exc}", "error")
+                "error", tr("{0} could not be opened. {1}", path, reason(exc)), key="open",
+                action=(tr("Open another…"), self._on_open_project))
+            self.log_panel.log(tr("Open failed: {0}", reason(exc)), "error")
             return
 
         self._start_over()
@@ -1375,10 +1383,10 @@ class App(QMainWindow):
             # is clickable" if this goes unnoticed. Surface it loudly rather
             # than silently falling back to that.
             self.log_panel.log(
-                "This project has no alignment elements to display "
-                "(no PI model in the file, or it rebuilt to nothing) — only "
-                "the raw OSM track is shown, and it isn't interactive. Re-run "
-                "Candidates for this section to rebuild the alignment.", "warn")
+                tr("This project has no alignment elements to display "
+                   "(no vertex model in the file, or it rebuilt to nothing) — only "
+                   "the raw OSM track is shown, and it isn't interactive. Re-run "
+                   "Candidates for this section to rebuild the alignment."), "warn")
         if self._elements:
             self.element_table.prepare(
                 self._pi_model, self._elements,
@@ -1409,9 +1417,10 @@ class App(QMainWindow):
         self._push_recent(path)
         n_pi = len(self._pi_model.pis) if self._pi_model else 0
         self.log_panel.log(
-            f"Project opened: {path} — {nf.count(len(self._tracks), 'track', 'tracks')}, "
-            f"{len(self._elements)} elements, {n_pi} PIs, "
-            f"{nf.count(len(self._stations), 'station', 'stations')}.", "ok")
+            tr("Project opened: {0} — {1}, "
+               "{2} elements, {3} vertices, "
+               "{4}.",
+               path, nf.count(len(self._tracks), 'track', 'tracks'), len(self._elements), n_pi, nf.count(len(self._stations), 'station', 'stations')), "ok")
         step = st.get("step", S_DESIGN)
         if step not in self._step_reasons():
             self._goto_step(step)
@@ -1506,7 +1515,7 @@ class App(QMainWindow):
         outer.addWidget(self._main_splitter, 1)
 
         self.statusBar().showMessage(
-            "Search for a line, or zoom in and use In view.")
+            tr("Search for a line, or zoom in and use In view."))
 
     def _form_width(self) -> int:
         """One width for all forms, so that the map keeps its place between
@@ -1695,48 +1704,48 @@ class App(QMainWindow):
     # ------------------------------------------------------------------
 
     _STEP_TIPS = {
-        S_FIND: ("Step 1 — Find line", [
-            "Search by line number, name or OSM relation ID,",
-            "or zoom the map and use 'In view'.",
+        S_FIND: (tr("Step 1 — Find line"), [
+            tr("Search by line number, name or OSM relation ID,"),
+            tr("or zoom the map and use 'In view'."),
         ]),
-        S_SELECT: ("Step 2 — Select section", [
-            "Tick the tracks that belong to your section;",
-            "click a row to highlight it on the map.",
+        S_SELECT: (tr("Step 2 — Select section"), [
+            tr("Tick the tracks that belong to your section;"),
+            tr("click a row to highlight it on the map."),
         ]),
-        S_CONFIG: ("Step 3 — Settings", [
-            "Max deviation = PI extraction tolerance;",
-            "transition length applies to Level 3.",
+        S_CONFIG: (tr("Step 3 — Settings"), [
+            tr("Max deviation = vertex extraction tolerance;"),
+            tr("transition length applies to Level 3."),
         ]),
-        S_CANDIDATES: ("Step 4 — Candidates", [
-            "Three levels are computed; point at a card to highlight",
-            "its line on the map, then select one.",
+        S_CANDIDATES: (tr("Step 4 — Candidates"), [
+            tr("Three levels are computed; point at a card to highlight"),
+            tr("its line on the map, then select one."),
         ]),
-        S_DESIGN: ("Step 5 — Edit alignment", [
-            "Edit the radius or the transition length in the table; the map updates live.",
-            "Click an element in the table, on the map or in the strip to select it; Ctrl+click adds more.",
-            "Select the first and the last straight, then 'Merge curves'.",
-            "Short straights between curves offer 'Join curves' under the table.",
-            "'Curve runs' replaces runs of same-direction curves joined by short straights",
-            "with one curve that has transition curves; most runs are merged already.",
-            "'Redraw alignment' draws everything again after a map reload.",
+        S_DESIGN: (tr("Step 5 — Edit alignment"), [
+            tr("Edit the radius or the transition length in the table; the map updates live."),
+            tr("Click an element in the table, on the map or in the strip to select it; Ctrl+click adds more."),
+            tr("Select the first and the last straight, then 'Merge curves'."),
+            tr("Short straights between curves offer 'Join curves' under the table."),
+            tr("'Curve runs' replaces runs of same-direction curves joined by short straights"),
+            tr("with one curve that has transition curves; most runs are merged already."),
+            tr("'Redraw alignment' draws everything again after a map reload."),
         ]),
-        S_STATIONS: ("Step 6 — Stations", [
-            "Auto-detect stations from OSM, place on map, or add rows.",
-            "Municipality & population fills in where each stop lies (Sp rule).",
-            "COYPU's stops CSV is written next to the LandXML.",
+        S_STATIONS: (tr("Step 6 — Stations"), [
+            tr("Auto-detect stations from OSM, place on map, or add rows."),
+            tr("Municipality & population fills in where each stop lies (Sp rule)."),
+            tr("COYPU's stops CSV is written next to the LandXML."),
         ]),
-        S_CROSSSEC: ("Step 7 — Cross-sections", [
-            "Optional terrain cross-slope check at perpendicular offsets.",
+        S_CROSSSEC: (tr("Step 7 — Cross-sections"), [
+            tr("Optional terrain cross-slope check at perpendicular offsets."),
         ]),
-        S_VERTICAL: ("Step 8 — Vertical alignment", [
-            "'Sample terrain' reads the heights along the fitted axis.",
-            "Pick a smoothing algorithm; the profile redraws as you tune it.",
-            "The gradient limit always holds, steeper terrain becomes cut or fill.",
-            "Add tunnel/bridge ranges to connect two points in a straight line.",
-            "Drag to pan the profile, wheel to zoom, double-click to reset.",
+        S_VERTICAL: (tr("Step 8 — Vertical alignment"), [
+            tr("'Sample terrain' reads the heights along the fitted axis."),
+            tr("Pick a smoothing algorithm; the profile redraws as you tune it."),
+            tr("The gradient limit always holds, steeper terrain becomes cut or fill."),
+            tr("Add tunnel/bridge ranges to connect two points in a straight line."),
+            tr("Drag to pan the profile, wheel to zoom, double-click to reset."),
         ]),
-        S_EXPORT: ("Step 9 — Export", [
-            "Choose the coordinate system and the file; the preview shows the LandXML first.",
+        S_EXPORT: (tr("Step 9 — Export"), [
+            tr("Choose the coordinate system and the file; the preview shows the LandXML first."),
         ]),
     }
 
@@ -1752,15 +1761,15 @@ class App(QMainWindow):
         r = {}
         if not self._tracks:
             for i in (S_SELECT, S_CONFIG, S_CANDIDATES):
-                r[i] = "Find and fetch a railway first (step 1)."
+                r[i] = tr("Find and fetch a railway first (step 1).")
         elif not self._selected_tracks:
             for i in (S_CONFIG, S_CANDIDATES):
-                r[i] = "Select at least one track (step 2)."
+                r[i] = tr("Select at least one track (step 2).")
         elif not self._settings:
-            r[S_CANDIDATES] = "Confirm the geometry settings (step 3)."
+            r[S_CANDIDATES] = tr("Confirm the geometry settings (step 3).")
         if not self._elements:
             for i in (S_DESIGN,) + self._DOWNSTREAM:
-                r[i] = "Select a candidate level first (step 4)."
+                r[i] = tr("Select a candidate level first (step 4).")
         # Level 1 (raw OSM polyline) has no PI model — the step stays
         # available (read-only refine metrics), but Step5Design's own
         # Consolidate section self-disables (see prepare()/bind()).
@@ -1782,12 +1791,12 @@ class App(QMainWindow):
         self._cmd["back"].setEnabled(
             can_undo or self._current_step in self._toolbar_back_map)
         self._cmd["back"].setToolTip(
-            f"Undo: {self._edit_history.peek_undo_label()}" if can_undo
-            else "Go to the previous step")
+            tr("Undo: {0}", self._edit_history.peek_undo_label()) if can_undo
+            else tr("Go to the previous step"))
         self._cmd["forward"].setEnabled(can_redo or suggested is not None)
         self._cmd["forward"].setToolTip(
-            f"Redo: {self._edit_history.peek_redo_label()}" if can_redo
-            else "Go to the next suggested step")
+            tr("Redo: {0}", self._edit_history.peek_redo_label()) if can_redo
+            else tr("Go to the next suggested step"))
         self._refresh_commands()
 
     def _goto_step(self, idx: int):
@@ -1841,16 +1850,16 @@ class App(QMainWindow):
             self.message_bar.settle(OUTDATED)
         elif idx == S_VERTICAL:
             self.message_bar.tell(
-                "outdated", "Out of date: the terrain was sampled before the "
-                "alignment changed, so the heights belong to the old line.",
+                "outdated", tr("Out of date: the terrain was sampled before the "
+                   "alignment changed, so the heights belong to the old line."),
                 key=OUTDATED,
-                action=("Sample again", self.step8_vertical.sample_terrain))
+                action=(tr("Sample again"), self.step8_vertical.sample_terrain))
         else:
             self.message_bar.tell(
-                "outdated", "Out of date: the vertical alignment was measured "
-                "before the alignment changed. The file would hold the old "
-                "heights.", key=OUTDATED,
-                action=("Vertical alignment", lambda: self._goto_step(S_VERTICAL)))
+                "outdated", tr("Out of date: the vertical alignment was measured "
+                   "before the alignment changed. The file would hold the old "
+                   "heights."), key=OUTDATED,
+                action=(tr("Vertical alignment"), lambda: self._goto_step(S_VERTICAL)))
 
     # ------------------------------------------------------------------
     # Vertical profile ↔ map hover link
@@ -1866,7 +1875,7 @@ class App(QMainWindow):
                 self._chainage_lookup = chainage_lookup(self._elements, self._work_epsg)
             except Exception as exc:
                 self._chainage_lookup = None
-                self.log_panel.log(f"Profile/map hover link unavailable: {exc}", "warn")
+                self.log_panel.log(tr("Profile/map hover link unavailable: {0}", exc), "warn")
                 return None
             self._chainage_lookup_for = self._elements
         return self._chainage_lookup
@@ -1948,7 +1957,7 @@ class App(QMainWindow):
     def _on_chainage_picked(self, s: float):
         """A place on the line picked in the strip or typed in the header."""
         if not self._elements:
-            self.statusBar().showMessage("There is no alignment to go to yet.")
+            self.statusBar().showMessage(tr("There is no alignment to go to yet."))
             return
         i = self.line_strip.element_at(s)
         self.line_strip.set_cursor(s)
@@ -1990,7 +1999,7 @@ class App(QMainWindow):
             k = round(min(1.0, max(0.0, part)) * (len(pts) - 1))
             lat, lon = projected_to_wgs84([tuple(pts[k][:2])], self._work_epsg)[0]
         except Exception as exc:
-            self.log_panel.log(f"The point cannot be shown on the map: {exc}", "warn")
+            self.log_panel.log(tr("The point cannot be shown on the map: {0}", exc), "warn")
             return
         self.map_widget.set_track_cursor(lat, lon)
 
@@ -2010,8 +2019,8 @@ class App(QMainWindow):
         k = int(np.argmax(dist))
         latlon = projected_to_wgs84([tuple(model.xy_ref[k])], self._work_epsg)[0]
         self.map_widget.show_worst_point(
-            latlon, f"{nf.number(float(dist[k]), 2)} m from the OSM track, "
-                    f"limit {nf.number(limit, 2)} m")
+            latlon, tr("{0} m from the OSM track, "
+                       "limit {1} m", nf.number(float(dist[k]), 2), nf.number(limit, 2)))
 
     def _on_show_elements_to_check(self):
         from .element_table import FILTER_CHECK
@@ -2025,12 +2034,12 @@ class App(QMainWindow):
     def _step_results(self) -> dict:
         """{step: (sign, what it gave)}"""
         wait, done = STATE_WAITING, STATE_DONE
-        r = {S_FIND: (wait, "Not chosen yet"), S_SELECT: (wait, ""),
+        r = {S_FIND: (wait, tr("Not chosen yet")), S_SELECT: (wait, ""),
              S_CONFIG: (wait, ""), S_CANDIDATES: (wait, ""),
-             S_DESIGN: (wait, ""), S_STATIONS: (wait, "No stations yet"),
-             S_CROSSSEC: (wait, "Optional"),
-             S_VERTICAL: (wait, "Not calculated yet"),
-             S_EXPORT: (wait, "Not created yet")}
+             S_DESIGN: (wait, ""), S_STATIONS: (wait, tr("No stations yet")),
+             S_CROSSSEC: (wait, tr("Optional")),
+             S_VERTICAL: (wait, tr("Not calculated yet")),
+             S_EXPORT: (wait, tr("Not created yet"))}
         if self._tracks:
             r[S_FIND] = (done, self._line_name()
                          or nf.count(len(self._tracks), "track", "tracks"))
@@ -2039,13 +2048,13 @@ class App(QMainWindow):
             r[S_SELECT] = (done, nf.count(len(self._selected_tracks), "track", "tracks")
                            + ", " + nf.count(points, "point", "points"))
         if self._settings:
-            r[S_CONFIG] = (done, f"Deviation up to {nf.number(self._limit(), 2)} m")
+            r[S_CONFIG] = (done, tr("Deviation up to {0} m", nf.number(self._limit(), 2)))
         if self._elements:
             r[S_CANDIDATES] = (done, _LEVEL_NOTES.get(self._level, "Chosen"))
             text = nf.count(len(self._elements), "element", "elements")
             over = self.element_table.check_count()
             if over:
-                text += f", {nf.number(over)} to check"
+                text += tr(", {0} to check", nf.number(over))
             r[S_DESIGN] = (STATE_WARNING if over else done, text)
         if self._stations:
             r[S_STATIONS] = (done, nf.count(len(self._stations), "stop", "stations and stops"))
@@ -2059,7 +2068,7 @@ class App(QMainWindow):
             r[S_EXPORT] = (done, os.path.basename(self._export_path))
         for i in self._outdated | ({S_VERTICAL} if self._heights_are_old() else set()):
             if r[i][0] == done:
-                r[i] = (STATE_OUTDATED, "Out of date, " + r[i][1])
+                r[i] = (STATE_OUTDATED, tr("Out of date, ") + r[i][1])
         return r
 
     # Steps whose map view is expected to show the interactive per-element
@@ -2134,10 +2143,10 @@ class App(QMainWindow):
             self._stale.discard(idx)
             self._outdated.discard(idx)
             self.log_panel.log(
-                f"Step {idx + 1} refreshed from the edited alignment "
-                f"({len(self._elements)} elements).", "info")
+                tr("Step {0} refreshed from the edited alignment "
+                   "({1} elements).", idx + 1, len(self._elements)), "info")
         except Exception as exc:
-            self.log_panel.log(f"Could not refresh step {idx + 1}: {exc}", "warn")
+            self.log_panel.log(tr("Could not refresh step {0}: {1}", idx + 1, exc), "warn")
 
     # ------------------------------------------------------------------
     # Step 2 map interactions
@@ -2146,20 +2155,20 @@ class App(QMainWindow):
     def _on_highlight_changed(self, idx: int):
         self.map_widget.highlight_track(idx)
         if idx < 0:
-            self.statusBar().showMessage("Track highlight reset — all tracks shown.")
+            self.statusBar().showMessage(tr("Track highlight reset — all tracks shown."))
         elif idx < len(self._tracks):
             self.statusBar().showMessage(
-                f"Highlighted track {idx + 1}: {self._tracks[idx].name}"
+                tr("Highlighted track {0}: {1}", idx + 1, self._tracks[idx].name)
             )
 
     def _on_fit_to_tracks(self):
         if self._tracks:
             self.map_widget.fly_to_tracks()
             self.statusBar().showMessage(
-                f"Zooming map to {nf.count(len(self._tracks), 'track', 'tracks')}."
+                tr("Zooming map to {0}.", nf.count(len(self._tracks), 'track', 'tracks'))
             )
         else:
-            self.statusBar().showMessage("No tracks loaded yet.")
+            self.statusBar().showMessage(tr("No tracks loaded yet."))
 
     # ------------------------------------------------------------------
     # Step 6 map interactions
@@ -2170,7 +2179,7 @@ class App(QMainWindow):
         if alignments and any(len(a) > 0 for a in alignments):
             self.map_widget.show_osm_reference(alignments)
             self.statusBar().showMessage(
-                "OSM reference drawn (dashed line). Fitting geometry…"
+                tr("OSM reference drawn (dashed line). Fitting geometry…")
             )
 
     def _on_alignment_ready(self, alignments: list):
@@ -2192,14 +2201,14 @@ class App(QMainWindow):
         if self._elements:
             self._render_elements_on_map(self._elements, fit_view=True)
             self.statusBar().showMessage(
-                f"Export complete — alignment shown on map "
-                f"({len(self._elements)} elements). Hover any segment for "
-                "parameters.")
+                tr("Export complete — alignment shown on map "
+                   "({0} elements). Hover any segment for "
+                   "parameters.", len(self._elements)))
             return
         if not alignments or not any(len(a) > 0 for a in alignments):
             self.statusBar().showMessage(
-                "Export finished but alignment contains no points — "
-                "nothing drawn on map."
+                tr("Export finished but alignment contains no points — "
+                   "nothing drawn on map.")
             )
             return
         # No working element list at all (shouldn't normally happen — export
@@ -2207,8 +2216,9 @@ class App(QMainWindow):
         self.map_widget.show_alignment(alignments)
         total_pts = sum(len(a) for a in alignments)
         self.statusBar().showMessage(
-            f"Both overlays ready — solid: fitted LandXML ({total_pts} pts)  "
-            f"dashed: OSM reference  ({nf.count(len(alignments), 'track', 'tracks')})."
+            tr("Both overlays ready — solid: fitted LandXML ({0} pts)  "
+               "dashed: OSM reference  ({1}).",
+               total_pts, nf.count(len(alignments), 'track', 'tracks'))
         )
 
     def _on_alignment_segments_ready(self, segments: list):
@@ -2227,13 +2237,14 @@ class App(QMainWindow):
         n_arc    = sum(1 for s in segments if s.get("type") == "Arc")
         n_spiral = sum(1 for s in segments if s.get("type") == "Spiral")
         self.statusBar().showMessage(
-            f"Per-element view drawn — {n_line} straights · {n_arc} circular curves · "
-            f"{n_spiral} transition curves. Hover any segment for parameters."
+            tr("Per-element view drawn — {0} straights · {1} circular curves · "
+               "{2} transition curves. Hover any segment for parameters.",
+               n_line, n_arc, n_spiral)
         )
 
     def _on_fit_to_alignment(self):
         self.map_widget.fly_to_alignment()
-        self.statusBar().showMessage("Zooming map to exported alignment.")
+        self.statusBar().showMessage(tr("Zooming map to exported alignment."))
 
     # ------------------------------------------------------------------
     # "Lines in View" search
@@ -2257,17 +2268,19 @@ class App(QMainWindow):
             self.step1.show_view_results(
                 [],
                 status=(
-                    f"View too large ({nf.number(lat_km, 0)} × {nf.number(lon_km, 0)} km). "
-                    f"Zoom in to ≤ {nf.number(_MAX_VIEW_KM, 0)} km and try again."
+                    tr("View too large ({0} × {1} km). "
+                       "Zoom in to ≤ {2} km and try again.",
+                       nf.number(lat_km, 0), nf.number(lon_km, 0), nf.number(_MAX_VIEW_KM, 0))
                 ),
             )
             self.statusBar().showMessage(
-                "View too large for 'In view' search — zoom in more."
+                tr("View too large for 'In view' search — zoom in more.")
             )
             return
 
         self.statusBar().showMessage(
-            f"Searching railway lines in {nf.number(lat_km, 1)} × {nf.number(lon_km, 1)} km view…"
+            tr("Searching railway lines in {0} × {1} km view…",
+               nf.number(lat_km, 1), nf.number(lon_km, 1))
         )
 
         from gui.worker import SearchWorker
@@ -2284,19 +2297,19 @@ class App(QMainWindow):
 
     def _on_view_results_ready(self, results: list):
         n = len(results)
-        status = f"Found {n} railway line{'s' if n != 1 else ''} in current view."
+        status = tr("{0} found in this view.", nf.count(n, 'railway line', 'railway lines'))
         self.step1.show_view_results(results, status)
         self._goto_step(S_FIND)
-        self.statusBar().showMessage(status + " Click a result to load it.")
+        self.statusBar().showMessage(status + tr(" Click a result to load it."))
 
     def _on_view_search_failed(self, error: str):
         summary = (error.splitlines() or [""])[0]   # detail lines → log
-        self.step1.show_view_results([], status="The search did not finish.")
+        self.step1.show_view_results([], status=tr("The search did not finish."))
         self.message_bar.tell(
-            "error", f"The search in the view failed. {error}", key="search",
-            action=("Try again", self._on_search_in_view))
-        self.statusBar().showMessage(f"Lines-in-View search failed: {summary}")
-        self.log_panel.log(f"Lines-in-View search failed: {error}", "warn")
+            "error", tr("The search in the view failed. {0}", error), key="search",
+            action=(tr("Try again"), self._on_search_in_view))
+        self.statusBar().showMessage(tr("Lines-in-View search failed: {0}", summary))
+        self.log_panel.log(tr("Lines-in-View search failed: {0}", error), "warn")
 
     # ------------------------------------------------------------------
     # Railway loaded
@@ -2311,17 +2324,17 @@ class App(QMainWindow):
                 overpass_data.get("elements", []))
         except Exception as exc:
             self.message_bar.tell(
-                "error", f"The tracks of this line could not be read. {reason(exc)}",
+                "error", tr("The tracks of this line could not be read. {0}", reason(exc)),
                 key="fetch")
-            self.statusBar().showMessage(f"Parse error: {exc}")
+            self.statusBar().showMessage(tr("Parse error: {0}", exc))
             return
 
         if not self._tracks:
             self.message_bar.tell(
-                "warning", "This relation holds no continuous track. It may "
-                "have no ways, or they do not follow each other. Choose "
-                "another line.")
-            self.statusBar().showMessage("No tracks found in relation.")
+                "warning", tr("This relation holds no continuous track. It may "
+                   "have no ways, or they do not follow each other. Choose "
+                   "another line."))
+            self.statusBar().showMessage(tr("No tracks found in relation."))
             return
 
         self.map_widget.clear_alignment()
@@ -2330,8 +2343,8 @@ class App(QMainWindow):
         n = len(self._tracks)
         name = relation_info.get("name", "")
         self.statusBar().showMessage(
-            f"Loaded '{name}' — {n} track{'s' if n != 1 else ''} drawn on map. "
-            "Select the tracks to use."
+            tr("{0}: {1} on the map. "
+               "Select the tracks to use.", name, nf.count(n, 'track', 'tracks'))
         )
         self._goto_step(S_SELECT)
 
@@ -2342,7 +2355,8 @@ class App(QMainWindow):
     def _on_section_confirmed(self, selected_tracks: list):
         self._selected_tracks = selected_tracks
         self.statusBar().showMessage(
-            f"{nf.count(len(selected_tracks), 'track', 'tracks')} selected. Now set the values for the alignment."
+            tr("{0} selected. Now set the values for the alignment.",
+               nf.count(len(selected_tracks), 'track', 'tracks'))
         )
         self._goto_step(S_CONFIG)
 
@@ -2388,7 +2402,7 @@ class App(QMainWindow):
             self._selected_tracks, settings, xy_list, chainages_list, work_epsg
         )
         self.statusBar().showMessage(
-            "Calculating the candidates. The map can be moved meanwhile."
+            tr("Calculating the candidates. The map can be moved meanwhile.")
         )
         self._goto_step(S_CANDIDATES)
 
@@ -2471,8 +2485,9 @@ class App(QMainWindow):
         self._update_metrics_chip()
 
         self.statusBar().showMessage(
-            f"{n_line} straights, {n_arc} circular curves and "
-            f"{n_spiral} transition curves. Point at one to see its values."
+            tr("{0} straights, {1} circular curves and "
+               "{2} transition curves. Point at one to see its values.",
+               n_line, n_arc, n_spiral)
         )
         self._goto_step(S_DESIGN)
         self._fly_once_laid_out()
@@ -2569,9 +2584,9 @@ class App(QMainWindow):
             # fresh-wizard path which draws a pre-baked payload instead —
             # so a real failure here needs to be visible, not swallowed.
             self.log_panel.log(
-                f"Map: per-element sampling failed ({exc}) — falling back "
-                "to a plain merged redraw (no hover/click on the map until "
-                "the next successful refresh).", "warn")
+                tr("Map: per-element sampling failed ({0}) — falling back "
+                   "to a plain merged redraw (no hover/click on the map until "
+                   "the next successful refresh).", exc), "warn")
             return None
 
     def _render_elements_on_map(self, elements: list, fit_view: bool = False,
@@ -2649,7 +2664,7 @@ class App(QMainWindow):
                 self.map_widget.show_alignment(
                     [[[lat, lon] for lat, lon in geo_latlon]], style="degraded")
         except Exception as exc:
-            self.statusBar().showMessage(f"Map update failed: {exc}")
+            self.statusBar().showMessage(tr("Map update failed: {0}", exc))
 
     def _show_pi_overlay(self, pi_model, moved_only: int | None = None,
                          tangents_only: bool = False):
@@ -2720,7 +2735,7 @@ class App(QMainWindow):
 
             self.map_widget.show_pi_overlay(payload)
         except Exception as exc:
-            self.statusBar().showMessage(f"PI overlay failed: {exc}")
+            self.statusBar().showMessage(tr("Vertex overlay failed: {0}", exc))
 
     def _on_elements_rebuilt(self, elements: list, metrics: dict,
                              splice: dict | None = None):
@@ -2742,10 +2757,11 @@ class App(QMainWindow):
         self._show_pi_overlay(self.element_table._model)
         self._update_metrics_chip(metrics)
         n_spirals = sum(1 for e in elements if e.get("type") == "Spiral")
-        msg = (f"Alignment rebuilt — {len(elements)} elements "
-               f"({n_spirals} transition curve{'s' if n_spirals != 1 else ''}), "
-               f"largest deviation {nf.number(metrics.get('max_deviation', 0.0), 2)} m, "
-               f"largest kink {nf.number(metrics.get('max_heading_jump_deg', 0.0), 3)}°")
+        msg = (tr("Alignment rebuilt — {0} elements "
+                  "({1}), "
+                  "largest deviation {2} m, "
+                  "largest kink {3}°",
+                  len(elements), nf.count(n_spirals, 'transition curve', 'transition curves'), nf.number(metrics.get('max_deviation', 0.0), 2), nf.number(metrics.get('max_heading_jump_deg', 0.0), 3)))
         self.statusBar().showMessage(msg)
         self.log_panel.log(msg, "ok")
         # Geometry notes from the rebuild (radius clamps, skipped curves, …)
@@ -2764,11 +2780,11 @@ class App(QMainWindow):
         if junctions:
             worst = max(junctions, key=lambda j: j["jump_deg"])
             self.log_panel.log(
-                f"Kink at {len(junctions)} joint"
-                f"{'s' if len(junctions) != 1 else ''}, largest "
-                f"{nf.number(worst['jump_deg'], 3)}° between {palette.kind_name(worst['a_type'])} "
-                f"{worst.get('a_id') or '?'} and {palette.kind_name(worst['b_type'])} "
-                f"{worst.get('b_id') or '?'}.", "warn")
+                tr("Kink at {0}, largest "
+                   "{1}° between {2} "
+                   "{3} and {4} "
+                   "{5}.",
+                   nf.count(len(junctions), 'joint', 'joints'), nf.number(worst['jump_deg'], 3), palette.kind_name(worst['a_type']), worst.get('a_id') or '?', palette.kind_name(worst['b_type']), worst.get('b_id') or '?'), "warn")
 
     def _on_element_rows_selected(self, element_ids: list, pan: bool = True):
         # pan=False for the table's re-push after an edit: restoring the
@@ -2786,8 +2802,8 @@ class App(QMainWindow):
         self.map_widget.show_tracks(tracks, fit=False)
         if self._selected_tracks or self._elements:
             self.log_panel.log(
-                "Tracks changed — re-select and confirm the section before "
-                "continuing (previous fit is now stale).", "warn")
+                tr("Tracks changed — re-select and confirm the section before "
+                   "continuing (previous fit is now stale)."), "warn")
         self._selected_tracks = []
         self._settings = {}
         self._elements = []
@@ -2808,8 +2824,8 @@ class App(QMainWindow):
         self.map_widget.set_split_click_mode(on)
         if on:
             self.log_panel.log(
-                "Split-pick mode armed — click a point on the map to "
-                "insert a PI there.", "info")
+                tr("Split-pick mode armed — click a point on the map to "
+                   "insert a vertex there."), "info")
 
     def _on_track_split_pick_mode(self, on: bool):
         if on:
@@ -2852,14 +2868,14 @@ class App(QMainWindow):
         edit left one of them behind."""
         elements = self._elements or self.element_table.current_elements()
         if not elements:
-            self.log_panel.log("No alignment to show yet.", "warn")
+            self.log_panel.log(tr("No alignment to show yet."), "warn")
             return
         self._render_elements_on_map(elements, fit_view=True)
         self.map_widget.invalidate_pi_overlay()
         self._show_pi_overlay(self._pi_model)
         self.element_table._on_selection(reemit=True)   # re-push the halo
         self._update_metrics_chip()
-        self.log_panel.log("Alignment drawn again.", "ok")
+        self.log_panel.log(tr("Alignment drawn again."), "ok")
 
     def _on_refine_back(self):
         """Go back from Refine to Candidates — restore all candidate overlays."""
@@ -2927,8 +2943,9 @@ class App(QMainWindow):
         self._mark_stale()
         self._refresh_nav()
         self.statusBar().showMessage(
-            f"Alignment now has {len(self._elements)} elements "
-            f"(largest deviation {nf.number(metrics.get('max_deviation', 0.0), 2)} m).")
+            tr("Alignment now has {0} elements "
+               "(largest deviation {1} m).",
+               len(self._elements), nf.number(metrics.get('max_deviation', 0.0), 2)))
 
     # ------------------------------------------------------------------
     # Stations done → go to Cross-section
@@ -2956,8 +2973,9 @@ class App(QMainWindow):
         self.step6_crosssec.prepare(self._elements, self._work_epsg)
         self._stale.discard(S_CROSSSEC)
         self.statusBar().showMessage(
-            f"{nf.count(len(stations), 'station', 'stations')} recorded. Run cross-section "
-            "analysis or skip to the vertical alignment."
+            tr("{0} recorded. Run cross-section "
+               "analysis or skip to the vertical alignment.",
+               nf.count(len(stations), 'station', 'stations'))
         )
         self._goto_step(S_CROSSSEC)
 
@@ -2972,10 +2990,10 @@ class App(QMainWindow):
         n = self._n_cross_sections = len(results)
         self._outdated.discard(S_CROSSSEC)
         msg = (
-            f"Cross-section: {n} stations analysed. Now build the "
-            "vertical alignment."
+            tr("Cross-section: {0} stations analysed. Now build the "
+               "vertical alignment.", n)
             if n else
-            "Skipped cross-section analysis. Now build the vertical alignment."
+            tr("Skipped cross-section analysis. Now build the vertical alignment.")
         )
         self.statusBar().showMessage(msg)
         self._goto_step(S_VERTICAL)
@@ -3020,9 +3038,10 @@ class App(QMainWindow):
         self._set_dirty(True)
         st = getattr(profile, "stats", None) or {}
         self.statusBar().showMessage(
-            f"Vertical alignment confirmed: {st.get('n_pvi', 0)} PVIs, "
-            f"max gradient {nf.number(st.get('max_grade_pm', 0.0), 2)} ‰. "
-            "Choose a file and export.")
+            tr("Vertical alignment confirmed: {0} PVIs, "
+               "max gradient {1} ‰. "
+               "Choose a file and export.",
+               st.get('n_pvi', 0), nf.number(st.get('max_grade_pm', 0.0), 2)))
         self._goto_step(S_EXPORT)
 
     def _on_cross_section_ready(self, left_pts: list, right_pts: list):
@@ -3039,7 +3058,7 @@ class App(QMainWindow):
         self._outdated.discard(S_EXPORT)
         self._refresh_nav()
         self.statusBar().showMessage(
-            f"Export complete (EPSG:{work_epsg}) — alignment shown on map. {filepath}"
+            tr("Export complete (EPSG:{0}) — alignment shown on map. {1}", work_epsg, filepath)
         )
 
     # ------------------------------------------------------------------
@@ -3081,5 +3100,5 @@ class App(QMainWindow):
         self._update_metrics_chip()
         self._goto_step(S_FIND)
         self.statusBar().showMessage(
-            "Ready. Search for a new railway or use 'In view'."
+            tr("Ready. Search for a new railway or use 'In view'.")
         )

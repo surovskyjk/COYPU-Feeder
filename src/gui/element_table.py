@@ -35,17 +35,18 @@ from gui import icons
 from gui.theme import current_tokens
 from gui import palette
 from gui import style_kit as sk
+from i18n import language, tr
 
 # COL_ID holds the id of the element (A5, S5-in) for the program, it is hidden.
-COLS = ["ID", "Element", "From [km]", "L [m]", "R [m]", "Lt [m]", "α [°]",
-        "Δ [m]", "State"]
+COLS = ["ID", tr("Element"), tr("From [km]"), "L [m]", "R [m]", tr("Lt [m]"), "α [°]",
+        "Δ [m]", tr("State")]
 COL_TIPS = [
-    "", "Number of the element from the start of the line and its kind",
-    "Chainage where the element starts", "Length",
-    "Radius of the circular curve, can be edited",
-    "Length of the transition curve, can be edited",
-    "Angle the curve turns by", "Largest distance from the OSM track",
-    "Whether the distance keeps within the limit of the project",
+    "", tr("Number of the element from the start of the line and its kind"),
+    tr("Chainage where the element starts"), tr("Length"),
+    tr("Radius of the circular curve, can be edited"),
+    tr("Length of the transition curve, can be edited"),
+    tr("Angle the curve turns by"), tr("Largest distance from the OSM track"),
+    tr("Whether the distance keeps within the limit of the project"),
 ]
 COL_ID, COL_TYPE, COL_STA, COL_LEN, COL_R, COL_SL, COL_DEFL, COL_DEV, COL_STATE = range(9)
 
@@ -137,8 +138,8 @@ class ElementTableDock(QWidget):
         top.setContentsMargins(10, 8, 10, 8)
         top.setSpacing(8)
         self._search = QLineEdit()
-        self._search.setPlaceholderText("km, type or number")
-        self._search.setAccessibleName("Find an element by km, type or number")
+        self._search.setPlaceholderText(tr("km, type or number"))
+        self._search.setAccessibleName(tr("Find an element by km, type or number"))
         self._search.setClearButtonEnabled(True)
         self._search.setMinimumWidth(100)
         self._search.setMaximumWidth(170)
@@ -173,9 +174,9 @@ class ElementTableDock(QWidget):
         self._merge_busy_bar.setVisible(False)
         top.addWidget(self._merge_busy_bar)
 
-        self._accept_btn = QPushButton("Accept alignment")
+        self._accept_btn = QPushButton(tr("Accept alignment"))
         self._accept_btn.setProperty("primary", True)
-        self._accept_btn.setToolTip("Use this alignment and go on to the stations.")
+        self._accept_btn.setToolTip(tr("Use this alignment and go on to the stations."))
         self._accept_btn.clicked.connect(self.accept_requested.emit)
         top.addWidget(self._accept_btn)
         v.addLayout(top)
@@ -194,7 +195,7 @@ class ElementTableDock(QWidget):
         self._table.horizontalHeaderItem(COL_TYPE).setTextAlignment(
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self._table.setProperty("frameless", True)
-        self._table.setAccessibleName("Alignment elements")
+        self._table.setAccessibleName(tr("Alignment elements"))
         self._table.verticalHeader().setVisible(False)
         self._table.setWordWrap(False)
         self._table.setShowGrid(False)      # the rows carry their own line
@@ -230,28 +231,28 @@ class ElementTableDock(QWidget):
         row.addWidget(self._bar_lbl)
         self._bar_btns: dict[str, QPushButton] = {}
         for key, text, tip, run in (
-            ("restore", "Restore", "Put the omitted curve back.", self._restore_pi),
-            ("omit", "Omit",
-             "Leave this curve out. Its neighbours take over the angle and it "
-             "can be restored at the end of the table.", self._omit_pi),
-            ("reset", "Default values",
-             "Put the radius and the transition length back to the values the "
-             "program estimated.", self._reset_pi),
-            ("spirals_off", "No transition curves",
-             "Remove the transition curves here, the circular curve then meets "
-             "the straights directly.", self._remove_spirals),
-            ("spirals_on", "With transition curves",
-             "Add transition curves of the default length on both sides.",
+            ("restore", tr("Restore"), tr("Put the omitted curve back."), self._restore_pi),
+            ("omit", tr("Omit"),
+             tr("Leave this curve out. Its neighbours take over the angle and it "
+                "can be restored at the end of the table."), self._omit_pi),
+            ("reset", tr("Default values"),
+             tr("Put the radius and the transition length back to the values the "
+                "program estimated."), self._reset_pi),
+            ("spirals_off", tr("No transition curves"),
+             tr("Remove the transition curves here, the circular curve then meets "
+                "the straights directly."), self._remove_spirals),
+            ("spirals_on", tr("With transition curves"),
+             tr("Add transition curves of the default length on both sides."),
              self._add_spirals),
-            ("split", "Insert vertex",
-             "Insert a vertex (PI) in the middle of this straight, for a curve "
-             "the first fit left out.", None),
-            ("join", "Join curves",
-             "Remove this short straight by making the transition curves on "
-             "both sides longer.", None),
-            ("delete", "Delete…",
-             "Remove the vertex (PI) of this curve for good. Omit only leaves "
-             "it out and can be taken back.", self._delete_pi),
+            ("split", tr("Insert vertex"),
+             tr("Insert a vertex (PI) in the middle of this straight, for a curve "
+                "the first fit left out."), None),
+            ("join", tr("Join curves"),
+             tr("Remove this short straight by making the transition curves on "
+                "both sides longer."), None),
+            ("delete", tr("Delete…"),
+             tr("Remove the vertex (PI) of this curve for good. Omit only leaves "
+                "it out and can be taken back."), self._delete_pi),
         ):
             btn = sk.compact(QPushButton(text))
             btn.setToolTip(tip)
@@ -351,7 +352,7 @@ class ElementTableDock(QWidget):
         """The ids _populate() would produce for the current model/elements."""
         out = [el.get("element_id", f"#{i}") for i, el in enumerate(self._elements)]
         if self._model is not None:
-            out += [f"PI {p.index}" for p in self._model.pis if p.omitted]
+            out += [tr("Vertex {0}", p.index) for p in self._model.pis if p.omitted]
         return out
 
     def _update_in_place(self) -> bool:
@@ -390,7 +391,7 @@ class ElementTableDock(QWidget):
             for pid in self._model.pis:
                 if pid.omitted:
                     specs.append({"kind": "om", "pid": pid,
-                                  "id": f"PI {pid.index}", "sig": ("omitted",)})
+                                  "id": tr("Vertex {0}", pid.index), "sig": ("omitted",)})
         return specs
 
     def _fill_row(self, row: int, spec: dict):
@@ -430,10 +431,10 @@ class ElementTableDock(QWidget):
         id_item.setText(spec["id"])
         if spec["kind"] == "om":
             pid = spec["pid"]
-            put(COL_TYPE, f"Vertex {pid.index}, omitted",
-                "A curve left out of the alignment. Select it to restore it.")
+            put(COL_TYPE, tr("Vertex {0}, omitted", pid.index),
+                tr("A curve left out of the alignment. Select it to restore it."))
             put(COL_DEFL, nf.number(math.degrees(pid.deflection), 2, True))
-            put(COL_STATE, "Omitted")
+            put(COL_STATE, tr("Omitted"))
             id_item.setData(Qt.ItemDataRole.UserRole,
                             {"pi": pid.index, "etype": "omitted", "sig": spec["sig"]})
             return
@@ -459,9 +460,10 @@ class ElementTableDock(QWidget):
                          "sig": spec["sig"]})
 
     def _element_label(self, el: dict) -> str:
-        """The name inside a row, after the number, so without a capital."""
+        """The name inside a row, after the number, so without a capital.
+        A German noun keeps its own."""
         name = palette.element_name(el)
-        return name[:1].lower() + name[1:]
+        return name if language() == "de" else name[:1].lower() + name[1:]
 
     def _element_tip(self, el: dict) -> str:
         """What the columns have no room for."""
@@ -469,12 +471,12 @@ class ElementTableDock(QWidget):
         if el.get("type") == "Spiral":
             r = self._spiral_R(el)
             into = math.isinf(float(el.get("radius_start", math.inf)))
-            lines.append("Into the curve" if into else "Out of the curve")
+            lines.append(tr("Into the curve") if into else tr("Out of the curve"))
             if math.isfinite(r):
                 lines.append(f"R = {nf.number(r, 1)} m")
             lines.append(f"A = {nf.number(float(el.get('clothoid_A', 0.0)), 1)} m")
         if el.get("_pi") is not None:
-            lines.append(f"Vertex (PI) {el['_pi']}")
+            lines.append(tr("Vertex (PI) {0}", el['_pi']))
         return "\n".join(lines)
 
     # -- distance from the OSM track -----------------------------------
@@ -510,12 +512,12 @@ class ElementTableDock(QWidget):
                 dev.setText(text)
             over = self.is_over_limit(i)
             if over != bool(state.text()):
-                state.setText("To check" if over else "")
+                state.setText(tr("To check") if over else "")
                 state.setIcon(self._warning_icon() if over else QIcon())
                 state.setForeground(warn if over else ink)
                 state.setToolTip(
-                    f"The distance from the OSM track is over the limit of "
-                    f"{nf.number(self._limit, 2)} m." if over else "")
+                    tr("The distance from the OSM track is over the limit of "
+                       "{0} m.", nf.number(self._limit, 2)) if over else "")
         count = sum(self.is_over_limit(i) for i in range(len(self._devs)))
         if count != self._check_count:
             self._check_count = count
@@ -536,9 +538,9 @@ class ElementTableDock(QWidget):
 
     def _refresh_filter_texts(self):
         curves = sum(1 for e in self._elements if e.get("type") == "Arc")
-        for key, word, n in ((FILTER_ALL, "All", len(self._elements)),
-                             (FILTER_CURVES, "Curves", curves),
-                             (FILTER_CHECK, "To check", self._check_count)):
+        for key, word, n in ((FILTER_ALL, tr("All"), len(self._elements)),
+                             (FILTER_CURVES, tr("Curves"), curves),
+                             (FILTER_CHECK, tr("To check"), self._check_count)):
             self._filter_btns[key].setText(f"{word} {nf.number(n)}")
 
     def _apply_filter(self, *_):
@@ -552,13 +554,13 @@ class ElementTableDock(QWidget):
 
     def _empty_text(self, wanted: str) -> str:
         if not self._elements:
-            return ("No alignment yet. Choose a candidate in the step "
-                    "Candidates, its elements will be listed here.")
+            return (tr("No alignment yet. Choose a candidate in the step "
+                       "Candidates, its elements will be listed here."))
         if wanted:
-            return f"No element matches “{wanted}”. Clear the search to see all."
+            return tr("No element matches “{0}”. Clear the search to see all.", wanted)
         if self._filter == FILTER_CHECK:
-            return "Nothing to check. Every element is within the limit."
-        return "The alignment has no curves."
+            return tr("Nothing to check. Every element is within the limit.")
+        return tr("The alignment has no curves.")
 
     def _row_matches(self, row: int, wanted: str) -> bool:
         meta = self._table.item(row, COL_ID).data(Qt.ItemDataRole.UserRole) or {}
@@ -598,17 +600,17 @@ class ElementTableDock(QWidget):
         if not self._elements:
             label = ""
         elif count == 0:
-            label = "Select an element in the table or on the map"
+            label = tr("Select an element in the table or on the map")
         elif count > 1:
-            label = f"{count} elements selected"
+            label = tr("{0} elements selected", count)
         elif meta.get("etype") == "omitted":
-            label = f"Vertex {meta['pi']}"
+            label = tr("Vertex {0}", meta['pi'])
             shown = {"restore", "delete"}
         else:
             i = meta["elem_index"]
-            label = f"Element {i + 1}"
+            label = tr("Element {0}", i + 1)
             if self._model is None:
-                label += ", this level cannot be edited"
+                label += tr(", this level cannot be edited")
             elif meta["etype"] == "Line":
                 shown = {key for key, ok in zip(("join", "split"),
                                                 self._line_options(i)) if ok}
@@ -813,7 +815,7 @@ class ElementTableDock(QWidget):
         spin.setProperty("field", field)
         spin.valueChanged.connect(self._on_value_spin_changed)
         spin.editingFinished.connect(self._on_value_spin_editing_finished)
-        spin.setAccessibleName("Radius [m]" if field == "radius" else "Transition length [m]")
+        spin.setAccessibleName(tr("Radius [m]") if field == "radius" else tr("Transition length [m]"))
         # Looks like a plain number until its row is selected
         self._rest_spin(spin, True)
         spin.installEventFilter(self)
@@ -894,7 +896,7 @@ class ElementTableDock(QWidget):
         # (pi, field) don't push again, and _apply_pending below skips its
         # own push once this has already happened.
         if self._preview_gesture != (pi_index, field):
-            self._push_history("change of radius or transition length")
+            self._push_history(tr("change of radius or transition length"))
             self._preview_gesture = (pi_index, field)
         self._preview_pending = (pi_index, field, value)
         if not self._preview_timer.isActive():
@@ -923,10 +925,10 @@ class ElementTableDock(QWidget):
         if self._model is None or not self._pending:
             return
         if self._preview_gesture is None:
-            self._push_history("change of radius or transition length")
+            self._push_history(tr("change of radius or transition length"))
         self._preview_gesture = None
         by_index = {p.index: p for p in self._model.pis}
-        labels = {"radius": "radius", "spiral_len": "transition length"}
+        labels = {"radius": tr("radius of the curve"), "spiral_len": tr("transition length")}
         for pi_idx, changes in self._pending.items():
             pid = by_index.get(pi_idx)
             if pid is None:
@@ -934,8 +936,9 @@ class ElementTableDock(QWidget):
             for field_name, value in changes.items():
                 setattr(pid, field_name, value)
                 self.log_message.emit(
-                    f"PI {pi_idx}: {labels.get(field_name, field_name)} "
-                    f"{nf.number(value, 1)} m…", "info")
+                    tr("Vertex {0}: {1} "
+                       "{2} m…",
+                       pi_idx, labels.get(field_name, field_name), nf.number(value, 1)), "info")
         changed = list(self._pending.keys())
         self._pending.clear()
         if changed:
@@ -953,7 +956,7 @@ class ElementTableDock(QWidget):
         pid = next((p for p in self._model.pis if p.index == pi_index), None)
         if pid is None:
             return
-        self._push_history(f"reset PI {pi_index}")
+        self._push_history(tr("reset vertex {0}", pi_index))
         pid.radius = -1.0
         pid.spiral_len = -1.0
         pid.merged_with_next = False
@@ -963,26 +966,27 @@ class ElementTableDock(QWidget):
         from geometry.candidates import add_spirals
         if self._model is None:
             return
-        self._push_history(f"add transition curves PI {pi_index}")
+        self._push_history(tr("add transition curves at vertex {0}", pi_index))
         ok, msg = add_spirals(self._model, pi_index)
         if not ok:
             self._discard_history()
-            self.log_message.emit(f"Add transition curves PI {pi_index}: {msg}", "warn")
+            self.log_message.emit(tr("Add transition curves at vertex {0}: {1}", pi_index, msg), "warn")
             return
-        self.log_message.emit(f"Add transition curves PI {pi_index}: {msg}", "ok")
+        self.log_message.emit(tr("Add transition curves at vertex {0}: {1}", pi_index, msg), "ok")
         self._rebuild(span=(pi_index, pi_index))
 
     def _remove_spirals(self, pi_index: int):
         from geometry.candidates import remove_spirals
         if self._model is None:
             return
-        self._push_history(f"remove transition curves PI {pi_index}")
+        self._push_history(tr("remove transition curves at vertex {0}", pi_index))
         ok, msg = remove_spirals(self._model, pi_index)
         if not ok:
             self._discard_history()
-            self.log_message.emit(f"Remove transition curves PI {pi_index}: {msg}", "warn")
+            self.log_message.emit(tr("Remove transition curves at vertex {0}: {1}",
+                                     pi_index, msg), "warn")
             return
-        self.log_message.emit(f"Remove transition curves PI {pi_index}: {msg}", "ok")
+        self.log_message.emit(tr("Remove transition curves at vertex {0}: {1}", pi_index, msg), "ok")
         self._rebuild(span=(pi_index, pi_index))
 
     def _set_pi(self, pi_index: int, omitted: bool):
@@ -991,7 +995,8 @@ class ElementTableDock(QWidget):
         pid = next((p for p in self._model.pis if p.index == pi_index), None)
         if pid is None:
             return
-        self._push_history(f"{'omit' if omitted else 'restore'} PI {pi_index}")
+        self._push_history(
+            tr("omit vertex {0}", pi_index) if omitted else tr("restore vertex {0}", pi_index))
         pid.omitted = omitted
         self._rebuild(span=(pi_index, pi_index))
 
@@ -1003,16 +1008,16 @@ class ElementTableDock(QWidget):
         """
         from geometry.candidates import insert_pi, nearest_xy_ref_index
         if self._model is None:
-            return False, "No editable model."
+            return False, tr("No editable model.")
         j_ref = nearest_xy_ref_index(self._model, point_xy)
-        self._push_history("split at map point")
+        self._push_history(tr("split at map point"))
         ok, msg = insert_pi(self._model, j_ref)
         if ok:
             self.log_message.emit(msg, "ok")
             self._rebuild(regenerate=False)
         else:
             self._discard_history()
-            self.log_message.emit(f"Split at picked point: {msg}", "warn")
+            self.log_message.emit(tr("Split at picked point: {0}", msg), "warn")
         return ok, msg
 
     def _split_line(self, elem_index: int):
@@ -1023,12 +1028,12 @@ class ElementTableDock(QWidget):
         mid = [(el["start"][0] + el["end"][0]) / 2.0,
                (el["start"][1] + el["end"][1]) / 2.0]
         j_ref = nearest_xy_ref_index(self._model, mid)
-        self._push_history("split line")
+        self._push_history(tr("split line"))
         ok, msg = insert_pi(self._model, j_ref)
         if not ok:
             self._discard_history()
-            self.log_message.emit(f"Split line: {msg}", "warn")
-            tell(self, "warning", f"The straight cannot be split here. {msg}")
+            self.log_message.emit(tr("Split line: {0}", msg), "warn")
+            tell(self, "warning", msg)
             return
         self.log_message.emit(msg, "ok")
         self._rebuild(regenerate=False)   # insert_pi already rebuilt
@@ -1037,18 +1042,18 @@ class ElementTableDock(QWidget):
         from geometry.candidates import delete_pi
         if self._model is None:
             return
-        if not ask(self, "Delete vertex",
-                   f"Delete vertex {pi_index}? The curves beside it will connect "
-                   "directly.\n\nOmit leaves the curve out as well, but keeps the "
-                   "vertex in the table so it can be brought back.",
-                   "Delete vertex", "Keep vertex"):
+        if not ask(self, tr("Delete vertex"),
+                   tr("Delete vertex {0}? The curves beside it will connect "
+                      "directly.\n\nOmit leaves the curve out as well, but keeps the "
+                      "vertex in the table so it can be brought back.", pi_index),
+                   tr("Delete vertex"), tr("Keep vertex")):
             return
-        self._push_history(f"delete PI {pi_index}")
+        self._push_history(tr("delete vertex {0}", pi_index))
         ok, msg = delete_pi(self._model, pi_index)
         if not ok:
             self._discard_history()
-            self.log_message.emit(f"Delete PI {pi_index}: {msg}", "warn")
-            tell(self, "warning", f"Vertex {pi_index} cannot be deleted. {msg}")
+            self.log_message.emit(tr("Delete vertex {0}: {1}", pi_index, msg), "warn")
+            tell(self, "warning", msg)
             return
         self.log_message.emit(msg, "ok")
         self._rebuild(regenerate=False)   # delete_pi already rebuilt
@@ -1063,19 +1068,21 @@ class ElementTableDock(QWidget):
         n = len(self._model.xy_ref)
         j_start, j_end = (j_ref, n - 1) if which == "start" else (0, j_ref)
         removed_pts = j_start + (n - 1 - j_end)
-        side = "before" if which == "start" else "after"
-        if not ask(self, f"Trim {side}",
-                   f"Remove the alignment {side} the selected element? "
-                   f"{nf.number(removed_pts)} of {nf.number(n)} OSM points will "
-                   "go.\n\nUndo brings them back.",
-                   f"Trim {side}", "Keep the whole line"):
+        before = which == "start"
+        name = tr("Trim before") if before else tr("Trim after")
+        if not ask(self, name,
+                   (tr("Remove the alignment before the selected element?") if before
+                    else tr("Remove the alignment after the selected element?"))
+                   + tr("\n\n{0} of {1} OSM points "
+                      "will go. Undo brings them back.", nf.number(removed_pts), nf.number(n)),
+                   name, tr("Keep the whole line")):
             return
-        self._push_history(f"trim {which}")
+        self._push_history(name)
         ok, msg = trim_alignment(self._model, j_start, j_end)
         if not ok:
             self._discard_history()
-            self.log_message.emit(f"Trim {which}: {msg}", "warn")
-            tell(self, "warning", f"The alignment cannot be trimmed here. {msg}")
+            self.log_message.emit(f"{name}: {msg}", "warn")
+            tell(self, "warning", tr("The alignment cannot be trimmed here. {0}", msg))
             return
         self.log_message.emit(msg, "ok")
         self._rebuild(regenerate=False)   # trim_alignment already rebuilt
@@ -1084,25 +1091,26 @@ class ElementTableDock(QWidget):
         from geometry.candidates import merge_intermediate_line
         if self._model is None:
             return
-        self._push_history(f"join curves PI {pi_a}+{pi_b}")
+        self._push_history(tr("join curves at vertices {0}+{1}", pi_a, pi_b))
         ok, msg = merge_intermediate_line(self._model, pi_a, pi_b)
         if not ok:
             self._discard_history()
-            self.log_message.emit(f"Join curves PI {pi_a}+{pi_b}: {msg}", "warn")
-            tell(self, "warning", f"The curves at vertices {pi_a} and {pi_b} cannot be joined. {msg}")
+            self.log_message.emit(tr("Join curves at vertices {0}+{1}: {2}", pi_a, pi_b, msg), "warn")
+            tell(self, "warning", tr("The curves at vertices {0} and {1} cannot be joined. {2}",
+                                     pi_a, pi_b, msg))
             return
-        self.log_message.emit(f"Join curves PI {pi_a}+{pi_b}: {msg}", "ok")
+        self.log_message.emit(tr("Join curves at vertices {0}+{1}: {2}", pi_a, pi_b, msg), "ok")
         self._rebuild(regenerate=False)   # merge already rebuilt the geometry
 
     def _undo_merge(self, pi_a: int):
         from geometry.candidates import undo_merge
         if self._model is None:
             return
-        self._push_history(f"undo joining of curves PI {pi_a}")
+        self._push_history(tr("undo joining of curves at vertex {0}", pi_a))
         ok, _ = undo_merge(self._model, pi_a)
         if not ok:
             self._discard_history()
-        self.log_message.emit(f"Merge at PI {pi_a} undone.", "info")
+        self.log_message.emit(tr("Merge at vertex {0} undone.", pi_a), "info")
         self._rebuild(regenerate=False)   # undo already rebuilt the geometry
 
     def selected_merge_pi(self) -> int | None:
@@ -1215,8 +1223,8 @@ class ElementTableDock(QWidget):
         rng = self._selected_pi_range()
         if rng is None:
             tell(self, "warning",
-                 "Merging needs at least two curves. Select the rows from the "
-                 "first to the last straight of the section in the table.")
+                 tr("Merging needs at least two curves. Select the rows from the "
+                    "first to the last straight of the section in the table."))
             return
 
         prefer = None
@@ -1226,7 +1234,7 @@ class ElementTableDock(QWidget):
             if prefer is None:
                 return   # user cancelled
 
-        self._push_history(f"merge PIs {rng[0]}–{rng[1]}")
+        self._push_history(tr("merge vertices {0}–{1}", rng[0], rng[1]))
         self._merge_busy_bar.setVisible(True)
         QApplication.processEvents()   # let the bar actually paint before the call
         try:
@@ -1235,8 +1243,9 @@ class ElementTableDock(QWidget):
             self._merge_busy_bar.setVisible(False)
         if not ok:
             self._discard_history()
-            self.log_message.emit(f"Merge PI range {rng[0]}–{rng[1]}: {msg}", "warn")
-            tell(self, "warning", f"Vertices {rng[0]} to {rng[1]} cannot be merged. {msg}")
+            self.log_message.emit(tr("Merge vertex range {0}–{1}: {2}", rng[0], rng[1], msg), "warn")
+            tell(self, "warning", tr("Vertices {0} to {1} cannot be merged. {2}",
+                                     rng[0], rng[1], msg))
             return
         self.log_message.emit(msg, "ok")
         self._rebuild(regenerate=False)   # merge_pi_range already rebuilt
@@ -1251,12 +1260,12 @@ class ElementTableDock(QWidget):
         import math as _m
         labels = []
         for c in choice.candidates:
-            dev = (f"deviation {nf.number(c.max_dev, 2)} m"
-                   if c.ok and c.max_dev is not None else "cannot be built")
+            dev = (tr("deviation {0} m", nf.number(c.max_dev, 2))
+                   if c.ok and c.max_dev is not None else tr("cannot be built"))
             labels.append(f"{nf.number(c.total_deg, 0, True)}°, {dev}")
-        i = choose(self, "Which turn did you mean?",
-                   "The curves in this range can be read as a turn to one side "
-                   "or to the other.", labels)
+        i = choose(self, tr("Which turn did you mean?"),
+                   tr("The curves in this range can be read as a turn to one side "
+                      "or to the other."), labels)
         return None if i is None else _m.radians(choice.candidates[i].total_deg)
 
     def _on_selection(self, reemit: bool = False):

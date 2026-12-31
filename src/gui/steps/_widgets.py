@@ -119,6 +119,7 @@ def _hline() -> QFrame:
 def _row_label(text: str) -> QLabel:
     lbl = QLabel(text)
     lbl.setFixedWidth(LABEL_WIDTH)
+    lbl.setWordWrap(True)       # a German label can need two lines
     return lbl
 
 
@@ -202,8 +203,7 @@ def _labeled_combo(
     combo.setFixedHeight(CONTROL_HEIGHT)
     if tooltip:
         combo.setToolTip(tooltip)
-    row.addWidget(combo)
-    row.addStretch()
+    row.addWidget(combo, 1)
 
     layout.addLayout(row)
     return combo
@@ -231,6 +231,7 @@ def _stat_row(layout: QVBoxLayout, label: str) -> QLabel:
     lbl = QLabel(label)
     lbl.setProperty("role", "note")
     lbl.setFixedWidth(155)
+    lbl.setWordWrap(True)
     row.addWidget(lbl)
 
     val = QLabel(nf.NO_VALUE_TEXT)

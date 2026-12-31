@@ -26,6 +26,7 @@ from gui.steps._widgets import (
     _labeled_combo, _labeled_spin, _stat_row, set_primary, step_footer,
     step_form,
 )
+from i18n import tr
 
 
 class Step6CrossSection(ThemedPanel, QWidget):
@@ -62,36 +63,36 @@ class Step6CrossSection(ThemedPanel, QWidget):
 
     def _build(self):
         root = step_form(
-            self, "Cross-sections",
-            "Measures the terrain on both sides of the axis and shows where "
-            "large embankments or cuttings would be needed. This step is "
-            "optional.")
+            self, tr("Cross-sections"),
+            tr("Measures the terrain on both sides of the axis and shows where "
+               "large embankments or cuttings would be needed. This step is "
+               "optional."))
 
         # ── Parameters ──────────────────────────────────────────────────
-        params = QGroupBox("Parameters")
+        params = QGroupBox(tr("Parameters"))
         pg = QVBoxLayout(params)
         pg.setSpacing(6)
 
         self._offset_spin = _labeled_spin(
-            pg, "Offset distance:", 1.0, 500.0, 10.0, " m",
-            "Perpendicular distance from axis to left/right sample points.",
+            pg, tr("Offset distance:"), 1.0, 500.0, 10.0, " m",
+            tr("Perpendicular distance from axis to left/right sample points."),
         )
         self._threshold_spin = _labeled_spin(
-            pg, "Colour threshold:", 0.1, 100.0, 2.0, " m",
-            "Elevation differences below this value appear green; "
-            "above it — increasingly red.",
+            pg, tr("Colour threshold:"), 0.1, 100.0, 2.0, " m",
+            tr("Elevation differences below this value appear green; "
+               "above it — increasingly red."),
         )
         self._elev_source_combo = _labeled_combo(
-            pg, "Elevation source:",
-            ["ČÚZK DMR 5G (CZ, ~0.2 m accuracy)", "OpenTopoData (EU-DEM/SRTM, ~25–30 m)"],
-            "Source for terrain elevation at each station and offset point.\n"
-            "ČÚZK DMR 5G: Czech national lidar terrain model, © ČÚZK – on-line.\n"
-            "Falls back to OpenTopoData for any point outside its coverage.",
+            pg, tr("Elevation source:"),
+            [tr("ČÚZK DMR 5G (CZ, ~0.2 m)"), tr("OpenTopoData (~25–30 m)")],
+            tr("Source for terrain elevation at each station and offset point.\n"
+               "ČÚZK DMR 5G: Czech national lidar terrain model, © ČÚZK – on-line.\n"
+               "Falls back to OpenTopoData for any point outside its coverage."),
         )
         root.addWidget(params)
 
         # ── Progress ─────────────────────────────────────────────────────
-        self._status_lbl = QLabel("Ready.")
+        self._status_lbl = QLabel(tr("Ready."))
         self.themed(self._status_lbl, sk.muted_label)
         root.addWidget(self._status_lbl)
 
@@ -104,32 +105,32 @@ class Step6CrossSection(ThemedPanel, QWidget):
         root.addWidget(self._progress_bar)
 
         # ── Results summary ──────────────────────────────────────────────
-        self._results_box = QGroupBox("Results")
+        self._results_box = QGroupBox(tr("Results"))
         rg = QVBoxLayout(self._results_box)
         rg.setSpacing(4)
 
-        self._stat_n     = _stat_row(rg, "Stations analysed:")
-        self._stat_left  = _stat_row(rg, "Largest difference left:")
-        self._stat_right = _stat_row(rg, "Largest difference right:")
-        self._stat_over  = _stat_row(rg, "Stations over threshold:")
+        self._stat_n     = _stat_row(rg, tr("Stations analysed:"))
+        self._stat_left  = _stat_row(rg, tr("Largest difference left:"))
+        self._stat_right = _stat_row(rg, tr("Largest difference right:"))
+        self._stat_over  = _stat_row(rg, tr("Stations over threshold:"))
 
         self._results_box.setEnabled(False)
         root.addWidget(self._results_box)
 
-        self._csv_btn = QPushButton("Export CSV…")
+        self._csv_btn = QPushButton(tr("Export CSV…"))
         self._csv_btn.setEnabled(False)
         self._csv_btn.clicked.connect(self._export_csv)
         root.addWidget(self._csv_btn, 0, Qt.AlignmentFlag.AlignLeft)
         root.addStretch()
 
         # One main action at a time: first the analysis, then its result
-        self._back_btn = QPushButton("Back")
+        self._back_btn = QPushButton(tr("Back"))
         self._back_btn.clicked.connect(self.back_requested.emit)
-        self._run_btn = QPushButton("Run analysis")
+        self._run_btn = QPushButton(tr("Run analysis"))
         self._run_btn.clicked.connect(self._start_analysis)
-        self._skip_btn = QPushButton("Skip")
+        self._skip_btn = QPushButton(tr("Skip"))
         self._skip_btn.clicked.connect(self._skip)
-        self._continue_btn = QPushButton("Continue")
+        self._continue_btn = QPushButton(tr("Continue"))
         self._continue_btn.clicked.connect(self._continue)
         step_footer(self, self._back_btn, self._run_btn,
                     [self._skip_btn, self._continue_btn])
@@ -140,7 +141,7 @@ class Step6CrossSection(ThemedPanel, QWidget):
         self._skip_btn.setVisible(not done)
         self._continue_btn.setVisible(done)
         self._continue_btn.setEnabled(done)
-        self._run_btn.setText("Run again" if done else "Run analysis")
+        self._run_btn.setText(tr("Run again") if done else tr("Run analysis"))
         set_primary(self._run_btn, not done)
         set_primary(self._continue_btn, done)
 
@@ -167,7 +168,7 @@ class Step6CrossSection(ThemedPanel, QWidget):
         self._results_box.setEnabled(False)
         self._progress_bar.hide()
         self._progress_bar.setValue(0)
-        self._status_lbl.setText("Ready.")
+        self._status_lbl.setText(tr("Ready."))
         self._stat_n.setText(nf.NO_VALUE_TEXT)
         self._stat_left.setText(nf.NO_VALUE_TEXT)
         self._stat_right.setText(nf.NO_VALUE_TEXT)
@@ -186,7 +187,7 @@ class Step6CrossSection(ThemedPanel, QWidget):
 
     def _start_analysis(self):
         if not self._elements:
-            self._status_lbl.setText("No alignment loaded.")
+            self._status_lbl.setText(tr("No alignment loaded."))
             return
 
         from gui.worker import CrossSectionWorker
@@ -196,7 +197,7 @@ class Step6CrossSection(ThemedPanel, QWidget):
                              if self._elev_source_combo.currentIndex() == 0
                              else "opentopodata")
         self._set_busy(True)
-        self._status_lbl.setText("Querying elevation data…")
+        self._status_lbl.setText(tr("Querying elevation data…"))
         settle(self, "cross-section")
         self._progress_bar.setValue(0)
 
@@ -216,7 +217,7 @@ class Step6CrossSection(ThemedPanel, QWidget):
     def _on_progress(self, current: int, total: int):
         pct = int(100 * current / max(total, 1))
         self._progress_bar.setValue(pct)
-        self._status_lbl.setText(f"Querying elevations… {current} / {total} stations")
+        self._status_lbl.setText(tr("Querying elevations… {0} / {1} stations", current, total))
 
     def _on_finished(self, results: list):
         self._results = results
@@ -230,13 +231,13 @@ class Step6CrossSection(ThemedPanel, QWidget):
         self._results_box.setEnabled(True)
         self._csv_btn.setEnabled(bool(results))
         self._show_result_buttons(True)
-        self._status_lbl.setText("Analysis complete.")
+        self._status_lbl.setText(tr("Analysis complete."))
 
     def _on_failed(self, error: str):
         self._set_busy(False)
-        self._status_lbl.setText("The analysis did not finish.")
-        tell(self, "error", f"The cross-sections could not be measured. {error}",
-             key="cross-section", action=("Try again", self._start_analysis))
+        self._status_lbl.setText(tr("The analysis did not finish."))
+        tell(self, "error", tr("The cross-sections could not be measured. {0}", error),
+             key="cross-section", action=(tr("Try again"), self._start_analysis))
 
     def _populate_results(self, results: list, threshold: float):
         valid = [r for r in results
@@ -279,19 +280,20 @@ class Step6CrossSection(ThemedPanel, QWidget):
         if not self._results:
             return
         path, _ = QFileDialog.getSaveFileName(
-            self, "Export CSV", "", "CSV files (*.csv)"
+            self, tr("Export CSV"), "", tr("CSV files (*.csv)")
         )
         if not path:
             return
         from geometry.cross_section import export_csv
         try:
             export_csv(self._results, path)
-            self._status_lbl.setText(f"CSV saved: {path}")
+            self._status_lbl.setText(tr("CSV saved: {0}", path))
             settle(self, "cross-section-csv")
         except Exception as exc:
-            tell(self, "error", f"The table could not be written to {path}. {reason(exc)}",
+            tell(self, "error", tr("The table could not be written to {0}. {1}",
+                                   path, reason(exc)),
                  key="cross-section-csv",
-                 action=("Choose another file", self._export_csv))
+                 action=(tr("Choose another file"), self._export_csv))
 
     def _skip(self):
         self.analysis_done.emit([])

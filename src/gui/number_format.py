@@ -6,6 +6,8 @@ import re
 from PySide6.QtCore import QLocale
 from PySide6.QtWidgets import QDoubleSpinBox
 
+from i18n import tr
+
 NARROW_SPACE = "\u202f"
 MINUS_SIGN = "\u2212"
 NO_VALUE_TEXT = "–"
@@ -16,7 +18,7 @@ LANGUAGE_FORMATS = {
     "en": (".", ",", "en_GB"),
     "de": (",", NARROW_SPACE, "de_DE"),
 }
-# The interface of Feeder is English until it is translated
+# Until main.py sets the language of the interface
 DEFAULT_LANGUAGE_CODE = "en"
 
 PLAIN_NUMBER = re.compile(r"[-+]?\d+(?:\.\d+)?")
@@ -167,4 +169,4 @@ class DecimalSpinBox(QDoubleSpinBox):
 
 def count(n: int, one: str, many: str) -> str:
     """'1 station', '6 stations'."""
-    return f"{number(n)} {one if n == 1 else many}"
+    return f"{number(n)} {tr(one if n == 1 else many)}"

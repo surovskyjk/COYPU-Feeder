@@ -21,6 +21,7 @@ from PySide6.QtCore import Signal
 from PySide6.QtGui import QFontDatabase
 
 from gui.theme import current_tokens
+from i18n import tr
 
 
 def _level_color(level: str, tokens: dict) -> str:
@@ -51,10 +52,10 @@ class LogPanel(QWidget):
         v.setSpacing(3)
 
         header = QHBoxLayout()
-        self._title = QLabel("Log")
+        self._title = QLabel(tr("Log"))
         header.addWidget(self._title)
         header.addStretch()
-        clear = QPushButton("Clear")
+        clear = QPushButton(tr("Clear"))
         clear.setProperty("compact", True)
         clear.clicked.connect(self.clear)
         header.addWidget(clear)
@@ -101,7 +102,7 @@ class LogPanel(QWidget):
 
     def _html(self, ts: str, message: str, level: str) -> str:
         t = self._tokens or current_tokens()
-        word = {"warn": "Warning: ", "error": "Error: "}.get(level, "")
+        word = {"warn": tr("Warning") + ": ", "error": tr("Error") + ": "}.get(level, "")
         safe = (word + message.replace("&", "&amp;")
                        .replace("<", "&lt;").replace(">", "&gt;"))
         return (f'<span style="color:{t["inkSoft"]};">{ts}</span>&nbsp;'

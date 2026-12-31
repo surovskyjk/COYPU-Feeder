@@ -19,18 +19,19 @@ from PySide6.QtWidgets import (
 )
 
 from gui import design_look
+from i18n import tr
 
 
 STEPS = [
-    ("1", "Find line"),
-    ("2", "Select section"),
-    ("3", "Settings"),
-    ("4", "Candidates"),
-    ("5", "Edit alignment"),
-    ("6", "Stations"),
-    ("7", "Cross-sections"),
-    ("8", "Vertical alignment"),
-    ("9", "Export"),
+    ("1", tr("Find line")),
+    ("2", tr("Select section")),
+    ("3", tr("Settings")),
+    ("4", tr("Candidates")),
+    ("5", tr("Edit alignment")),
+    ("6", tr("Stations")),
+    ("7", tr("Cross-sections")),
+    ("8", tr("Vertical alignment")),
+    ("9", tr("Export")),
 ]
 
 # State of a step, named after the sign of the manual, and the colour of it
@@ -129,7 +130,7 @@ class StepSidebar(QWidget):
         layout = QVBoxLayout(content)
         layout.setContentsMargins(0, 8, 0, 4)
         layout.setSpacing(0)
-        self._title = QLabel("Workflow")
+        self._title = QLabel(tr("Workflow"))
         self._title.setProperty("columnTitle", True)
         self._title.setContentsMargins(12, 0, 0, 4)
         layout.addWidget(self._title)

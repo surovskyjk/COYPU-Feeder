@@ -26,12 +26,16 @@ from gui.steps._widgets import step_footer, step_form
 from gui.style_kit import ThemedPanel
 from gui.states import reason, settle, tell
 from gui.window import window_buttons
+from i18n import tr
 
 STAGE_PCT = {
-    "Reconstruct": 10,
-    "Querying":    40,
-    "Building":    80,
-    "Writing":     92,
+    # The worker names its stages in the language of the interface, so they
+    # are known by the words before the first value.
+    tr(text).partition("{")[0]: pct for text, pct in (
+        ("Reconstructing geometry ({0}/{1}): {2}…", 10),
+        ("Querying DEM elevation ({0}/{1}): {2}…", 40),
+        ("Building LandXML…", 80),
+        ("Writing file…", 92))
 }
 
 
@@ -60,12 +64,12 @@ class Step7Export(ThemedPanel, QWidget):
 
     def _build(self):
         layout = step_form(
-            self, "Export",
-            "Writes the alignment to a LandXML file, and the stations beside "
-            "it to a CSV file for COYPU Speed.")
+            self, tr("Export"),
+            tr("Writes the alignment to a LandXML file, and the stations beside "
+               "it to a CSV file for COYPU Speed."))
 
         # ── Output CRS ────────────────────────────────────────────────
-        crs_group = QGroupBox("Coordinate system")
+        crs_group = QGroupBox(tr("Coordinate system"))
         cf = QFormLayout(crs_group)
 
         self._crs_combo = sk.shrinkable(QComboBox())
@@ -77,32 +81,32 @@ class Step7Export(ThemedPanel, QWidget):
             (i for i, (_, epsg) in enumerate(CRS_PRESETS) if epsg == 32633), 0
         )
         self._crs_combo.setCurrentIndex(default_idx)
-        cf.addRow("Preset:", self._crs_combo)
+        cf.addRow(tr("Preset:"), self._crs_combo)
 
         self._epsg_edit = QLineEdit()
-        self._epsg_edit.setPlaceholderText("e.g. 5514, overrides preset")
+        self._epsg_edit.setPlaceholderText(tr("e.g. 5514, overrides preset"))
         self._epsg_edit.textChanged.connect(
             lambda: sk.set_state(self._epsg_edit, ""))
-        cf.addRow("Custom EPSG:", self._epsg_edit)
+        cf.addRow(tr("Custom EPSG:"), self._epsg_edit)
 
-        self._force_pos_chk = QCheckBox("Force all coordinates positive")
+        self._force_pos_chk = QCheckBox(tr("Force all coordinates positive"))
         self._force_pos_chk.setToolTip(
-            "Applies abs() to output coordinates — strips the minus sign\n"
-            "without changing the numeric value.\n"
-            "Use for S-JTSK positive convention (EPSG:5514)."
+            tr("Applies abs() to output coordinates — strips the minus sign\n"
+               "without changing the numeric value.\n"
+               "Use for S-JTSK positive convention (EPSG:5514).")
         )
         cf.addRow("", self._force_pos_chk)
 
         layout.addWidget(crs_group)
 
         # ── File path ──────────────────────────────────────────────────
-        layout.addWidget(QLabel("Output file"))
+        layout.addWidget(QLabel(tr("Output file")))
         file_row = QHBoxLayout()
         self._path_edit = QLineEdit()
-        self._path_edit.setPlaceholderText("Name of the .xml file")
+        self._path_edit.setPlaceholderText(tr("Name of the .xml file"))
         self._path_edit.textChanged.connect(
             lambda: sk.set_state(self._path_edit, ""))
-        browse_btn = QPushButton("Browse…")
+        browse_btn = QPushButton(tr("Browse…"))
         browse_btn.clicked.connect(self._browse)
         file_row.addWidget(self._path_edit)
         file_row.addWidget(browse_btn)
@@ -138,20 +142,20 @@ class Step7Export(ThemedPanel, QWidget):
         pv.addWidget(sep)
 
         ok_lbl = QLabel(
-            "Both overlays drawn on map:\n"
-            "  Solid line  — fitted LandXML alignment\n"
-            "  Dashed line — original OSM track"
+            tr("Both overlays drawn on map:\n"
+               "  Solid line  — fitted LandXML alignment\n"
+               "  Dashed line — original OSM track")
         )
         self.themed(ok_lbl, sk.ok_label)
         ok_lbl.setWordWrap(True)
         pv.addWidget(ok_lbl)
 
         post_btn_row = QHBoxLayout()
-        self._fit_aln_btn = QPushButton("Show exported line")
+        self._fit_aln_btn = QPushButton(tr("Show exported line"))
         sk.set_icon(self._fit_aln_btn, "resetView")
         self._fit_aln_btn.clicked.connect(self.fit_to_alignment_requested.emit)
 
-        self._restart_btn = QPushButton("Export another railway")
+        self._restart_btn = QPushButton(tr("Export another railway"))
         sk.set_icon(self._restart_btn, "newProject")
         self._restart_btn.clicked.connect(self.start_over_requested.emit)
 
@@ -161,16 +165,16 @@ class Step7Export(ThemedPanel, QWidget):
 
         layout.addWidget(self._post_frame)
 
-        self._back_btn = QPushButton("Back")
+        self._back_btn = QPushButton(tr("Back"))
         self._back_btn.clicked.connect(self.back_requested.emit)
-        self._preview_btn = QPushButton("Preview…")
+        self._preview_btn = QPushButton(tr("Preview…"))
         self._preview_btn.setToolTip(
-            "Show the LandXML that will be exported: horizontal geometry and\n"
-            "Cant block in the chosen output CRS, plus the vertical <Profile>\n"
-            "once it has been confirmed in the Vertical alignment step."
+            tr("Show the LandXML that will be exported: horizontal geometry and\n"
+               "Cant block in the chosen output CRS, plus the vertical <Profile>\n"
+               "once it has been confirmed in the Vertical alignment step.")
         )
         self._preview_btn.clicked.connect(self._show_preview)
-        self._start_btn = QPushButton("Export")
+        self._start_btn = QPushButton(tr("Export"))
         self._start_btn.clicked.connect(self._start_export)
         step_footer(self, self._back_btn, self._start_btn, [self._preview_btn])
 
@@ -234,8 +238,8 @@ class Step7Export(ThemedPanel, QWidget):
                 sk.set_state(self._epsg_edit, "error")
                 self._epsg_edit.setFocus()
                 tell(self, "warning",
-                     f"“{custom}” is not an EPSG code. Enter a whole number, for "
-                     "example 5514, or leave the field empty.")
+                     tr("“{0}” is not an EPSG code. Enter a whole number, for "
+                        "example 5514, or leave the field empty.", custom))
                 return None
             return int(custom)
         idx = self._crs_combo.currentIndex()
@@ -247,8 +251,8 @@ class Step7Export(ThemedPanel, QWidget):
 
     def _browse(self):
         path, _ = QFileDialog.getSaveFileName(
-            self, "Save LandXML file", "",
-            "LandXML files (*.xml);;All files (*.*)",
+            self, tr("Save LandXML file"), "",
+            tr("LandXML files (*.xml);;All files (*.*)"),
         )
         if path:
             self._path_edit.setText(path)
@@ -261,7 +265,7 @@ class Step7Export(ThemedPanel, QWidget):
         produced during the real export (DEM queries) and is omitted here.
         """
         if not self._elements_list or not self._elements_list[0]:
-            tell(self, "warning", "There is no alignment to preview. Choose a candidate first.")
+            tell(self, "warning", tr("There is no alignment to preview. Choose a candidate first."))
             return
         output_epsg = self._resolve_output_epsg()
         if output_epsg is None:
@@ -299,24 +303,24 @@ class Step7Export(ThemedPanel, QWidget):
                 pretty_print=True,
             ).decode("utf-8")
         except Exception as exc:
-            tell(self, "error", f"The preview could not be made. {reason(exc)}", key="preview",
-                 action=("Try again", self._show_preview))
+            tell(self, "error", tr("The preview could not be made. {0}", reason(exc)), key="preview",
+                 action=(tr("Try again"), self._show_preview))
             return
 
         from PySide6.QtWidgets import QDialog, QVBoxLayout, QPlainTextEdit, QLabel
         from PySide6.QtGui import QFontDatabase
         dlg = QDialog(self)
-        dlg.setWindowTitle(f"LandXML preview — EPSG:{output_epsg}")
+        dlg.setWindowTitle(tr("LandXML preview — EPSG:{0}", output_epsg))
         dlg.resize(860, 640)
         lay = QVBoxLayout(dlg)
         has_vertical = any(self._vertical_list)
         note = QLabel(
-            "The horizontal alignment and the cant in the chosen coordinate "
-            "system. "
-            + ("The confirmed vertical alignment is included."
+            tr("The horizontal alignment and the cant in the chosen coordinate "
+               "system. ")
+            + (tr("The confirmed vertical alignment is included.")
                if has_vertical else
-               "There is no vertical alignment yet. Confirm one in the step "
-               "Vertical alignment, otherwise it is measured during the export.")
+               tr("There is no vertical alignment yet. Confirm one in the step "
+                  "Vertical alignment, otherwise it is measured during the export."))
         )
         self.themed(note, sk.muted_label)
         note.setWordWrap(True)
@@ -327,7 +331,7 @@ class Step7Export(ThemedPanel, QWidget):
         txt.setPlainText(xml_text)
         txt.setProperty("code", True)
         lay.addWidget(txt)
-        window_buttons(lay, dlg, close="Close")
+        window_buttons(lay, dlg, close=tr("Close"))
         dlg.exec()
 
     def _start_export(self):
@@ -335,11 +339,11 @@ class Step7Export(ThemedPanel, QWidget):
         if not filepath:
             sk.set_state(self._path_edit, "error")
             self._path_edit.setFocus()
-            tell(self, "warning", "There is no file to write to. Choose its name first.",
-                 action=("Browse…", self._browse))
+            tell(self, "warning", tr("There is no file to write to. Choose its name first."),
+                 action=(tr("Browse…"), self._browse))
             return
         if not self._tracks:
-            tell(self, "warning", "There is nothing to export. Load a line first.")
+            tell(self, "warning", tr("There is nothing to export. Load a line first."))
             return
 
         output_epsg = self._resolve_output_epsg()
@@ -355,7 +359,7 @@ class Step7Export(ThemedPanel, QWidget):
         self._back_btn.setEnabled(False)
         self._post_frame.setVisible(False)
         self._progress.setValue(0)
-        self._stage_lbl.setText("Starting…")
+        self._stage_lbl.setText(tr("Starting…"))
         self._station_lbl.setText("")
 
         self._worker = FinalExportWorker(
@@ -392,22 +396,22 @@ class Step7Export(ThemedPanel, QWidget):
     def _on_station_progress(self, current: float, total: float):
         if total > 0:
             self._station_lbl.setText(
-                f"Chainage: {nf.number(current, 0)} / {nf.number(total, 0)} m"
+                tr("Chainage: {0} / {1} m", nf.number(current, 0), nf.number(total, 0))
             )
 
     def _on_finished(self, filepath: str, output_epsg: int):
         self._progress.setValue(100)
-        self._stage_lbl.setText("Export finished.")
+        self._stage_lbl.setText(tr("Export finished."))
         self._start_btn.setEnabled(True)
         self._back_btn.setEnabled(True)
         self._post_frame.setVisible(True)
         self.export_finished.emit(filepath, output_epsg)
 
     def _on_failed(self, error: str):
-        self._stage_lbl.setText("Export failed.")
+        self._stage_lbl.setText(tr("Export failed."))
         self._start_btn.setEnabled(True)
         self._back_btn.setEnabled(True)
         self._progress.hide()
         tell(self, "error",
-             f"The export to {self._path_edit.text().strip()} failed. {error}",
-             key="export", action=("Try again", self._start_export))
+             tr("The export to {0} failed. {1}", self._path_edit.text().strip(), error),
+             key="export", action=(tr("Try again"), self._start_export))

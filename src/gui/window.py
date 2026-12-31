@@ -13,10 +13,11 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout,
 )
+from i18n import tr
 
 
 def window_buttons(layout: QVBoxLayout, window: QDialog, main: QPushButton | None = None,
-                   others=(), close: str = "Cancel") -> QPushButton:
+                   others=(), close: str = tr("Cancel")) -> QPushButton:
     """Add the row and return its last button, the one that changes nothing."""
     row = QHBoxLayout()
     row.setSpacing(8)
@@ -34,7 +35,7 @@ def window_buttons(layout: QVBoxLayout, window: QDialog, main: QPushButton | Non
 
 
 def choose(parent, title: str, text: str, answers: list,
-           cancel: str = "Cancel", destructive: bool = False) -> int | None:
+           cancel: str = tr("Cancel"), destructive: bool = False) -> int | None:
     """Ask *text* and return the index of the chosen answer, None when nothing
     is to happen. *destructive* marks an answer that loses something: it is
     not the filled button, and the focus starts on the safe one."""
@@ -69,7 +70,7 @@ def choose(parent, title: str, text: str, answers: list,
     return chosen[0] if chosen else None
 
 
-def ask(parent, title: str, text: str, action: str, cancel: str = "Cancel",
+def ask(parent, title: str, text: str, action: str, cancel: str = tr("Cancel"),
         destructive: bool = True) -> bool:
     """One action or none."""
     return choose(parent, title, text, [action], cancel, destructive) == 0

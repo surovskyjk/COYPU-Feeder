@@ -30,9 +30,10 @@ from gui import style_kit as sk
 from gui.style_kit import ThemedPanel
 from gui.window import window_buttons
 from gui.theme import current_tokens
+from i18n import tr
 
 
-COLS = ["", "PIs", "Curves", "R before, after [m]", "Δ [m]", "Status"]
+COLS = ["", tr("Vertices"), tr("Curves"), tr("R before, after [m]"), "Δ [m]", tr("Status")]
 COL_CHK, COL_PIS, COL_N, COL_R, COL_DEV, COL_STATUS = range(6)
 
 
@@ -86,18 +87,18 @@ class Step5Design(ThemedPanel, QWidget):
         window.activateWindow()
 
     def _build_runs_window(self) -> QDialog:
-        window, body = self._tool_window("Curve runs", (600, 520))
+        window, body = self._tool_window(tr("Curve runs"), (600, 520))
 
         info = QLabel(
-            "Merges curves that follow each other and turn the same way into "
-            "one curve with transition curves on both sides. A run is offered "
-            "only when the new curve stays within the deviation below."
+            tr("Merges curves that follow each other and turn the same way into "
+               "one curve with transition curves on both sides. A run is offered "
+               "only when the new curve stays within the deviation below.")
         )
         self.themed(info, sk.muted_label)
         info.setWordWrap(True)
         body.addWidget(info)
 
-        params = QGroupBox("Rules")
+        params = QGroupBox(tr("Rules"))
         pf = QFormLayout(params)
         # Req 7: the 340 px-wide step stack leaves little room for a label
         # column beside a spinbox (padding-right + step arrows) — wrap
@@ -111,10 +112,10 @@ class Step5Design(ThemedPanel, QWidget):
         self._straight_spin.setDecimals(0)
         self._straight_spin.setSuffix(" m")
         self._straight_spin.setToolTip(
-            "Curves separated by a straight longer than this are left alone.\n"
-            "0 = only curves that touch directly ."
+            tr("Curves separated by a straight longer than this are left alone.\n"
+               "0 = only curves that touch directly.")
         )
-        pf.addRow("Longest straight between:", self._straight_spin)
+        pf.addRow(tr("Longest straight between:"), self._straight_spin)
 
         self._dev_spin = nf.DecimalSpinBox()
         self._dev_spin.setRange(0.1, 50.0)
@@ -123,10 +124,10 @@ class Step5Design(ThemedPanel, QWidget):
         self._dev_spin.setDecimals(2)
         self._dev_spin.setSuffix(" m")
         self._dev_spin.setToolTip(
-            "The merged curve must stay within this distance of the OSM\n"
-            "track line, otherwise the run is rejected."
+            tr("The merged curve must stay within this distance of the OSM\n"
+               "track line, otherwise the run is rejected.")
         )
-        pf.addRow("Largest deviation:", self._dev_spin)
+        pf.addRow(tr("Largest deviation:"), self._dev_spin)
         body.addWidget(params)
 
         self._progress_bar = QProgressBar()
@@ -134,7 +135,7 @@ class Step5Design(ThemedPanel, QWidget):
         self._progress_bar.setTextVisible(True)
         body.addWidget(self._progress_bar)
 
-        self._status_lbl = QLabel("Find runs lists the curves that can be merged.")
+        self._status_lbl = QLabel(tr("Find runs lists the curves that can be merged."))
         self.themed(self._status_lbl, sk.muted_label)
         self._status_lbl.setWordWrap(True)
         body.addWidget(self._status_lbl)
@@ -155,27 +156,27 @@ class Step5Design(ThemedPanel, QWidget):
         self._table.itemSelectionChanged.connect(self._on_row_selected)
         body.addWidget(self._table, 1)
 
-        self._scan_btn = QPushButton("Find runs")
+        self._scan_btn = QPushButton(tr("Find runs"))
         self._scan_btn.clicked.connect(self._on_scan)
-        self._apply_btn = QPushButton("Merge selected")
+        self._apply_btn = QPushButton(tr("Merge selected"))
         self._apply_btn.setEnabled(False)
         self._apply_btn.clicked.connect(self._on_apply)
-        window_buttons(body, window, self._apply_btn, [self._scan_btn], close="Close")
+        window_buttons(body, window, self._apply_btn, [self._scan_btn], close=tr("Close"))
         return window
 
     def _build_transitions_window(self) -> QDialog:
-        window, body = self._tool_window("Transition curves", (420, 400))
+        window, body = self._tool_window(tr("Transition curves"), (420, 400))
 
         info = QLabel(
-            "Makes the transition curves longer, up to the length below, "
-            "wherever the straights beside them leave room. No transition "
-            "curve gets shorter."
+            tr("Makes the transition curves longer, up to the length below, "
+               "wherever the straights beside them leave room. No transition "
+               "curve gets shorter.")
         )
         self.themed(info, sk.muted_label)
         info.setWordWrap(True)
         body.addWidget(info)
 
-        params = QGroupBox("Target")
+        params = QGroupBox(tr("Target"))
         pf = QFormLayout(params)
         pf.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
 
@@ -185,25 +186,25 @@ class Step5Design(ThemedPanel, QWidget):
         self._target_len_spin.setValue(60.0)
         self._target_len_spin.setDecimals(0)
         self._target_len_spin.setSuffix(" m")
-        pf.addRow("Target transition length:", self._target_len_spin)
+        pf.addRow(tr("Target transition length:"), self._target_len_spin)
 
         self._batch_mode_combo = QComboBox()
         # Req 7: a combo sizes itself to its widest item — shortened so it
         # doesn't force the 340 px step panel wider than it has; the detail
         # moved into the tooltip.
-        self._batch_mode_combo.addItem("Minimise deviation", "minimize_deviation")
-        self._batch_mode_combo.addItem("Keep radius", "fixed_radius")
+        self._batch_mode_combo.addItem(tr("Minimise deviation"), "minimize_deviation")
+        self._batch_mode_combo.addItem(tr("Keep radius"), "fixed_radius")
         self._batch_mode_combo.setToolTip(
-            "Minimise deviation also searches each curve's radius at the\n"
-            "new transition length to hug the OSM track as tightly as\n"
-            "possible. Keep radius only changes the transition length."
+            tr("Minimise deviation also searches each curve's radius at the\n"
+               "new transition length to hug the OSM track as tightly as\n"
+               "possible. Keep radius only changes the transition length.")
         )
-        pf.addRow("Mode:", self._batch_mode_combo)
+        pf.addRow(tr("Mode:"), self._batch_mode_combo)
 
-        self._min_radius_chk = QCheckBox("Override minimum radius")
+        self._min_radius_chk = QCheckBox(tr("Override minimum radius"))
         self._min_radius_chk.setToolTip(
-            "Only matters in \"Minimise deviation\" mode — a floor the\n"
-            "re-fitted radius search will never go below.")
+            tr("Only matters in \"Minimise deviation\" mode — a floor the\n"
+               "re-fitted radius search will never go below."))
         pf.addRow(self._min_radius_chk)
 
         self._min_radius_spin = nf.DecimalSpinBox()
@@ -214,10 +215,10 @@ class Step5Design(ThemedPanel, QWidget):
         self._min_radius_spin.setSuffix(" m")
         self._min_radius_spin.setEnabled(False)
         self._min_radius_chk.toggled.connect(self._min_radius_spin.setEnabled)
-        pf.addRow("Minimum radius:", self._min_radius_spin)
+        pf.addRow(tr("Minimum radius:"), self._min_radius_spin)
         body.addWidget(params)
 
-        self._batch_run_btn = QPushButton("Extend transition curves")
+        self._batch_run_btn = QPushButton(tr("Extend transition curves"))
         self._batch_run_btn.clicked.connect(self._on_batch_extend_run)
 
         self._batch_progress_bar = QProgressBar()
@@ -236,7 +237,7 @@ class Step5Design(ThemedPanel, QWidget):
         self._batch_report.setVisible(False)
         body.addWidget(self._batch_report, 1)
         body.addStretch(0)
-        window_buttons(body, window, self._batch_run_btn, close="Close")
+        window_buttons(body, window, self._batch_run_btn, close=tr("Close"))
         return window
 
     # ------------------------------------------------------------------
@@ -256,17 +257,18 @@ class Step5Design(ThemedPanel, QWidget):
         auto_merged = int(getattr(candidate, "auto_merged", 0) or 0)
         if pi_model is None:
             self._status_lbl.setText(
-                "This level has no editable PI model (Level 1 is the raw "
-                "track line) — nothing to consolidate.")
+                tr("This level has no vertices to edit (Level 1 is the raw "
+                   "track line) — nothing to consolidate."))
             self._scan_btn.setEnabled(False)
             self._apply_btn.setEnabled(False)
         else:
             self._scan_btn.setEnabled(True)
             self._status_lbl.setText(
-                (f"{nf.count(auto_merged, 'run', 'runs')} already merged during "
-                 "fitting — Find runs looks for more."
+                (tr("{0} already merged during "
+                    "fitting — Find runs looks for more.",
+                    nf.count(auto_merged, 'run', 'runs'))
                  if auto_merged > 0 else
-                 "Find runs lists the curves that can be merged.")
+                 tr("Find runs lists the curves that can be merged."))
             )
 
     def _reset_batch_spiral_ui(self, enabled: bool):
@@ -292,14 +294,14 @@ class Step5Design(ThemedPanel, QWidget):
         self._reset_batch_spiral_ui(pi_model is not None)
         if pi_model is None:
             self._status_lbl.setText(
-                "This level has no editable PI model (Level 1 is the raw "
-                "track line) — nothing to consolidate.")
+                tr("This level has no vertices to edit (Level 1 is the raw "
+                   "track line) — nothing to consolidate."))
             self._scan_btn.setEnabled(False)
             self._apply_btn.setEnabled(False)
         else:
             self._scan_btn.setEnabled(True)
             self._apply_btn.setEnabled(False)
-            self._status_lbl.setText("Find runs lists the curves that can be merged.")
+            self._status_lbl.setText(tr("Find runs lists the curves that can be merged."))
 
     def reset(self):
         """Called by App's Start Over."""
@@ -312,7 +314,7 @@ class Step5Design(ThemedPanel, QWidget):
         self._progress_bar.setVisible(False)
         self._scan_btn.setEnabled(False)
         self._apply_btn.setEnabled(False)
-        self._status_lbl.setText("Find runs lists the curves that can be merged.")
+        self._status_lbl.setText(tr("Find runs lists the curves that can be merged."))
         self._reset_batch_spiral_ui(False)
 
     def accept(self):
@@ -333,7 +335,7 @@ class Step5Design(ThemedPanel, QWidget):
         self._progress_bar.setRange(0, 0)   # indeterminate until the first progress tick
         self._progress_bar.setValue(0)
         self._progress_bar.setVisible(True)
-        self._status_lbl.setText("Looking for runs…")
+        self._status_lbl.setText(tr("Looking for runs…"))
         self._timer = ElapsedTimer()
         self._worker = ConsolidationScanWorker(
             self._model, self._straight_spin.value(), self._dev_spin.value(), self)
@@ -348,7 +350,7 @@ class Step5Design(ThemedPanel, QWidget):
             self._progress_bar.setRange(0, total)
         self._progress_bar.setValue(done)
         elapsed = self._timer.elapsed() if self._timer else 0.0
-        self._status_lbl.setText(f"Looking for runs… {format_eta(elapsed, done, total)}")
+        self._status_lbl.setText(tr("Looking for runs… {0}", format_eta(elapsed, done, total)))
 
     def _on_scan_finished(self, groups: list):
         self._worker = None
@@ -357,18 +359,19 @@ class Step5Design(ThemedPanel, QWidget):
         self._groups = groups
         self._populate()
         n_ok = sum(1 for g in self._groups if g["ok"])
-        msg = (f"{nf.count(len(self._groups), 'run', 'runs')} found, {n_ok} within tolerance."
+        msg = (tr("{0} found, {1} within tolerance.",
+                  nf.count(len(self._groups), 'run', 'runs'), n_ok)
                if self._groups else
-               "No runs of same-direction curves match the rules.")
+               tr("No runs of same-direction curves match the rules."))
         self._status_lbl.setText(msg)
-        self.log_message.emit(f"Consolidate scan: {msg}", "info")
+        self.log_message.emit(tr("Consolidate scan: {0}", msg), "info")
         self._apply_btn.setEnabled(n_ok > 0)
 
     def _on_scan_failed(self, error: str):
         self._worker = None
         self._progress_bar.setVisible(False)
-        self._status_lbl.setText(f"The search failed: {error}")
-        self.log_message.emit(f"Consolidate scan failed: {error}", "error")
+        self._status_lbl.setText(tr("The search failed: {0}", error))
+        self.log_message.emit(tr("Consolidate scan failed: {0}", error), "error")
         self._scan_btn.setEnabled(True)
 
     def _populate(self):
@@ -438,16 +441,16 @@ class Step5Design(ThemedPanel, QWidget):
             return
         chosen = self._selected_groups()
         if not chosen:
-            self._status_lbl.setText("No rows ticked.")
+            self._status_lbl.setText(tr("No rows ticked."))
             return
         if self.on_before_edit is not None:
-            self.on_before_edit(f"consolidate {nf.count(len(chosen), 'run', 'runs')}")
+            self.on_before_edit(tr("consolidate {0}", nf.count(len(chosen), 'run', 'runs')))
         self._apply_btn.setEnabled(False)
         self._scan_btn.setEnabled(False)
         self._progress_bar.setRange(0, len(chosen))
         self._progress_bar.setValue(0)
         self._progress_bar.setVisible(True)
-        self._status_lbl.setText("Applying…")
+        self._status_lbl.setText(tr("Applying…"))
         self._timer = ElapsedTimer()
         self._worker = ConsolidationApplyWorker(self._model, chosen, self)
         self._worker.progress.connect(self._on_apply_progress)
@@ -460,23 +463,24 @@ class Step5Design(ThemedPanel, QWidget):
         from gui.progress_util import format_eta
         self._progress_bar.setValue(done)
         elapsed = self._timer.elapsed() if self._timer else 0.0
-        self._status_lbl.setText(f"Applying… {format_eta(elapsed, done, total)}")
+        self._status_lbl.setText(tr("Applying… {0}", format_eta(elapsed, done, total)))
 
     def _on_apply_finished(self, n: int, msgs: list, n_chosen: int):
         self._worker = None
         self._progress_bar.setVisible(False)
         self._scan_btn.setEnabled(True)
         for m in msgs:
-            self.log_message.emit(f"Consolidate: {m}", "ok")
+            self.log_message.emit(tr("Consolidate: {0}", m), "ok")
         if n == 0 and self.on_edit_failed is not None:
             # Nothing was actually applied — don't leave a do-nothing entry
             # in the undo stack.
             self.on_edit_failed()
         self._status_lbl.setText(
-            f"Applied {n} of {nf.count(n_chosen, 'run', 'runs')}. Find runs looks for more.")
+            tr("Applied {0} of {1}. Find runs looks for more.",
+               n, nf.count(n_chosen, 'run', 'runs')))
         self.log_message.emit(
-            f"Consolidate: applied {nf.count(n, 'run', 'runs')}; "
-            f"{len(self._model.elements)} elements now.", "ok")
+            tr("Consolidate: applied {0}; "
+               "{1} elements now.", nf.count(n, 'run', 'runs'), len(self._model.elements)), "ok")
         self._groups = []
         self._table.setRowCount(0)
         self.model_changed.emit()
@@ -487,8 +491,8 @@ class Step5Design(ThemedPanel, QWidget):
         self._scan_btn.setEnabled(True)
         if self.on_edit_failed is not None:
             self.on_edit_failed()
-        self._status_lbl.setText(f"Apply failed: {error}")
-        self.log_message.emit(f"Consolidate apply failed: {error}", "error")
+        self._status_lbl.setText(tr("Apply failed: {0}", error))
+        self.log_message.emit(tr("Consolidate apply failed: {0}", error), "error")
 
     # ------------------------------------------------------------------
     # Batch extend spirals (Part D)
@@ -504,12 +508,12 @@ class Step5Design(ThemedPanel, QWidget):
         min_radius = (self._min_radius_spin.value()
                      if self._min_radius_chk.isChecked() else None)
         if self.on_before_edit is not None:
-            self.on_before_edit(f"extend transition curves to {nf.number(target, 0)} m")
+            self.on_before_edit(tr("extend transition curves to {0} m", nf.number(target, 0)))
         self._batch_run_btn.setEnabled(False)
         self._batch_progress_bar.setRange(0, 0)   # indeterminate until the first tick
         self._batch_progress_bar.setValue(0)
         self._batch_progress_bar.setVisible(True)
-        self._batch_status_lbl.setText("Extending…")
+        self._batch_status_lbl.setText(tr("Extending…"))
         self._batch_report.setVisible(False)
         self._timer = ElapsedTimer()
         self._worker = BatchSpiralExtendWorker(
@@ -525,7 +529,7 @@ class Step5Design(ThemedPanel, QWidget):
             self._batch_progress_bar.setRange(0, total)
         self._batch_progress_bar.setValue(done)
         elapsed = self._timer.elapsed() if self._timer else 0.0
-        self._batch_status_lbl.setText(f"Extending… {format_eta(elapsed, done, total)}")
+        self._batch_status_lbl.setText(tr("Extending… {0}", format_eta(elapsed, done, total)))
 
     def _on_batch_extend_finished(self, result):
         self._worker = None
@@ -535,13 +539,13 @@ class Step5Design(ThemedPanel, QWidget):
             # Nothing was actually applied — don't leave a do-nothing entry
             # in the undo stack.
             self.on_edit_failed()
-        summary = (f"{result.lengthened} lengthened, {result.clamped} clamped, "
-                  f"{result.skipped} skipped.")
+        summary = (tr("{0} lengthened, {1} clamped, "
+                     "{2} skipped.", result.lengthened, result.clamped, result.skipped))
         self._batch_status_lbl.setText(summary)
-        self.log_message.emit(f"Extend transition curves: {summary}", "ok")
+        self.log_message.emit(tr("Extend transition curves: {0}", summary), "ok")
         for k, status, note in result.notes:
             if status != "lengthened" and note:
-                self.log_message.emit(f"  PI {k} ({status}): {note}", "info")
+                self.log_message.emit(tr("  Vertex {0}: {1}", k, note), "info")
         if result.lengthened or result.clamped:
             self.model_changed.emit()
 
@@ -551,14 +555,15 @@ class Step5Design(ThemedPanel, QWidget):
         for k, status, note in result.notes:
             if status == "lengthened":
                 continue
-            key = f"{status}: {note}" if note else status
+            word = tr("limited") if status == "clamped" else tr("skipped")
+            key = f"{word}: {note}" if note else word
             reason_groups.setdefault(key, []).append(k)
         lines = []
         for reason, pis in sorted(reason_groups.items()):
             pis_txt = ", ".join(str(p) for p in pis[:10])
             if len(pis) > 10:
-                pis_txt += f", +{len(pis) - 10} more"
-            lines.append(f"Vertex {pis_txt}: {reason}")
+                pis_txt += tr(", +{0} more", len(pis) - 10)
+            lines.append(tr("Vertex {0}: {1}", pis_txt, reason))
         self._batch_report.setPlainText("\n".join(lines))
         self._batch_report.setVisible(bool(lines))
 
@@ -568,5 +573,5 @@ class Step5Design(ThemedPanel, QWidget):
         self._batch_run_btn.setEnabled(True)
         if self.on_edit_failed is not None:
             self.on_edit_failed()
-        self._batch_status_lbl.setText(f"Extending failed: {error}")
-        self.log_message.emit(f"Extend transition curves failed: {error}", "error")
+        self._batch_status_lbl.setText(tr("Extending failed: {0}", error))
+        self.log_message.emit(tr("Extend transition curves failed: {0}", error), "error")

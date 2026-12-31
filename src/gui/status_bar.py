@@ -12,9 +12,10 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QLabel, QPushButton, QSizePolicy, QStatusBar
 
 from gui import number_format as nf
+from i18n import tr
 
-DATA_SOURCE = "Data © OpenStreetMap contributors"
-TONES = {"warn": "Warning: ", "error": "Error: "}
+DATA_SOURCE = tr("Data © OpenStreetMap contributors")
+TONES = {"warn": tr("Warning") + ": ", "error": tr("Error") + ": "}
 
 
 class MessageLabel(QLabel):
@@ -28,7 +29,7 @@ class MessageLabel(QLabel):
 
     def set_message(self, text: str, tone: str = ""):
         self._full = TONES.get(tone, "") + " ".join(text.split())
-        self.setToolTip(f"{self._full}\n\nEarlier messages: View, Log" if self._full else "")
+        self.setToolTip(tr("{0}\n\nEarlier messages: View, Log", self._full) if self._full else "")
         if self.property("tone") != tone:
             self.setProperty("tone", tone)
             self.style().unpolish(self)
@@ -57,7 +58,7 @@ class StatusBar(QStatusBar):
         self._saved = QLabel()
         self._saved.setProperty("saveState", True)
         self._crs = QLabel()
-        self._crs.setToolTip("Coordinate system the geometry is calculated in")
+        self._crs.setToolTip(tr("Coordinate system the geometry is calculated in"))
         self._message = MessageLabel()
         for widget, stretch in ((self._saved, 0), (self._crs, 0),
                                 (QLabel(DATA_SOURCE), 0), (self._message, 1)):
@@ -65,7 +66,7 @@ class StatusBar(QStatusBar):
         self._check = QPushButton()
         self._check.setProperty("compact", True)
         self._check.setToolTip(
-            "Elements farther from the OSM track than the limit. Click to list them.")
+            tr("Elements farther from the OSM track than the limit. Click to list them."))
         self._check.clicked.connect(self.check_clicked.emit)
         self.addPermanentWidget(self._check)
         self.set_saved(True)
@@ -84,7 +85,7 @@ class StatusBar(QStatusBar):
         return self._message.message()
 
     def set_saved(self, saved: bool):
-        self._saved.setText("Saved" if saved else "Not saved")
+        self._saved.setText(tr("Saved") if saved else tr("Not saved"))
 
     def set_crs(self, epsg: int | None):
         self._crs.setVisible(epsg is not None)
@@ -92,4 +93,4 @@ class StatusBar(QStatusBar):
 
     def set_check_count(self, count: int):
         self._check.setVisible(count > 0)
-        self._check.setText(f"{nf.number(count)} to check")
+        self._check.setText(tr("{0} to check", nf.number(count)))

@@ -234,7 +234,7 @@ class TestElementTableWiring:
         table.on_edit_failed = lambda: calls.append("FAILED")
         pi_index = model.pis[0].index
         table._omit_pi(pi_index)
-        assert calls == ["omit PI %d" % pi_index]
+        assert calls == ["omit vertex %d" % pi_index]
 
     def test_before_edit_and_discard_on_failed_merge(self):
         from gui.element_table import ElementTableDock

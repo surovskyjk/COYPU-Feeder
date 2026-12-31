@@ -28,6 +28,7 @@ from gui import design_look
 from gui import number_format as nf
 from gui.palette import element_name
 from gui.step_sidebar import draw_sign
+from i18n import tr
 
 LABEL_WIDTH = 176
 SIDE_PAD = 12
@@ -85,7 +86,7 @@ class LineStrip(QWidget):
         self.setMinimumHeight(MIN_HEIGHT)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setAccessibleName("Horizontal alignment and deviation along the line")
+        self.setAccessibleName(tr("Horizontal alignment and deviation along the line"))
         self.setToolTip("")
 
     # ------------------------------------------------------------------
@@ -238,7 +239,7 @@ class LineStrip(QWidget):
         if not self._elements:
             p.setFont(self._font("label"))
             p.setPen(QColor(t["inkSoft"]))
-            p.drawText(rows[0], Qt.AlignmentFlag.AlignCenter, "No alignment yet")
+            p.drawText(rows[0], Qt.AlignmentFlag.AlignCenter, tr("No alignment yet"))
             return
         a, b = self._view
         for s, _name in self._stations:
@@ -329,7 +330,7 @@ class LineStrip(QWidget):
             value += step
         if not len(self._point_s):
             p.setPen(QColor(t["inkSoft"]))
-            p.drawText(row, Qt.AlignmentFlag.AlignCenter, "The deviation is not known here")
+            p.drawText(row, Qt.AlignmentFlag.AlignCenter, tr("The deviation is not known here"))
             return
         xs, ds = self._columns(row)
         shape = QPolygonF([QPointF(xs[0], base), *map(QPointF, xs, y(ds)),
@@ -416,14 +417,14 @@ class LineStrip(QWidget):
                     / max(1e-9, float(el.get("length", 0.0))))
             k = k0 + (k1 - k0) * min(1.0, max(0.0, part))
             radius = "∞" if abs(k) < 1e-7 else nf.number(1.0 / abs(k), 1)
-        self._paint_label(p, rows[0], "Horizontal alignment", "R", radius,
+        self._paint_label(p, rows[0], tr("Horizontal alignment"), "R", radius,
                           "" if radius == "∞" else "m",
                           element_name(el) if el is not None else "")
         dev = self.deviation_at(s) if s is not None else None
-        self._paint_label(p, rows[1], "Deviation from OSM", "Δ",
+        self._paint_label(p, rows[1], tr("Deviation from OSM"), "Δ",
                           None if dev is None else nf.number(dev, 2), "m",
-                          f"limit {nf.number(self._limit, 2)} m" if self._limit else "")
-        self._paint_label(p, rows[2], "Chainage", "km",
+                          tr("limit {0} m", nf.number(self._limit, 2)) if self._limit else "")
+        self._paint_label(p, rows[2], tr("Chainage"), "km",
                           None if s is None else nf.number(s / 1000.0, 3), "", "")
         if not self._elements:
             return
@@ -431,8 +432,8 @@ class LineStrip(QWidget):
         p.setPen(QColor(t["inkSoft"]))
         right = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         box = QRectF(LABEL_WIDTH - 46, 0, 40, 16)
-        p.drawText(box.translated(0, rows[0].bottom() - 19), right, "left")
-        p.drawText(box.translated(0, rows[0].top() + 22), right, "right")
+        p.drawText(box.translated(0, rows[0].bottom() - 19), right, tr("left"))
+        p.drawText(box.translated(0, rows[0].top() + 22), right, tr("right"))
         top, step = self._deviation_scale()
         base, room = rows[1].bottom() - 6, rows[1].height() - 12
         decimals = max(0, -math.floor(math.log10(step) + 1e-9))

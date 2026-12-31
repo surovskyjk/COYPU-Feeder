@@ -26,6 +26,7 @@ from gui.worker import SearchWorker, FetchWorker
 from gui import style_kit as sk
 from gui.states import EmptyNote, settle, tell
 from gui.style_kit import ThemedPanel
+from i18n import tr
 
 # OSM relation ID for the Czech lines collection
 CZ_RAILWAYS_RELATION = 2332889
@@ -40,7 +41,7 @@ def _needs_a_line(button: QPushButton, lines: QListWidget):
     def refresh():
         chosen = lines.currentItem() is not None
         button.setEnabled(chosen)
-        button.setToolTip("" if chosen else "Select a line in the list first")
+        button.setToolTip("" if chosen else tr("Select a line in the list first"))
     lines.currentItemChanged.connect(lambda *_: refresh())
     lines.model().modelReset.connect(refresh)
     refresh()
@@ -68,9 +69,9 @@ class Step1Find(ThemedPanel, QWidget):
         layout.setSpacing(4)
 
         self._tabs = QTabWidget()
-        self._tabs.addTab(self._build_search_tab(),  "Search")
-        self._tabs.addTab(self._build_view_tab(),    "In view")
-        self._tabs.addTab(self._build_cz_tab(),      "Czech lines")
+        self._tabs.addTab(self._build_search_tab(),  tr("Search"))
+        self._tabs.addTab(self._build_view_tab(),    tr("In view"))
+        self._tabs.addTab(self._build_cz_tab(),      tr("Czech lines"))
         layout.addWidget(self._tabs)
 
         # The Czech list comes from the bundled/user snapshot — instant, and
@@ -92,20 +93,20 @@ class Step1Find(ThemedPanel, QWidget):
         v.setContentsMargins(6, 10, 6, 6)
         v.setSpacing(8)
 
-        v.addWidget(QLabel("Search by"))
+        v.addWidget(QLabel(tr("Search by")))
 
         self._mode_group = QButtonGroup(self)
-        self._radio_ref  = QRadioButton("Timetable line number")
-        self._radio_name = QRadioButton("Name")
-        self._radio_num  = QRadioButton("Number in relation name")
+        self._radio_ref  = QRadioButton(tr("Timetable line number"))
+        self._radio_name = QRadioButton(tr("Name"))
+        self._radio_num  = QRadioButton(tr("Number in relation name"))
         self._radio_ref.setChecked(True)
         for i, r in enumerate([self._radio_ref, self._radio_name, self._radio_num]):
             self._mode_group.addButton(r, i)
             v.addWidget(r)
 
         self._num_hint = QLabel(
-            "Searches the number inside the name field.\n"
-            "e.g. '212' finds '212 – Čerčany – Světlá nad Sázavou'"
+            tr("Searches the number inside the name field.\n"
+               "e.g. '212' finds '212 – Čerčany – Světlá nad Sázavou'")
         )
         self.themed(self._num_hint, sk.muted_label)
         self._num_hint.setVisible(False)
@@ -115,9 +116,9 @@ class Step1Find(ThemedPanel, QWidget):
         # Query row
         row = QHBoxLayout()
         self._search_edit = QLineEdit()
-        self._search_edit.setPlaceholderText("Enter search term…")
+        self._search_edit.setPlaceholderText(tr("Enter search term…"))
         self._search_edit.returnPressed.connect(self._do_search)
-        self._search_btn = QPushButton("Search")
+        self._search_btn = QPushButton(tr("Search"))
         self._search_btn.clicked.connect(self._do_search)
         row.addWidget(self._search_edit)
         row.addWidget(self._search_btn)
@@ -127,13 +128,13 @@ class Step1Find(ThemedPanel, QWidget):
         self._results_list = QListWidget()
         self._results_list.setAlternatingRowColors(True)
         self._results_empty = EmptyNote(
-            self._results_list, "Nothing searched yet. Enter the number or the "
-            "name of a line.")
+            self._results_list, tr("Nothing searched yet. Enter the number or the "
+               "name of a line."))
         self._results_list.itemDoubleClicked.connect(self._on_result_double_clicked)
         v.addWidget(self._results_list, stretch=1)
 
         fetch_row = QHBoxLayout()
-        self._fetch_btn = QPushButton("Fetch selected")
+        self._fetch_btn = QPushButton(tr("Fetch selected"))
         self._fetch_btn.setProperty("primary", True)
         _needs_a_line(self._fetch_btn, self._results_list)
         self._fetch_btn.clicked.connect(self._fetch_selected)
@@ -148,15 +149,15 @@ class Step1Find(ThemedPanel, QWidget):
         v.addWidget(sep)
 
         # Direct relation ID
-        v.addWidget(QLabel("Or by the ID of the OSM relation"))
+        v.addWidget(QLabel(tr("Or by the ID of the OSM relation")))
 
         rel_row = QHBoxLayout()
         self._rel_edit = QLineEdit()
-        self._rel_edit.setPlaceholderText("e.g. 3128446")
+        self._rel_edit.setPlaceholderText(tr("e.g. {0}", 3128446))
         self._rel_edit.returnPressed.connect(self._fetch_by_relation)
         self._rel_edit.textEdited.connect(
             lambda: sk.set_state(self._rel_edit, ""))
-        self._rel_fetch_btn = QPushButton("Fetch")
+        self._rel_fetch_btn = QPushButton(tr("Fetch"))
         self._rel_fetch_btn.clicked.connect(self._fetch_by_relation)
         rel_row.addWidget(self._rel_edit)
         rel_row.addWidget(self._rel_fetch_btn)
@@ -173,15 +174,15 @@ class Step1Find(ThemedPanel, QWidget):
         v.setSpacing(8)
 
         hint = QLabel(
-            "Finds the railway lines in the part of the map that is shown. "
-            "Zoom to about 20 × 20 km or less, larger areas take the map "
-            "server too long."
+            tr("Finds the railway lines in the part of the map that is shown. "
+               "Zoom to about 20 × 20 km or less, larger areas take the map "
+               "server too long.")
         )
         self.themed(hint, sk.muted_label)
         hint.setWordWrap(True)
         v.addWidget(hint)
 
-        self._view_search_btn = QPushButton("Search lines in the view")
+        self._view_search_btn = QPushButton(tr("Search lines in the view"))
         sk.set_icon(self._view_search_btn, "search")
         self._view_search_btn.clicked.connect(self.search_in_view_requested.emit)
         v.addWidget(self._view_search_btn)
@@ -196,18 +197,18 @@ class Step1Find(ThemedPanel, QWidget):
         sk.set_role(sep, "separator")
         v.addWidget(sep)
 
-        v.addWidget(QLabel("Results"))
+        v.addWidget(QLabel(tr("Results")))
 
         self._view_results_list = QListWidget()
         self._view_results_list.setAlternatingRowColors(True)
         self._view_empty = EmptyNote(
-            self._view_results_list, "Nothing searched yet. Zoom the map to the "
-            "line and search in the view.")
+            self._view_results_list, tr("Nothing searched yet. Zoom the map to the "
+               "line and search in the view."))
         self._view_results_list.itemDoubleClicked.connect(self._on_view_result_double_clicked)
         v.addWidget(self._view_results_list, stretch=1)
 
         view_fetch_row = QHBoxLayout()
-        self._view_fetch_btn = QPushButton("Fetch selected")
+        self._view_fetch_btn = QPushButton(tr("Fetch selected"))
         self._view_fetch_btn.setProperty("primary", True)
         _needs_a_line(self._view_fetch_btn, self._view_results_list)
         self._view_fetch_btn.clicked.connect(self._fetch_view_selected)
@@ -226,19 +227,19 @@ class Step1Find(ThemedPanel, QWidget):
         v.setSpacing(6)
 
         hint = QLabel(
-            "The railway lines of the Czech Republic. The list comes with the "
-            "app and works offline."
+            tr("The railway lines of the Czech Republic. The list comes with the "
+               "app and works offline.")
         )
         self.themed(hint, sk.muted_label)
         hint.setWordWrap(True)
         v.addWidget(hint)
 
         # Refresh the bundled/user snapshot from Overpass
-        self._cz_load_btn = QPushButton("Update list")
+        self._cz_load_btn = QPushButton(tr("Update list"))
         sk.set_icon(self._cz_load_btn, "resetLayout")
         self._cz_load_btn.setToolTip(
-            "Re-fetch the line list from OpenStreetMap and store it in your\n"
-            "user data folder. The stored copy is used from then on."
+            tr("Re-fetch the line list from OpenStreetMap and store it in your\n"
+               "user data folder. The stored copy is used from then on.")
         )
         self._cz_load_btn.clicked.connect(self._update_cz_railways)
         v.addWidget(self._cz_load_btn)
@@ -250,9 +251,9 @@ class Step1Find(ThemedPanel, QWidget):
 
         # Filter box (always visible, useful after load)
         filter_row = QHBoxLayout()
-        filter_lbl = QLabel("Filter:")
+        filter_lbl = QLabel(tr("Filter:"))
         self._cz_filter = QLineEdit()
-        self._cz_filter.setPlaceholderText("Type to filter by name, ref, from/to…")
+        self._cz_filter.setPlaceholderText(tr("Type to filter by name, ref, from/to…"))
         self._cz_filter.textChanged.connect(self._apply_cz_filter)
         filter_row.addWidget(filter_lbl)
         filter_row.addWidget(self._cz_filter)
@@ -269,7 +270,7 @@ class Step1Find(ThemedPanel, QWidget):
         v.addWidget(self._cz_list, stretch=1)
 
         cz_fetch_row = QHBoxLayout()
-        self._cz_fetch_btn = QPushButton("Fetch selected")
+        self._cz_fetch_btn = QPushButton(tr("Fetch selected"))
         self._cz_fetch_btn.setProperty("primary", True)
         _needs_a_line(self._cz_fetch_btn, self._cz_list)
         self._cz_fetch_btn.clicked.connect(self._fetch_cz_selected)
@@ -288,8 +289,8 @@ class Step1Find(ThemedPanel, QWidget):
         if not term:
             return
         self._search_btn.setEnabled(False)
-        self._search_btn.setText("Searching…")
-        self._results_empty.say("Searching…")
+        self._search_btn.setText(tr("Searching…"))
+        self._results_empty.say(tr("Searching…"))
         settle(self, "search")
         self._results_list.clear()
 
@@ -298,26 +299,26 @@ class Step1Find(ThemedPanel, QWidget):
         worker.results_ready.connect(self._on_search_results)
         worker.failed.connect(lambda e: self._on_search_failed(e))
         worker.status_update.connect(self._fetch_status_lbl.setText)
-        worker.finished.connect(lambda: self._search_btn.setText("Search"))
+        worker.finished.connect(lambda: self._search_btn.setText(tr("Search")))
         worker.finished.connect(lambda: self._search_btn.setEnabled(True))
         worker.finished.connect(lambda: self._fetch_status_lbl.setVisible(False))
         worker.finished.connect(lambda: self._cleanup_worker(worker))
         self._workers.append(worker)
-        self._fetch_status_lbl.setText("Connecting to Overpass API…")
+        self._fetch_status_lbl.setText(tr("Connecting to Overpass API…"))
         self._fetch_status_lbl.setVisible(True)
         worker.start()
 
     def _on_search_results(self, results: list):
         self._results_empty.say(
-            "No line found. Check the spelling, or search by the name "
-            "instead of the number.")
+            tr("No line found. Check the spelling, or search by the name "
+               "instead of the number."))
         self._populate_list(self._results_list, results)
 
     def _on_search_failed(self, error: str):
         self._fetch_status_lbl.setVisible(False)
-        self._results_empty.say("The search did not finish.")
-        tell(self, "error", f"The search failed. {error}", key="search",
-             action=("Try again", self._do_search))
+        self._results_empty.say(tr("The search did not finish."))
+        tell(self, "error", tr("The search failed. {0}", error), key="search",
+             action=(tr("Try again"), self._do_search))
 
     def _on_result_double_clicked(self, item: QListWidgetItem):
         r = item.data(Qt.ItemDataRole.UserRole)
@@ -337,9 +338,9 @@ class Step1Find(ThemedPanel, QWidget):
             sk.set_state(self._rel_edit, "error")
             self._rel_edit.setFocus()
             tell(self, "warning",
-                 "The ID of an OSM relation is a whole number, for example "
-                 "3128446. It is the number at the end of the address of the "
-                 "relation on openstreetmap.org.")
+                 tr("The ID of an OSM relation is a whole number, for example "
+                    "3128446. It is the number at the end of the address of the "
+                    "relation on openstreetmap.org."))
             return
         self._do_fetch(int(text))
 
@@ -367,20 +368,21 @@ class Step1Find(ThemedPanel, QWidget):
         self._cz_loaded = bool(lines)
         if lines:
             self._cz_status.setText(
-                f"Snapshot {meta['generated']} · {meta['source']} · "
-                f"{meta['count']} lines. Type to filter."
+                tr("Snapshot {0} · {1} · "
+                   "{2} lines. Type to filter.",
+                   meta['generated'], meta['source'], meta['count'])
             )
         else:
             self._cz_status.setText(
-                "No offline snapshot available — press Update list."
+                tr("No offline snapshot available — press Update list.")
             )
         self._apply_cz_filter(self._cz_filter.text())
 
     def _update_cz_railways(self):
         """Refresh the list from OSM and persist it to the user data folder."""
         self._cz_load_btn.setEnabled(False)
-        self._cz_load_btn.setText("Updating…")
-        self._cz_status.setText("Fetching the line list from OpenStreetMap…")
+        self._cz_load_btn.setText(tr("Updating…"))
+        self._cz_status.setText(tr("Fetching the line list from OpenStreetMap…"))
 
         worker = SearchWorker("relation_members", str(CZ_RAILWAYS_RELATION), self)
         worker.results_ready.connect(self._on_cz_loaded)
@@ -395,29 +397,30 @@ class Step1Find(ThemedPanel, QWidget):
         self._cz_all_results = results
         self._cz_loaded = True
         self._cz_load_btn.setEnabled(True)
-        self._cz_load_btn.setText("Update list")
+        self._cz_load_btn.setText(tr("Update list"))
         try:
             save_cz_lines(results)
             from datetime import date
             self._cz_status.setText(
-                f"Snapshot {date.today().isoformat()} · updated · "
-                f"{len(results)} lines. Type to filter."
+                tr("Snapshot {0} · updated · "
+                   "{1} lines. Type to filter.", date.today().isoformat(), len(results))
             )
         except Exception as exc:
             self._cz_status.setText(
-                f"Loaded {len(results)} lines, but saving the snapshot "
-                f"failed: {exc}"
+                tr("Loaded {0} lines, but saving the snapshot "
+                   "failed: {1}", len(results), exc)
             )
         self._apply_cz_filter(self._cz_filter.text())
 
     def _on_cz_load_failed(self, error: str):
         """Keep the existing snapshot; just report why the update failed."""
         self._cz_load_btn.setEnabled(True)
-        self._cz_load_btn.setText("Update list")
+        self._cz_load_btn.setText(tr("Update list"))
         n = len(self._cz_all_results)
         self._cz_status.setText(
-            f"Update failed: {(error.splitlines() or [''])[0]} — "
-            f"keeping the current snapshot ({n} lines)."
+            tr("Update failed: {0} — "
+               "keeping the current snapshot ({1} lines).",
+               (error.splitlines() or [''])[0], n)
         )
 
     def _apply_cz_filter(self, text: str):
@@ -436,11 +439,11 @@ class Step1Find(ThemedPanel, QWidget):
 
         self._cz_list.clear()
         self._cz_empty.say(
-            f"No line matches “{text.strip()}”. Clear the filter to see all."
-            if self._cz_all_results else "The list is empty. Update list fetches it.")
+            tr("No line matches “{0}”. Clear the filter to see all.", text.strip())
+            if self._cz_all_results else tr("The list is empty. Update list fetches it."))
         for r in filtered:
             ref  = r.get("ref", "")
-            name = r.get("name") or f"Relation {r['id']}"
+            name = r.get("name") or tr("Relation {0}", r['id'])
             fr   = r.get("from", "")
             to   = r.get("to", "")
             if ref:
@@ -457,8 +460,8 @@ class Step1Find(ThemedPanel, QWidget):
         shown = len(filtered)
         if total:
             self._cz_count_lbl.setText(
-                f"Showing {shown} of {total} lines"
-                if term else f"{total} lines total"
+                tr("Showing {0} of {1} lines", shown, total)
+                if term else tr("{0} lines total", total)
             )
 
     def _on_cz_result_double_clicked(self, item: QListWidgetItem):
@@ -479,7 +482,7 @@ class Step1Find(ThemedPanel, QWidget):
         self.setEnabled(False)
         settle(self)
         settle(self, "fetch")
-        self._fetch_status_lbl.setText(f"Fetching relation {relation_id}…")
+        self._fetch_status_lbl.setText(tr("Fetching relation {0}…", relation_id))
         self._fetch_status_lbl.setVisible(True)
         worker = FetchWorker(relation_id, self)
         worker.data_ready.connect(self._on_data_ready)
@@ -494,8 +497,8 @@ class Step1Find(ThemedPanel, QWidget):
     def _on_fetch_failed(self, relation_id: int, error: str):
         self._fetch_status_lbl.setVisible(False)
         tell(self, "error",
-             f"Relation {relation_id} could not be loaded. {error}", key="fetch",
-             action=("Try again", lambda: self._do_fetch(relation_id)))
+             tr("Relation {0} could not be loaded. {1}", relation_id, error), key="fetch",
+             action=(tr("Try again"), lambda: self._do_fetch(relation_id)))
 
     def _on_data_ready(self, data, info: dict):
         settle(self, "fetch")
@@ -508,7 +511,7 @@ class Step1Find(ThemedPanel, QWidget):
     def _populate_list(self, lst: QListWidget, results: list):
         lst.clear()
         for r in results:
-            label = r.get("name") or f"Relation {r['id']}"
+            label = r.get("name") or tr("Relation {0}", r['id'])
             sub   = ""
             if r.get("from") and r.get("to"):
                 sub = f"  {r['from']} – {r['to']}"
@@ -529,7 +532,7 @@ class Step1Find(ThemedPanel, QWidget):
     def show_view_results(self, results: list, status: str = ""):
         """Populate the 'In View' tab and switch to it."""
         self._view_empty.say(
-            "No line to show. Move or zoom the map and search again.")
+            tr("No line to show. Move or zoom the map and search again."))
         self._populate_list(self._view_results_list, results)
         if status:
             self._view_status.setText(status)
@@ -538,8 +541,8 @@ class Step1Find(ThemedPanel, QWidget):
     def set_view_search_busy(self, busy: bool):
         self._view_search_btn.setEnabled(not busy)
         self._view_search_btn.setText(
-            "Searching…" if busy
-            else "Search lines in the view"
+            tr("Searching…") if busy
+            else tr("Search lines in the view")
         )
 
     def populate_results(self, results: list):

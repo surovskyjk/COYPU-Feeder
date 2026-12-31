@@ -18,22 +18,23 @@ from PySide6.QtWidgets import QApplication
 from gui.theme_manager import (          # noqa: F401  (re-exported for callers)
     ThemeManager, MODE_AUTO, MODE_DARK, MODE_LIGHT,
 )
+from i18n import tr
 
 # Font size in points at which the texts have exactly the sizes of the manual.
 BASE_FONT_PT = 9
 
 # What the user picks from, in the menu and in Preferences.
 THEME_CHOICES = [
-    ("Automatic (system)", "auto"),
-    ("Light", "light"),
-    ("Paper", "paper"),
-    ("Dark", "dark"),
-    ("High contrast", "contrast"),
+    (tr("Automatic (system)"), "auto"),
+    (tr("Light"), "light"),
+    (tr("Paper"), "paper"),
+    (tr("Dark"), "dark"),
+    (tr("High contrast"), "contrast"),
 ]
-ACCENT_CHOICES = [("Blue", "blue"), ("Teal", "teal"),
-                  ("Violet", "violet"), ("Graphite", "graphite")]
-SERIES_CHOICES = [("Calm", "calm"), ("Colourful", "colourful"),
-                  ("Black and white", "mono")]
+ACCENT_CHOICES = [(tr("Blue"), "blue"), (tr("Teal"), "teal"),
+                  (tr("Violet"), "violet"), (tr("Graphite"), "graphite")]
+SERIES_CHOICES = [(tr("Calm"), "calm"), (tr("Colourful"), "colourful"),
+                  (tr("Black and white"), "mono")]
 
 
 def theme_choice(prefs: dict) -> str:

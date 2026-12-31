@@ -18,6 +18,7 @@ from PySide6.QtCore import Signal
 from gui import number_format as nf
 from gui import style_kit as sk
 from gui.steps._widgets import step_footer, step_form
+from i18n import tr
 
 
 class Step3Configure(QWidget):
@@ -43,23 +44,23 @@ class Step3Configure(QWidget):
         self._build()
 
     def _build(self):
-        v = step_form(self, "Settings",
-                      "These values shape the alignment. They can be changed "
-                      "later, the candidates are then calculated again.")
+        v = step_form(self, tr("Settings"),
+                      tr("These values shape the alignment. They can be changed "
+                         "later, the candidates are then calculated again."))
 
         # ── Project ──────────────────────────────────────────────────
-        proj_group = QGroupBox("Project")
+        proj_group = QGroupBox(tr("Project"))
         pf = QFormLayout(proj_group)
         self._project_edit = QLineEdit()
         self._project_edit.setPlaceholderText("Railway Alignment")
-        pf.addRow("Project name:", self._project_edit)
+        pf.addRow(tr("Project name:"), self._project_edit)
         v.addWidget(proj_group)
 
         # ── Alignment geometry ────────────────────────────────────────
-        geo_group = QGroupBox("Alignment geometry")
+        geo_group = QGroupBox(tr("Alignment geometry"))
         geo_group.setToolTip(
-            "Parameters for the Level 2 / Level 3 alignment construction.\n"
-            "Level 1 (raw OSM track) has no parameters."
+            tr("Parameters for the Level 2 / Level 3 alignment construction.\n"
+               "Level 1 (raw OSM track) has no parameters.")
         )
         gf = QFormLayout(geo_group)
 
@@ -69,15 +70,15 @@ class Step3Configure(QWidget):
         self._max_dev_spin.setValue(self._default_max_deviation)
         self._max_dev_spin.setSuffix(" m")
         self._max_dev_spin.setToolTip(
-            "Tolerance used to extract the tangent polygon\n"
-            "(the Points of Intersection) from the OSM track.\n\n"
-            "  0.5 m — hugs the OSM data, many PIs / short elements\n"
-            "  1.0 m — balanced (default)\n"
-            "  3.0 m — generalises heavily, few PIs / long elements\n\n"
-            "Step 4 automatically tries 0.5× / 1× / 2.5× of this value and\n"
-            "keeps the best result per level."
+            tr("Tolerance used to extract the tangent polygon\n"
+               "(the Points of Intersection) from the OSM track.\n\n"
+               "  0.5 m — hugs the OSM data, many vertices / short elements\n"
+               "  1.0 m — balanced (default)\n"
+               "  3.0 m — generalises heavily, few vertices / long elements\n\n"
+               "Step 4 automatically tries 0.5× / 1× / 2.5× of this value and\n"
+               "keeps the best result per level.")
         )
-        gf.addRow("Largest deviation:", self._max_dev_spin)
+        gf.addRow(tr("Largest deviation:"), self._max_dev_spin)
 
         self._min_radius_spin = nf.DecimalSpinBox()
         self._min_radius_spin.setRange(50.0, 10000.0)
@@ -86,14 +87,14 @@ class Step3Configure(QWidget):
         self._min_radius_spin.setValue(self._default_min_radius)
         self._min_radius_spin.setSuffix(" m")
         self._min_radius_spin.setToolTip(
-            "Minimum horizontal curve radius for all circular curves.\n"
-            "Mainline railway: ≥ 300 m  |  Secondary line: ≥ 150 m\n"
-            "Tramway / light rail: 50–100 m  |  High-speed rail: ≥ 1500 m\n\n"
-            "Note: where two PIs are so close that even this radius cannot\n"
-            "fit tangentially, a smaller radius is used — an alignment without kinks\n"
-            "always wins over the radius floor."
+            tr("Minimum horizontal curve radius for all circular curves.\n"
+               "Mainline railway: ≥ 300 m  |  Secondary line: ≥ 150 m\n"
+               "Tramway / light rail: 50–100 m  |  High-speed rail: ≥ 1500 m\n\n"
+               "Note: where two vertices are so close that even this radius cannot\n"
+               "fit tangentially, a smaller radius is used — an alignment without kinks\n"
+               "always wins over the radius floor.")
         )
-        gf.addRow("Smallest radius:", self._min_radius_spin)
+        gf.addRow(tr("Smallest radius:"), self._min_radius_spin)
 
         self._spiral_length_spin = nf.DecimalSpinBox()
         self._spiral_length_spin.setRange(0.0, 200.0)
@@ -101,35 +102,35 @@ class Step3Configure(QWidget):
         self._spiral_length_spin.setDecimals(0)
         self._spiral_length_spin.setValue(self._default_spiral_length)
         self._spiral_length_spin.setSuffix(" m")
-        self._spiral_length_spin.setSpecialValueText("Disabled")
+        self._spiral_length_spin.setSpecialValueText(tr("Disabled"))
         self._spiral_length_spin.setToolTip(
-            "Length of each transition curve (clothoid), Level 3 only.\n"
-            "Automatically shortened where tangents are too short;\n"
-            "curves where no transition curve fits fall back to a plain curve.\n"
-            "Typical mainline railway: 20–80 m."
+            tr("Length of each transition curve (clothoid), Level 3 only.\n"
+               "Automatically shortened where tangents are too short;\n"
+               "curves where no transition curve fits fall back to a plain curve.\n"
+               "Typical mainline railway: 20–80 m.")
         )
-        gf.addRow("Transition length:", self._spiral_length_spin)
+        gf.addRow(tr("Transition length:"), self._spiral_length_spin)
 
-        self._auto_consolidate_chk = QCheckBox("Merge curve runs")
+        self._auto_consolidate_chk = QCheckBox(tr("Merge curve runs"))
         self._auto_consolidate_chk.setChecked(True)
         self._auto_consolidate_chk.setToolTip(
-            "Level 2/3 fitting often splits one physical curve into several\n"
-            "same-direction PIs (noise in the OSM points). When checked, runs\n"
-            "of same-direction curves joined by short straights are merged\n"
-            "into a single curve automatically during fitting, bounded by\n"
-            "the largest deviation above. The command Curve runs is still\n"
-            "there afterwards for wider cases you want to control by hand."
+            tr("Level 2/3 fitting often splits one physical curve into several\n"
+               "same-direction vertices (noise in the OSM points). When checked, runs\n"
+               "of same-direction curves joined by short straights are merged\n"
+               "into a single curve automatically during fitting, bounded by\n"
+               "the largest deviation above. The command Curve runs is still\n"
+               "there afterwards for wider cases you want to control by hand.")
         )
         gf.addRow("", self._auto_consolidate_chk)
 
         v.addWidget(geo_group)
 
         # ── Export settings ───────────────────────────────────────────
-        exp_group = QGroupBox("Export settings")
+        exp_group = QGroupBox(tr("Export settings"))
         exp_group.setToolTip(
-            "These settings control the LandXML output — elevation sampling\n"
-            "density and vertical curve shape. They do not affect the\n"
-            "horizontal geometry."
+            tr("These settings control the LandXML output — elevation sampling\n"
+               "density and vertical curve shape. They do not affect the\n"
+               "horizontal geometry.")
         )
         ef = QFormLayout(exp_group)
 
@@ -139,10 +140,10 @@ class Step3Configure(QWidget):
         self._sample_spin.setValue(20.0)
         self._sample_spin.setSuffix(" m")
         self._sample_spin.setToolTip(
-            "Distance between elevation sampling points along the alignment.\n"
-            "Smaller = more elevation detail in the LandXML output."
+            tr("Distance between elevation sampling points along the alignment.\n"
+               "Smaller = more elevation detail in the LandXML output.")
         )
-        ef.addRow("Sample interval:", self._sample_spin)
+        ef.addRow(tr("Sample interval:"), self._sample_spin)
 
         self._vc_spin = nf.DecimalSpinBox()
         self._vc_spin.setRange(10.0, 2000.0)
@@ -150,29 +151,29 @@ class Step3Configure(QWidget):
         self._vc_spin.setValue(100.0)
         self._vc_spin.setSuffix(" m")
         self._vc_spin.setToolTip(
-            "Length of fitted parabolic vertical curves (sags and crests)\n"
-            "in the LandXML output.  Mainline: 100–500 m."
+            tr("Length of fitted parabolic vertical curves (sags and crests)\n"
+               "in the LandXML output.  Mainline: 100–500 m.")
         )
-        ef.addRow("Vertical curve length:", self._vc_spin)
+        ef.addRow(tr("Vertical curve length:"), self._vc_spin)
 
         self._elev_source_combo = sk.shrinkable(QComboBox())
-        self._elev_source_combo.addItem("ČÚZK DMR 5G (CZ, ~0.2 m accuracy)")
-        self._elev_source_combo.addItem("OpenTopoData (EU-DEM/SRTM, ~25–30 m)")
+        self._elev_source_combo.addItem(tr("ČÚZK DMR 5G (CZ, ~0.2 m)"))
+        self._elev_source_combo.addItem(tr("OpenTopoData (~25–30 m)"))
         self._elev_source_combo.setCurrentIndex(0)
         self._elev_source_combo.setToolTip(
-            "Source for the LandXML vertical alignment.\n"
-            "ČÚZK DMR 5G: Czech national lidar terrain model, © ČÚZK – on-line.\n"
-            "Falls back to OpenTopoData for any point outside its coverage.\n"
-            "OpenTopoData: coarser, but works anywhere (not CZ-specific)."
+            tr("Source for the LandXML vertical alignment.\n"
+               "ČÚZK DMR 5G: Czech national lidar terrain model, © ČÚZK – on-line.\n"
+               "Falls back to OpenTopoData for any point outside its coverage.\n"
+               "OpenTopoData: coarser, but works anywhere (not CZ-specific).")
         )
-        ef.addRow("Elevation source:", self._elev_source_combo)
+        ef.addRow(tr("Elevation source:"), self._elev_source_combo)
 
         v.addWidget(exp_group)
 
         v.addStretch()
-        self._back_btn = QPushButton("Back")
+        self._back_btn = QPushButton(tr("Back"))
         self._back_btn.clicked.connect(self.back_requested.emit)
-        self._next_btn = QPushButton("Calculate candidates")
+        self._next_btn = QPushButton(tr("Calculate candidates"))
         self._next_btn.clicked.connect(self._on_next)
         step_footer(self, self._back_btn, self._next_btn)
 

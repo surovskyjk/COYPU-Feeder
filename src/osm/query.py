@@ -32,6 +32,7 @@ from typing import Callable, Optional
 from urllib.parse import urlparse
 
 import requests
+from i18n import tr
 
 # ---------------------------------------------------------------------------
 # Endpoints & timeouts
@@ -148,16 +149,16 @@ class OverpassUnavailable(RuntimeError):
     """
 
     _SUMMARIES = {
-        "busy": "The Overpass servers are busy right now (rate-limited or "
-                "overloaded). Please try again in a minute or two.",
-        "timeout": "The Overpass servers did not answer in time — they are "
-                   "probably overloaded. Please try again in a minute or two.",
-        "offline": "Could not reach any Overpass server. Please check your "
-                   "internet connection.",
-        "bad_query": "Overpass rejected the query (HTTP 400) — the search "
-                     "text may contain characters it cannot handle.",
-        "server_error": "The Overpass servers returned errors. Please try "
-                        "again later.",
+        "busy": tr("The Overpass servers are busy right now (rate-limited or "
+                   "overloaded). Please try again in a minute or two."),
+        "timeout": tr("The Overpass servers did not answer in time — they are "
+                      "probably overloaded. Please try again in a minute or two."),
+        "offline": tr("Could not reach any Overpass server. Please check your "
+                      "internet connection."),
+        "bad_query": tr("Overpass rejected the query (HTTP 400) — the search "
+                        "text may contain characters it cannot handle."),
+        "server_error": tr("The Overpass servers returned errors. Please try "
+                           "again later."),
     }
 
     def __init__(self, attempts: list[tuple[str, str, str]]):
@@ -203,14 +204,14 @@ class _AttemptFailed(Exception):
 
 def _http_status_category(code: int) -> tuple[str, str]:
     if code == 429:
-        return "busy", "rate-limited (HTTP 429)"
+        return "busy", tr("rate-limited (HTTP 429)")
     if code in (502, 503, 504):
-        return "busy", f"overloaded (HTTP {code})"
+        return "busy", tr("overloaded (HTTP {0})", code)
     if code == 400:
-        return "bad_query", "rejected the query (HTTP 400)"
+        return "bad_query", tr("rejected the query (HTTP 400)")
     if code >= 500:
-        return "server_error", f"server error (HTTP {code})"
-    return "server_error", f"refused the request (HTTP {code})"
+        return "server_error", tr("server error (HTTP {0})", code)
+    return "server_error", tr("refused the request (HTTP {0})", code)
 
 
 def _classify(exc: BaseException) -> tuple[str, str]:
@@ -220,16 +221,16 @@ def _classify(exc: BaseException) -> tuple[str, str]:
     if isinstance(exc, requests.exceptions.HTTPError) and exc.response is not None:
         return _http_status_category(exc.response.status_code)
     if isinstance(exc, requests.exceptions.ConnectTimeout):
-        return "offline", "unreachable (connect timed out)"
+        return "offline", tr("unreachable (connect timed out)")
     if isinstance(exc, requests.exceptions.Timeout):
-        return "timeout", "no answer in time"
+        return "timeout", tr("no answer in time")
     if isinstance(exc, requests.exceptions.ConnectionError):
         text = str(exc)
         if "NameResolution" in text or "getaddrinfo" in text:
-            return "offline", "unreachable (DNS lookup failed)"
-        return "offline", "unreachable (connection failed)"
+            return "offline", tr("unreachable (DNS lookup failed)")
+        return "offline", tr("unreachable (connection failed)")
     if isinstance(exc, (ValueError, ET.ParseError)):   # incl. JSONDecodeError
-        return "server_error", "sent an unreadable response"
+        return "server_error", tr("sent an unreadable response")
     return "server_error", type(exc).__name__
 
 
@@ -241,23 +242,23 @@ def friendly_error(exc: BaseException) -> str:
     if isinstance(exc, requests.exceptions.HTTPError) and exc.response is not None:
         code = exc.response.status_code
         if code in (404, 410):
-            return ("The requested OSM relation was not found. "
-                    "Please check the relation ID.")
+            return (tr("The requested OSM relation was not found. "
+                       "Please check the relation ID."))
         if code == 429 or code >= 500:
-            return (f"The OpenStreetMap server is busy (HTTP {code}). "
-                    "Please try again in a minute or two.")
-        return f"The OpenStreetMap server refused the request (HTTP {code})."
+            return (tr("The OpenStreetMap server is busy (HTTP {0}). "
+                       "Please try again in a minute or two.", code))
+        return tr("The OpenStreetMap server refused the request (HTTP {0}).", code)
     if isinstance(exc, requests.exceptions.ConnectTimeout):
-        return ("Could not reach the OpenStreetMap servers. "
-                "Please check your internet connection.")
+        return (tr("Could not reach the OpenStreetMap servers. "
+                   "Please check your internet connection."))
     if isinstance(exc, requests.exceptions.Timeout):
-        return ("The OpenStreetMap servers did not answer in time. "
-                "Please try again in a minute or two.")
+        return (tr("The OpenStreetMap servers did not answer in time. "
+                   "Please try again in a minute or two."))
     if isinstance(exc, requests.exceptions.ConnectionError):
-        return ("Could not connect to the OpenStreetMap servers. "
-                "Please check your internet connection.")
+        return (tr("Could not connect to the OpenStreetMap servers. "
+                   "Please check your internet connection."))
     if isinstance(exc, ET.ParseError):
-        return "The OpenStreetMap server sent an unreadable response. Please try again."
+        return tr("The OpenStreetMap server sent an unreadable response. Please try again.")
     first_line = str(exc).split("\n")[0]
     return first_line or type(exc).__name__
 
@@ -351,12 +352,12 @@ def _attempt(url: str, query: str, read_timeout: float) -> dict:
     try:
         data = response.json()
     except ValueError:
-        raise _AttemptFailed("server_error", "sent an unreadable response")
+        raise _AttemptFailed("server_error", tr("sent an unreadable response"))
     remark = _runtime_error(data)
     if remark:
         if "timed out" in remark.lower():
-            raise _AttemptFailed("timeout", "ran out of time on the server")
-        raise _AttemptFailed("server_error", "ran out of memory on the server")
+            raise _AttemptFailed("timeout", tr("ran out of time on the server"))
+        raise _AttemptFailed("server_error", tr("ran out of memory on the server"))
     return data
 
 
@@ -390,7 +391,7 @@ def _run_query(
     key = _query_key(query)
     cached = _cache_get(key, ttl)
     if cached is not None:
-        _p("Loaded from cache.")
+        _p(tr("Loaded from cache."))
         return cached
 
     t_end = time.monotonic() + deadline
@@ -407,7 +408,7 @@ def _run_query(
                 remaining = t_end - time.monotonic()
                 if remaining < CONNECT_TIMEOUT + 5:
                     break
-                _p(f"Asking {host} ({i + 1}/{len(urls)})…")
+                _p(tr("Asking {0} ({1}/{2})…", host, i + 1, len(urls)))
                 try:
                     data = _attempt(url, query,
                                     min(timeout + QUEUE_SLACK, remaining))
@@ -422,8 +423,8 @@ def _run_query(
                         if (wait is not None and wait <= MAX_SLOT_WAIT
                                 and t_end - time.monotonic() > wait + timeout):
                             slot_waited = True
-                            _p(f"{host} is rate-limited — waiting {wait + 1:.0f} s "
-                               "for a free slot…")
+                            _p(tr("{0} is rate-limited — waiting {1:.0f} s "
+                                  "for a free slot…", host, wait + 1))
                             time.sleep(wait + 1)
                             continue
                     if category == "timeout":
@@ -431,7 +432,7 @@ def _run_query(
                     if category == "offline":
                         skip.add(url)
                     pass_attempts.append((host, category, detail))
-                    _p(f"{host}: {detail} — trying the next server…")
+                    _p(tr("{0}: {1} — trying the next server…", host, detail))
                     break
                 _promote(url)
                 if cacheable is None or cacheable(data):
@@ -442,13 +443,13 @@ def _run_query(
         retryable = [a for a in pass_attempts if a[1] != "offline"]
         if (pass_no < passes and retryable
                 and t_end - time.monotonic() > RETRY_PAUSE + CONNECT_TIMEOUT + 15):
-            _p(f"All Overpass servers busy — retrying in {RETRY_PAUSE} s…")
+            _p(tr("All Overpass servers busy — retrying in {0} s…", RETRY_PAUSE))
             time.sleep(RETRY_PAUSE)
             continue
         break
 
     if not attempts:
-        attempts = [("Overpass", "timeout", "no time left to ask any server")]
+        attempts = [("Overpass", "timeout", tr("no time left to ask any server"))]
     raise OverpassUnavailable(attempts)
 
 
@@ -544,7 +545,7 @@ def _fetch_relation_via_osm_api(
     Returns an Overpass-compatible dict.
     """
     if progress_cb:
-        progress_cb(f"Asking {OSM_API_HOST} directly…")
+        progress_cb(tr("Asking {0} directly…", OSM_API_HOST))
     resp = _osm_api_get(f"{OSM_API_BASE}/relation/{relation_id}/full")
     return _parse_osm_xml(resp.text)
 
@@ -567,7 +568,7 @@ def _fetch_relation_members_via_osm_api(
             progress_cb(msg)
 
     # Step 1 — get the list of member IDs
-    _p("OSM API: fetching parent relation…")
+    _p(tr("OSM API: fetching parent relation…"))
     resp = _osm_api_get(f"{OSM_API_BASE}/relation/{parent_relation_id}")
 
     root = ET.fromstring(resp.text)
@@ -589,7 +590,7 @@ def _fetch_relation_members_via_osm_api(
     for i in range(0, len(member_ids), BATCH):
         batch = member_ids[i: i + BATCH]
         ids_str = ",".join(str(x) for x in batch)
-        _p(f"OSM API: fetching tags for {len(batch)} relations…")
+        _p(tr("OSM API: fetching tags for {0} relations…", len(batch)))
         resp2 = _osm_api_get(f"{OSM_API_BASE}/relations?relations={ids_str}")
         root2 = ET.fromstring(resp2.text)
         for rel_el in root2.findall("relation"):
@@ -625,7 +626,7 @@ def _fetch_relation_metadata_via_osm_api(
     Returns a dict in the same shape as fetch_relation_metadata(), or None.
     """
     if progress_cb:
-        progress_cb("OSM API: fetching relation metadata…")
+        progress_cb(tr("OSM API: fetching relation metadata…"))
     resp = _osm_api_get(f"{OSM_API_BASE}/relation/{relation_id}")
     root = ET.fromstring(resp.text)
     for rel_el in root.findall("relation"):
@@ -1080,7 +1081,7 @@ def fetch_municipalities(
     for b, start in enumerate(starts, 1):
         chunk = pts[start:start + MUNICIPALITY_BATCH]
         if progress_cb:
-            progress_cb(f"Looking up municipalities ({b}/{len(starts)})…")
+            progress_cb(tr("Looking up municipalities ({0}/{1})…", b, len(starts)))
         data = _run_query(_municipality_query(chunk), progress_cb=progress_cb,
                           ttl=_CACHE_TTL_RELATION, timeout=T_MUNICIPALITY)
         result += [pick_municipality(areas) for areas in
