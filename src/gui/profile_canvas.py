@@ -24,7 +24,6 @@ from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
-from gui import palette
 from gui.style_kit import ThemedPanel
 from gui.theme import current_tokens
 
@@ -199,7 +198,7 @@ class ProfileCanvas(ThemedPanel, QWidget):
         t = self._tok()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.fillRect(self.rect(), QColor(t["plotBackground"]))
+        painter.fillRect(self.rect(), QColor(t["surface"]))
 
         rect = self._plot_rect()
         if not self._has_data():
@@ -228,14 +227,14 @@ class ProfileCanvas(ThemedPanel, QWidget):
         painter.end()
 
     def _draw_placeholder(self, painter: QPainter, t: dict):
-        painter.setPen(QPen(QColor(t["disabledText"])))
+        painter.setPen(QPen(QColor(t["inkSoft"])))
         painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter,
                          "No terrain samples yet — run “Sample terrain”.")
 
     def _draw_grid(self, painter, t, rect, s0, s1, z0, z1, sx, sy):
-        grid_pen = QPen(QColor(t["plotGrid"]), 1)
+        grid_pen = QPen(QColor(t["gridMajor"]), 1)
         grid_pen.setStyle(Qt.PenStyle.DotLine)
-        text_col = QColor(t["plotForeground"])
+        text_col = QColor(t["ink"])
         fm = painter.fontMetrics()
 
         # Chainage axis, labelled in km
@@ -265,13 +264,12 @@ class ProfileCanvas(ThemedPanel, QWidget):
                         y + fm.ascent() / 2.0 - 1), label)
             v += step
 
-        painter.setPen(QPen(QColor(t["border"]), 1))
+        painter.setPen(QPen(QColor(t["line"]), 1))
         painter.drawRect(rect)
 
     def _draw_connection_bands(self, painter, t, rect, s0, s1, sx):
         p = self._profile
-        band = QColor(palette.WARNING)
-        band.setAlpha(34)
+        band = QColor(t["soft"])
         for c in getattr(p, "connections", ()) or ():
             a, b = float(c.s_start), float(c.s_end)
             if b < s0 or a > s1:
@@ -307,7 +305,7 @@ class ProfileCanvas(ThemedPanel, QWidget):
 
         z_raw = np.asarray(getattr(p, "z_raw", ()), dtype=float)
         if len(z_raw) == len(s):
-            painter.setPen(QPen(QColor(t["disabledText"]), 1.0))
+            painter.setPen(QPen(QColor(t["inkSoft"]), 1.0))
             painter.drawPolyline(self._polyline(s, z_raw, m, stride, sx, sy))
 
         # The connector spans, drawn from the override series so the user sees
@@ -315,7 +313,7 @@ class ProfileCanvas(ThemedPanel, QWidget):
         z_ovr = np.asarray(getattr(p, "z_override", ()), dtype=float)
         conns = getattr(p, "connections", ()) or ()
         if len(z_ovr) == len(s) and conns:
-            pen = QPen(QColor(palette.WARNING), 2.5)
+            pen = QPen(QColor(t["ink"]), 3.5)
             pen.setCapStyle(Qt.PenCapStyle.RoundCap)
             painter.setPen(pen)
             for c in conns:
@@ -326,7 +324,7 @@ class ProfileCanvas(ThemedPanel, QWidget):
 
         z_des = np.asarray(getattr(p, "z_design", ()), dtype=float)
         if len(z_des) == len(s):
-            pen = QPen(QColor(t["highlight"]), 2.0)
+            pen = QPen(QColor(t["accent"]), 2.0)
             pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
             painter.setPen(pen)
             painter.drawPolyline(self._polyline(s, z_des, m, stride, sx, sy))
@@ -335,7 +333,7 @@ class ProfileCanvas(ThemedPanel, QWidget):
         if self._drag_from is None or self._drag_to is None:
             return
         a, b = sorted((self._drag_from, self._drag_to))
-        col = QColor(t["highlight"])
+        col = QColor(t["accent"])
         col.setAlpha(50)
         painter.fillRect(QRectF(sx(a), rect.top(), max(1.0, sx(b) - sx(a)),
                                 rect.height()), col)
@@ -352,7 +350,7 @@ class ProfileCanvas(ThemedPanel, QWidget):
             return
         sv = float(np.clip(sv, s0, s1))
 
-        pen = QPen(QColor(t["highlight"]), 1)
+        pen = QPen(QColor(t["accent"]), 1)
         pen.setStyle(Qt.PenStyle.DashLine)
         painter.setPen(pen)
         painter.drawLine(QPointF(sx(sv), rect.top()),
@@ -372,7 +370,7 @@ class ProfileCanvas(ThemedPanel, QWidget):
                 parts.append(f"{g:+.1f} ‰")
 
         text = "   ".join(parts)
-        painter.setPen(QPen(QColor(t["plotForeground"])))
+        painter.setPen(QPen(QColor(t["ink"])))
         painter.drawText(QPointF(rect.left() + 8,
                                  rect.top() + painter.fontMetrics().ascent() + 4),
                          text)

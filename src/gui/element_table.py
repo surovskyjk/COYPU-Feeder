@@ -30,11 +30,8 @@ from PySide6.QtGui import QColor, QFont
 
 from gui import icons
 from gui.theme import current_tokens
-from gui.palette import ELEMENT_COLORS
+from gui.palette import element_color
 from gui import style_kit as sk
-
-# Line / Spiral / Arc identity, shared with the map (see gui.palette).
-TYPE_COLORS = {k: QColor(v) for k, v in ELEMENT_COLORS.items()}
 
 COLS = ["ID", "Type", "Station [km]", "Length [m]", "Radius [m]",
         "A [m]", "Defl [°]", "Spiral L [m]", "Actions"]
@@ -137,8 +134,7 @@ class ElementTableDock(QWidget):
         header.addStretch()
 
         self._show_btn = QPushButton("Show alignment")
-        self._show_btn.setIcon(icons.makeIcon("showAlignment"))
-        self._show_btn.setStyleSheet("font-size: 10px; padding: 3px 10px;")
+        sk.compact(self._show_btn)
         self._show_btn.setToolTip(
             "Re-draw the edited alignment and the PI overlay on the map\n"
             "(useful after the map was reloaded and the overlays vanished)."
@@ -146,8 +142,8 @@ class ElementTableDock(QWidget):
         self._show_btn.clicked.connect(self.show_alignment_requested.emit)
         header.addWidget(self._show_btn)
 
-        self._sync_btn = QPushButton("⟳ Sync")
-        self._sync_btn.setStyleSheet("font-size: 10px; padding: 3px 10px;")
+        self._sync_btn = QPushButton("Sync")
+        sk.compact(self._sync_btn)
         self._sync_btn.setToolTip(
             "Force a full resync between the table, the map, and the\n"
             "metrics readouts — re-highlights the selected element and\n"
@@ -158,8 +154,7 @@ class ElementTableDock(QWidget):
         header.addWidget(self._sync_btn)
 
         self._range_btn = QPushButton("Merge PI range → single curve")
-        self._range_btn.setIcon(icons.makeIcon("merge"))
-        self._range_btn.setStyleSheet("font-size: 10px; padding: 3px 10px;")
+        sk.compact(self._range_btn)
         self._range_btn.setToolTip(
             "Select the rows spanning two or more curves (e.g. the first and\n"
             "last tangent of the section, or Ctrl+click them on the map).\n"
@@ -180,8 +175,8 @@ class ElementTableDock(QWidget):
         self._merge_busy_bar.setVisible(False)
         header.addWidget(self._merge_busy_bar)
 
-        self._trim_start_btn = QPushButton("✂ Trim start")
-        self._trim_start_btn.setStyleSheet("font-size: 10px; padding: 3px 10px;")
+        self._trim_start_btn = QPushButton("Trim start")
+        sk.compact(self._trim_start_btn)
         self._trim_start_btn.setToolTip(
             "Discard everything before the selected row — the alignment\n"
             "starts fresh at that point.")
@@ -189,8 +184,8 @@ class ElementTableDock(QWidget):
         self._trim_start_btn.clicked.connect(lambda: self._on_trim("start"))
         header.addWidget(self._trim_start_btn)
 
-        self._trim_end_btn = QPushButton("✂ Trim end")
-        self._trim_end_btn.setStyleSheet("font-size: 10px; padding: 3px 10px;")
+        self._trim_end_btn = QPushButton("Trim end")
+        sk.compact(self._trim_end_btn)
         self._trim_end_btn.setToolTip(
             "Discard everything after the selected row — the alignment\n"
             "ends at that point.")
@@ -199,11 +194,8 @@ class ElementTableDock(QWidget):
         header.addWidget(self._trim_end_btn)
 
         self._pick_split_btn = QPushButton("Pick split point")
-        self._pick_split_btn.setIcon(icons.makeIcon("stops"))
         self._pick_split_btn.setCheckable(True)
-        self._pick_split_btn.setStyleSheet("font-size: 10px; padding: 3px 10px;")
-        # Green when armed, red-tinted when off (theme_manager styles this).
-        self._pick_split_btn.setProperty("seriesToggle", True)
+        sk.compact(self._pick_split_btn)
         self._pick_split_btn.setToolTip(
             "Click, then click a point on the map to insert a PI there\n"
             "(splits whichever Line currently covers that point).\n"
@@ -237,7 +229,7 @@ class ElementTableDock(QWidget):
         hdr.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         for col, width in (
             (COL_ID, 55), (COL_TYPE, 95), (COL_STA, 80), (COL_LEN, 70),
-            (COL_R, 85), (COL_A, 55), (COL_DEFL, 60), (COL_SL, 85),
+            (COL_R, 92), (COL_A, 55), (COL_DEFL, 60), (COL_SL, 85),
         ):
             self._table.setColumnWidth(col, width)
         hdr.setSectionResizeMode(COL_ACT, QHeaderView.ResizeMode.Stretch)
@@ -245,12 +237,9 @@ class ElementTableDock(QWidget):
             QAbstractItemView.ScrollMode.ScrollPerPixel)
         # Taller, easier-to-hit rows; slightly larger font
         self._table.verticalHeader().setDefaultSectionSize(34)
-        self._table.setStyleSheet(
-            "QTableWidget { font-size: 11px; }"
-            "QTableWidget::item { padding: 4px 6px; }"
-        )
         self._table.itemSelectionChanged.connect(self._on_selection)
         v.addWidget(self._table)
+        self._set_header_icons()
 
     # ------------------------------------------------------------------
     # Public API
@@ -304,15 +293,20 @@ class ElementTableDock(QWidget):
         t = self._tokens
         sk.bold_font(self._title, 1)
         self._metrics_lbl.setStyleSheet(
-            f"color:{t['disabledText']}; font-size:10px;")
-        # Cached QIcons still hold pixmaps painted in the old colour, so the
-        # header buttons need their icons re-fetched from the refreshed factory.
-        self._show_btn.setIcon(icons.makeIcon("showAlignment"))
-        self._range_btn.setIcon(icons.makeIcon("merge"))
-        self._pick_split_btn.setIcon(icons.makeIcon("stops"))
+            f"color:{t['inkSoft']}; font-size:{t['size']['note']}px;")
+        self._set_header_icons()
         # Row items bake their colours in at populate time.
         if self._elements:
             self._populate()
+
+    def _set_header_icons(self):
+        """Cached QIcons hold pixmaps in the old ink, so fetch them again."""
+        for button, name in (
+            (self._show_btn, "showAlignment"), (self._sync_btn, "resetLayout"),
+            (self._range_btn, "merge"), (self._trim_start_btn, "trimStart"),
+            (self._trim_end_btn, "trimEnd"), (self._pick_split_btn, "pin"),
+        ):
+            button.setIcon(icons.makeIcon(name))
 
     # ------------------------------------------------------------------
     # Population
@@ -405,7 +399,7 @@ class ElementTableDock(QWidget):
         editable = self._model is not None
         if spec["kind"] == "om":
             pid = spec["pid"]
-            grey = QColor(self._tokens["disabledText"])
+            grey = QColor(self._tokens["inkSoft"])
             it = self._mk_item(spec["id"], color=grey, align_right=False)
             f = it.font(); f.setStrikeOut(True); it.setFont(f)
             self._table.setItem(row, COL_ID, it)
@@ -418,11 +412,10 @@ class ElementTableDock(QWidget):
             it.setData(Qt.ItemDataRole.UserRole,
                        {"pi": pid.index, "etype": "omitted", "sig": spec["sig"]})
             btn = QPushButton("Restore PI")
-            btn.setStyleSheet("font-size: 10px; padding: 2px 8px;")
-            delete = QPushButton("🗑 Delete")
-            delete.setStyleSheet(
-                "QPushButton { font-size: 10px; padding: 2px 8px; "
-                f"color: {self._tokens['error']}; }}")
+            sk.compact(btn)
+            delete = QPushButton("Delete")
+            delete.setIcon(icons.makeIcon("delete"))
+            sk.compact(delete).setProperty("destructiveAction", True)
             delete.setToolTip(
                 "Physically remove this PI (it is currently only omitted,\n"
                 "not deleted — the vertex is still in the tangent polygon).")
@@ -435,7 +428,7 @@ class ElementTableDock(QWidget):
 
         i, el = spec["i"], spec["el"]
         et    = el.get("type", "?")
-        col   = TYPE_COLORS.get(et)
+        col   = QColor(element_color(et, self._tokens))
         sta   = float(el.get("sta_start", 0.0))
         length = float(el.get("length", 0.0))
 
@@ -725,19 +718,18 @@ class ElementTableDock(QWidget):
 
         if sig[0] == "arc":
             omit = QPushButton("Omit PI")
-            omit.setStyleSheet("font-size: 10px; padding: 2px 8px;")
+            sk.compact(omit)
             omit.setToolTip("Remove this curve; neighbouring curves absorb its deflection.")
             buttons.append(omit)
 
             reset = QPushButton("Reset")
-            reset.setStyleSheet("font-size: 10px; padding: 2px 8px;")
+            sk.compact(reset)
             reset.setToolTip("Reset radius and spiral length to their auto-estimated values.")
             buttons.append(reset)
 
-            delete = QPushButton("🗑 Delete")
-            delete.setStyleSheet(
-                "QPushButton { font-size: 10px; padding: 2px 8px; "
-                f"color: {self._tokens['error']}; }}")
+            delete = QPushButton("Delete")
+            delete.setIcon(icons.makeIcon("delete"))
+            sk.compact(delete).setProperty("destructiveAction", True)
             delete.setToolTip(
                 "Physically remove this PI — unlike Omit, the tangent\n"
                 "polygon loses the vertex and its neighbours connect directly.")
@@ -747,14 +739,14 @@ class ElementTableDock(QWidget):
             spiral_btn = None
             if has_spirals:
                 spiral_btn = QPushButton("− Spirals")
-                spiral_btn.setStyleSheet("font-size: 10px; padding: 2px 8px;")
+                sk.compact(spiral_btn)
                 spiral_btn.setToolTip(
                     "Remove this curve's transition spirals (L-S-C-S-L →\n"
                     "L-C-L) — the arc extends to meet the tangents directly.")
                 buttons.append(spiral_btn)
             elif can_add_spirals:
                 spiral_btn = QPushButton("+ Spirals")
-                spiral_btn.setStyleSheet("font-size: 10px; padding: 2px 8px;")
+                sk.compact(spiral_btn)
                 spiral_btn.setToolTip(
                     "Add symmetric transition spirals to this curve\n"
                     "(L-C-L → L-S-C-S-L), using the project's default length.")
@@ -788,8 +780,9 @@ class ElementTableDock(QWidget):
             meta = {"elem_index": elem_index}
             buttons = []
             if can_split:
-                split = QPushButton("✂ Split here")
-                split.setStyleSheet("font-size: 10px; padding: 2px 8px;")
+                split = QPushButton("Split here")
+                split.setIcon(icons.makeIcon("split"))
+                sk.compact(split)
                 split.setToolTip(
                     "Insert a new PI at this line's midpoint — lets the fit\n"
                     "pick up a curve that Douglas-Peucker simplified away.")
@@ -799,7 +792,7 @@ class ElementTableDock(QWidget):
                 next_el = self._elements[elem_index + 1]
                 meta["pi"] = prev_el.get("_pi")
                 meta["pi_b"] = next_el.get("_pi")
-                merge = self._mk_merge_button("Merge spirals ↔")
+                merge = self._mk_merge_button("Merge spirals")
                 merge.setToolTip(
                     "Remove this short straight by prolonging the adjacent\n"
                     "transition spirals (kept symmetrical on both curves).")
@@ -820,7 +813,7 @@ class ElementTableDock(QWidget):
         """Merge/undo-merge action: flat like COYPU, recognised by its icon."""
         b = QPushButton(text)
         b.setIcon(icons.makeIcon(icon_name))
-        b.setStyleSheet("font-size: 10px; padding: 2px 8px;")
+        sk.compact(b)
         return b
 
     # ------------------------------------------------------------------
@@ -849,7 +842,6 @@ class ElementTableDock(QWidget):
         spin.setDecimals(decimals)
         spin.setSingleStep(step)
         spin.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        spin.setStyleSheet("font-size: 11px;")
         # ResizeToContents (this table's header mode) never consults a
         # setCellWidget widget's size hint — without an explicit floor the
         # column can size down to the header text alone and squeeze the

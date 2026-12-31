@@ -68,7 +68,7 @@ class Step7Export(ThemedPanel, QWidget):
         crs_group = QGroupBox("Output Coordinate System")
         cf = QFormLayout(crs_group)
 
-        self._crs_combo = QComboBox()
+        self._crs_combo = sk.shrinkable(QComboBox())
         for label, _ in CRS_PRESETS:
             self._crs_combo.addItem(label)
         # Default to UTM 33N — a reasonable European starting point
@@ -111,7 +111,7 @@ class Step7Export(ThemedPanel, QWidget):
         layout.addWidget(self._progress)
 
         self._stage_lbl = QLabel("Ready.")
-        self.themed(self._stage_lbl, lambda t: sk.muted_label(t, 11))
+        self.themed(self._stage_lbl, lambda t: sk.muted_label(t, "label"))
         layout.addWidget(self._stage_lbl)
 
         self._station_lbl = QLabel("")
@@ -133,19 +133,21 @@ class Step7Export(ThemedPanel, QWidget):
         pv.addWidget(sep)
 
         ok_lbl = QLabel(
-            "✅  Both overlays drawn on map:\n"
-            "  🔴 Red solid  — fitted LandXML alignment\n"
-            "  🔵 Cyan dashed — original OSM polyline"
+            "Both overlays drawn on map:\n"
+            "  Solid line  — fitted LandXML alignment\n"
+            "  Dashed line — original OSM polyline"
         )
         self.themed(ok_lbl, sk.ok_label)
         ok_lbl.setWordWrap(True)
         pv.addWidget(ok_lbl)
 
         post_btn_row = QHBoxLayout()
-        self._fit_aln_btn = QPushButton("📍  Zoom to exported line")
+        self._fit_aln_btn = QPushButton("Zoom to exported line")
+        sk.set_icon(self._fit_aln_btn, "resetView")
         self._fit_aln_btn.clicked.connect(self.fit_to_alignment_requested.emit)
 
-        self._restart_btn = QPushButton("🔄  Export Another Railway")
+        self._restart_btn = QPushButton("Export Another Railway")
+        sk.set_icon(self._restart_btn, "newProject")
         self.bolded(self._restart_btn, 2)
         self._restart_btn.clicked.connect(self.start_over_requested.emit)
 
@@ -161,7 +163,8 @@ class Step7Export(ThemedPanel, QWidget):
         layout.addWidget(self._back_btn)
 
         # ── Start button ──────────────────────────────────────────────
-        self._preview_btn = QPushButton("👁 Preview LandXML")
+        self._preview_btn = QPushButton("Preview LandXML")
+        sk.set_icon(self._preview_btn, "show")
         self._preview_btn.setMinimumHeight(32)
         self._preview_btn.setToolTip(
             "Show the LandXML that will be exported: horizontal geometry and\n"
@@ -171,10 +174,9 @@ class Step7Export(ThemedPanel, QWidget):
         self._preview_btn.clicked.connect(self._show_preview)
         layout.addWidget(self._preview_btn)
 
-        self._start_btn = QPushButton("▶  Start Export")
+        self._start_btn = QPushButton("Start Export")
         self._start_btn.setMinimumHeight(44)
-        self.bolded(self._start_btn, 4)
-        self.themed(self._start_btn, sk.confirm_button)
+        self._start_btn.setProperty("primary", True)
         self._start_btn.clicked.connect(self._start_export)
         layout.addWidget(self._start_btn)
 
@@ -323,7 +325,7 @@ class Step7Export(ThemedPanel, QWidget):
         txt.setReadOnly(True)
         txt.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
         txt.setPlainText(xml_text)
-        txt.setStyleSheet("font-size: 10px;")
+        txt.setProperty("code", True)
         lay.addWidget(txt)
         dlg.exec()
 

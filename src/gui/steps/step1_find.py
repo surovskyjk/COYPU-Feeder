@@ -26,7 +26,6 @@ from gui.worker import SearchWorker, FetchWorker
 
 from gui import style_kit as sk
 from gui.style_kit import ThemedPanel
-from gui import icons
 
 # OSM relation ID for the Czech Railways collection
 CZ_RAILWAYS_RELATION = 2332889
@@ -171,9 +170,8 @@ class Step1Find(ThemedPanel, QWidget):
         v.addWidget(hint)
 
         self._view_search_btn = QPushButton("Search Railway Lines in Current View")
-        self._view_search_btn.setIcon(icons.makeIcon("search"))
+        sk.set_icon(self._view_search_btn, "search")
         self._view_search_btn.setMinimumHeight(36)
-        self.themed(self._view_search_btn, sk.secondary_button)
         self._view_search_btn.clicked.connect(self.search_in_view_requested.emit)
         v.addWidget(self._view_search_btn)
 
@@ -218,14 +216,15 @@ class Step1Find(ThemedPanel, QWidget):
         hint = QLabel(
             "All member relations of OSM relation 2332889 (Railways in Czech "
             "Republic). A snapshot ships with the app, so the list works "
-            "offline; use 🔄 Update to refresh it from OpenStreetMap."
+            "offline; use Update to refresh it from OpenStreetMap."
         )
         self.themed(hint, sk.muted_label)
         hint.setWordWrap(True)
         v.addWidget(hint)
 
         # Refresh the bundled/user snapshot from Overpass
-        self._cz_load_btn = QPushButton("🔄  Update list")
+        self._cz_load_btn = QPushButton("Update list")
+        sk.set_icon(self._cz_load_btn, "resetLayout")
         self._cz_load_btn.setMinimumHeight(30)
         self._cz_load_btn.setToolTip(
             "Re-fetch the line list from OpenStreetMap and store it in your\n"
@@ -349,7 +348,7 @@ class Step1Find(ThemedPanel, QWidget):
             )
         else:
             self._cz_status.setText(
-                "No offline snapshot available — press 🔄 Update list."
+                "No offline snapshot available — press Update list."
             )
         self._apply_cz_filter(self._cz_filter.text())
 
@@ -372,7 +371,7 @@ class Step1Find(ThemedPanel, QWidget):
         self._cz_all_results = results
         self._cz_loaded = True
         self._cz_load_btn.setEnabled(True)
-        self._cz_load_btn.setText("🔄  Update list")
+        self._cz_load_btn.setText("Update list")
         try:
             save_cz_lines(results)
             from datetime import date
@@ -390,7 +389,7 @@ class Step1Find(ThemedPanel, QWidget):
     def _on_cz_load_failed(self, error: str):
         """Keep the existing snapshot; just report why the update failed."""
         self._cz_load_btn.setEnabled(True)
-        self._cz_load_btn.setText("🔄  Update list")
+        self._cz_load_btn.setText("Update list")
         n = len(self._cz_all_results)
         self._cz_status.setText(
             f"Update failed: {(error.splitlines() or [''])[0]} — "
@@ -514,7 +513,7 @@ class Step1Find(ThemedPanel, QWidget):
         self._view_search_btn.setEnabled(not busy)
         self._view_search_btn.setText(
             "Searching…" if busy
-            else "🔍  Search Railway Lines in Current View"
+            else "Search Railway Lines in Current View"
         )
 
     def populate_results(self, results: list):

@@ -54,7 +54,7 @@ No Python installation required.
 - **Cross-section computation** — perpendicular deviations between the chosen candidate and the OSM polyline (optional analysis)
 - **Vertical profile** — terrain sampled from the DEM along the *fitted* centreline (so `<Profile>` and `<CoordGeom>` share one station axis), then smoothed into constant-grade tangents under a **hard maximum gradient** with either a gradient-constrained simplification or a moving-window filter. Live preview on an interactive profile chart under the map (terrain, design line, PVIs; wheel zoom, drag pan, hover read-out, linked to the map: hovering the profile shows the matching point on the track and vice versa), with a cut/fill read-out wherever the terrain is steeper than the limit. Tunnels and viaducts can be bridged with **direct connections** (straight-line ranges whose ends become fixed PVIs). Persisted in the project file.
 - **LandXML 1.2 export** — COYPU-compatible structure with horizontal + vertical geometry (the confirmed vertical profile is written verbatim, and shown in the LandXML preview), Cant block (0 mm placeholders) and CRS metadata
-- **Dark / light mode** — automatic, or forced from Settings ▸ Preferences (with adjustable font size)
+- **Shared COYPU look** — light, paper, dark or high contrast, or following the system; accent and chart colours in the Settings menu, font size in Settings ▸ Preferences
 - **Engineering defaults** — Settings ▸ Preferences also holds app-wide defaults (min curve radius, spiral length, deviation tolerance, and a few normally-hardcoded fitting thresholds) that pre-fill Step 3 for a *new* project; each project can still override them there — changing these only affects projects started afterward
 
 ---
@@ -423,14 +423,14 @@ COYPU-Feeder/
     │   ├── map_widget.py         # Leaflet map via QWebEngineView + local HTTP server
     │   ├── element_table.py      # Editable element table (bottom dock)
     │   ├── edit_history.py       # Undo/redo snapshot stack (toolbar Undo/Redo)
-    │   ├── toolbar_icons.py      # Procedurally-drawn toolbar icons (no bundled assets)
+    │   ├── icons.py              # Line icons by the app's own names (files from coypu_ui)
     │   ├── progress_util.py      # format_eta / ElapsedTimer for progress bars
 │   ├── log_panel.py         # Timestamped activity log (bottom-left)
-│   ├── branding.py          # App icon + splash artwork (painted)
+│   ├── branding.py          # App icon + splash (logo from coypu_ui)
 │   ├── dialogs.py           # About / Settings dialogs
     │   ├── profile_canvas.py     # Vertical-profile chart (terrain / design / PVIs; zoom, pan, range pick)
     │   ├── step_sidebar.py       # Numbered step sidebar
-    │   ├── theme.py              # Dark/light Fusion palette + stylesheet
+    │   ├── theme.py              # Theme, accent and chart colour choice (values from coypu_ui)
     │   ├── worker.py             # QThread workers (Search, Fetch, Candidates, Stations, Consolidate, Export)
     │   ├── static/               # Leaflet 1.9.4 JS + CSS (served locally)
     │   └── steps/

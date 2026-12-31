@@ -285,14 +285,20 @@ class TestToolbarIcons:
     def test_icons_retint_on_theme_change(self):
         """applyTheme drops the cache so glyphs are re-rendered in the new ink."""
         from gui import icons
-        from gui.theme import LIGHT_TOKENS, DARK_TOKENS
+        from gui.theme import apply_theme_mode, current_tokens
 
-        icons.iconFactory.applyTheme(LIGHT_TOKENS)
+        def ink_of(icon):
+            image = icon.pixmap(64, 64).toImage()
+            return max((image.pixelColor(x, y) for x in range(64) for y in range(64)),
+                       key=lambda c: c.alpha()).name()
+
+        apply_theme_mode("light")
         light = icons.makeIcon("merge")
-        assert icons.iconFactory.foreground == LIGHT_TOKENS["text"]
+        assert ink_of(light) == current_tokens()["ink"].lower()
 
-        icons.iconFactory.applyTheme(DARK_TOKENS)
+        apply_theme_mode("dark")
         dark = icons.makeIcon("merge")
-        assert icons.iconFactory.foreground == DARK_TOKENS["text"]
+        assert ink_of(dark) == current_tokens()["ink"].lower()
+        apply_theme_mode("light")
         assert light is not dark          # cache was cleared, not reused
         assert not dark.isNull()

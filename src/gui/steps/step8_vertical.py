@@ -32,7 +32,6 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
-from gui import icons
 from gui import style_kit as sk
 from gui.style_kit import ThemedPanel
 from gui.steps._widgets import (
@@ -147,7 +146,6 @@ class Step8Vertical(ThemedPanel, QWidget):
 
     def _build_sampling_box(self) -> QGroupBox:
         box = QGroupBox("Terrain sampling")
-        box.setStyleSheet("QGroupBox { font-weight:600; }")
         g = QVBoxLayout(box)
         g.setSpacing(6)
 
@@ -168,8 +166,7 @@ class Step8Vertical(ThemedPanel, QWidget):
         row.setSpacing(6)
         self._sample_btn = QPushButton("Sample terrain")
         self._sample_btn.setFixedHeight(30)
-        self._sample_btn.setIcon(icons.makeIcon("run"))
-        self.themed(self._sample_btn, sk.secondary_button)
+        sk.set_icon(self._sample_btn, "run")
         self._sample_btn.clicked.connect(self._start_sampling)
         row.addWidget(self._sample_btn)
         g.addLayout(row)
@@ -183,14 +180,12 @@ class Step8Vertical(ThemedPanel, QWidget):
         self._progress.setRange(0, 100)
         self._progress.setTextVisible(True)
         self._progress.setFixedHeight(16)
-        self.themed(self._progress, sk.progress_bar)
         self._progress.hide()
         g.addWidget(self._progress)
         return box
 
     def _build_smoothing_box(self) -> QGroupBox:
         box = QGroupBox("Smoothing")
-        box.setStyleSheet("QGroupBox { font-weight:600; }")
         g = QVBoxLayout(box)
         g.setSpacing(6)
 
@@ -249,7 +244,6 @@ class Step8Vertical(ThemedPanel, QWidget):
 
     def _build_connections_box(self) -> QGroupBox:
         box = QGroupBox("Direct connections (tunnels / bridges)")
-        box.setStyleSheet("QGroupBox { font-weight:600; }")
         g = QVBoxLayout(box)
         g.setSpacing(6)
 
@@ -263,12 +257,14 @@ class Step8Vertical(ThemedPanel, QWidget):
 
         row = QHBoxLayout()
         row.setSpacing(6)
-        self._add_btn = QPushButton("＋ Add range")
+        self._add_btn = QPushButton("Add range")
+        sk.set_icon(self._add_btn, "add")
         self._add_btn.setFixedHeight(28)
         self._add_btn.clicked.connect(self._on_add_range)
         row.addWidget(self._add_btn)
 
-        self._pick_btn = QPushButton("📍 Pick on profile")
+        self._pick_btn = QPushButton("Pick on profile")
+        sk.set_icon(self._pick_btn, "pin")
         self._pick_btn.setFixedHeight(28)
         self._pick_btn.setCheckable(True)
         self._pick_btn.setToolTip(
@@ -294,7 +290,6 @@ class Step8Vertical(ThemedPanel, QWidget):
 
     def _build_results_box(self) -> QGroupBox:
         box = QGroupBox("Profile")
-        box.setStyleSheet("QGroupBox { font-weight:600; }")
         g = QVBoxLayout(box)
         g.setSpacing(4)
         self._stat_grade = _stat_row(g, "Max gradient:")
@@ -317,7 +312,7 @@ class Step8Vertical(ThemedPanel, QWidget):
         self._confirm_btn = QPushButton("Apply / Confirm Profile →")
         self._confirm_btn.setFixedHeight(32)
         self._confirm_btn.setEnabled(False)
-        self.themed(self._confirm_btn, sk.confirm_button)
+        self._confirm_btn.setProperty("primary", True)
         self._confirm_btn.clicked.connect(self._on_confirm)
         bot.addWidget(self._confirm_btn)
         return bot
@@ -471,8 +466,7 @@ class Step8Vertical(ThemedPanel, QWidget):
         self._stat_grade.setText(f"{st['max_grade_pm']:.2f} ‰  "
                                  f"(limit {limit:.1f} ‰)")
         sk.set_role(self._stat_grade,
-                    "ok" if st["max_grade_pm"] <= limit + 1e-6 else "warn",
-                    " font-size:10px;")
+                    "ok" if st["max_grade_pm"] <= limit + 1e-6 else "warn")
         self._stat_zmin.setText(f"{st['z_min']:.1f} / {st['z_max']:.1f} m")
         self._stat_cut.setText(f"{st['max_cut']:.2f} / {st['max_fill']:.2f} m")
         nodata = (f"  ({st['n_nodata']} no-data)" if st["n_nodata"] else "")
@@ -599,9 +593,12 @@ class Step8Vertical(ThemedPanel, QWidget):
                 self._table.setItem(row, COL_LABEL,
                                     QTableWidgetItem(c.label or ""))
 
-                btn = QPushButton("✕")
+                btn = QPushButton()
+                sk.set_icon(btn, "close")
+                btn.setToolTip("Delete this row")
+                btn.setAccessibleName("Delete this row")
                 btn.setFixedWidth(28)
-                btn.setStyleSheet("font-size: 9px;")
+                sk.compact(btn)
                 btn.clicked.connect(lambda _=False, idx=i: self._on_delete(idx))
                 self._table.setCellWidget(row, COL_DEL, btn)
         finally:

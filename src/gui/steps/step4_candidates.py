@@ -30,7 +30,7 @@ from PySide6.QtGui import QFont, QColor
 
 from gui import style_kit as sk
 from gui.style_kit import ThemedPanel
-from gui.palette import LEVEL_COLORS, contrast_text
+from gui.palette import level_color
 
 
 # ---------------------------------------------------------------------------
@@ -50,11 +50,10 @@ class CandidateCard(ThemedPanel, QGroupBox):
         self.hover_changed.emit(self._algo_id, False)
         super().leaveEvent(event)
 
-    def __init__(self, algo_id: str, label: str, color: str,
+    def __init__(self, algo_id: str, label: str,
                  description: str = "", parent=None):
         super().__init__(label, parent)
         self._algo_id     = algo_id
-        self._color       = color
         self._description = description
         self._build()
 
@@ -66,7 +65,8 @@ class CandidateCard(ThemedPanel, QGroupBox):
         # ── Coloured accent bar ───────────────────────────────────────
         bar = QFrame()
         bar.setFixedHeight(4)
-        bar.setStyleSheet(f"background: {self._color}; border-radius: 2px;")
+        self.themed(bar, lambda t: (
+            f"background:{level_color(self._algo_id, t)}; border-radius:2px;"))
         layout.addWidget(bar)
 
         # ── Description ───────────────────────────────────────────────
@@ -81,17 +81,12 @@ class CandidateCard(ThemedPanel, QGroupBox):
         self._progress_bar.setRange(0, 0)   # indeterminate mode
         self._progress_bar.setFixedHeight(6)
         self._progress_bar.setTextVisible(False)
-        self.themed(self._progress_bar, lambda t: (
-            f"QProgressBar {{ background:{t['alternateBase']};"
-            f" border:1px solid {t['border']}; border-radius:3px; }}"
-            f"QProgressBar::chunk {{ background:{self._color};"
-            f" border-radius:3px; }}"))
         self._progress_bar.setVisible(False)
         layout.addWidget(self._progress_bar)
 
         # ── Live status label ─────────────────────────────────────────
         self._status_lbl = QLabel("")
-        self.themed(self._status_lbl, lambda t: sk.muted_label(t, 9) + " font-style: italic;")
+        self.themed(self._status_lbl, lambda t: sk.muted_label(t) + " font-style: italic;")
         self._status_lbl.setWordWrap(True)
         self._status_lbl.setVisible(False)
         layout.addWidget(self._status_lbl)
@@ -142,13 +137,6 @@ class CandidateCard(ThemedPanel, QGroupBox):
         # ── Select button ─────────────────────────────────────────────
         self._btn = QPushButton("Select This")
         self._btn.setEnabled(False)
-        self.themed(self._btn, lambda t: (
-            f"QPushButton {{ background:{self._color};"
-            f" color:{contrast_text(self._color)};"
-            " border:1px solid transparent; border-radius:3px;"
-            f" font-weight:600; padding:4px 8px; }}"
-            f"QPushButton:disabled {{ background:{t['alternateBase']};"
-            f" color:{t['disabledText']}; border-color:{t['border']}; }}"))
         self._btn.clicked.connect(lambda: self.select_clicked.emit(self._algo_id))
         layout.addWidget(self._btn)
 
@@ -193,7 +181,7 @@ class CandidateCard(ThemedPanel, QGroupBox):
         # max_deviation is 0 in preview CandidateAlignment objects (not computed yet)
         # so only show it if it's non-zero
         if candidate.max_deviation > 0:
-            self._dev_lbl.setText(f"{candidate.max_deviation:.2f} m  ⟳")
+            self._dev_lbl.setText(f"{candidate.max_deviation:.2f} m, preliminary")
             sk.set_role(self._dev_lbl, "muted")
 
     def set_result(self, candidate):
@@ -244,15 +232,15 @@ class Step4Candidates(ThemedPanel, QWidget):
     candidate_hovered    = Signal(str)        # algo_id being hovered ("" = none)
     back_requested       = Signal()           # user clicked ← Back to Configure
 
-    # (algo_id, card title, colour, description)
+    # (algo_id, card title, description)
     ALGO_DEFS = [
-        ("level1", "Level 1 — OSM Polyline", LEVEL_COLORS["level1"],
+        ("level1", "Level 1 — OSM Polyline",
          "The raw OSM geometry, one Line per vertex pair. "
          "Exact but not a design alignment (no C1 continuity)."),
-        ("level2", "Level 2 — Lines + Arcs", LEVEL_COLORS["level2"],
+        ("level2", "Level 2 — Lines + Arcs",
          "Tangent polygon from the OSM line; a circular curve tangent "
          "to both tangents at every PI. Fully C1-continuous."),
-        ("level3", "Level 3 — Lines + Spirals + Arcs", LEVEL_COLORS["level3"],
+        ("level3", "Level 3 — Lines + Spirals + Arcs",
          "As Level 2, plus clothoid transition spirals at every curve. "
          "Spiral radius matches the arc exactly; C1-continuous."),
     ]
@@ -291,8 +279,8 @@ class Step4Candidates(ThemedPanel, QWidget):
         layout.addWidget(self._status_lbl)
 
         # Algorithm cards
-        for algo_id, label, color, desc in self.ALGO_DEFS:
-            card = CandidateCard(algo_id, label, color, desc, self)
+        for algo_id, label, desc in self.ALGO_DEFS:
+            card = CandidateCard(algo_id, label, desc, self)
             card.select_clicked.connect(self._on_select)
             card.hover_changed.connect(
                 lambda aid, on: self.candidate_hovered.emit(aid if on else ""))

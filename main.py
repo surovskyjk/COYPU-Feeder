@@ -9,7 +9,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
 from PySide6.QtCore import Qt, QSettings
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication, QSplashScreen
-from gui.theme import apply_theme_mode, apply_font_size, current_tokens
+from gui.theme import (
+    apply_colours, apply_font_size, apply_theme_mode, current_tokens,
+)
 from gui.branding import make_app_icon, make_splash_pixmap
 
 
@@ -22,7 +24,10 @@ def main():
     # the OS. App re-applies the same values once it exists.
     settings = QSettings("COYPU", "COYPU-Feeder")
     apply_font_size(app, int(settings.value("font_pt", 9, int)))
-    apply_theme_mode(settings.value("theme_mode", "auto", str))
+    apply_colours(settings.value("theme_accent", "", str),
+                  settings.value("theme_series", "", str))
+    apply_theme_mode(settings.value("theme_mode", "auto", str),
+                     settings.value("theme_variant", "", str))
 
     app.setWindowIcon(make_app_icon())
 
@@ -33,7 +38,7 @@ def main():
     splash.showMessage(
         "Loading map engine & geometry libraries…",
         Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignRight,
-        QColor(current_tokens()["disabledText"]),
+        QColor(current_tokens()["inkSoft"]),
     )
     app.processEvents()
 

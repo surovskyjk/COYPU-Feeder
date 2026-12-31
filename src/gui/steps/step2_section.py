@@ -64,15 +64,21 @@ class Step2Section(ThemedPanel, QWidget):
         self._clear_sel_btn = QPushButton("Clear selection")
         self._clear_sel_btn.clicked.connect(self._list.clearSelection)
 
-        self._highlight_btn = QPushButton("👁  Highlight selected")
+        self._highlight_btn = QPushButton("Highlight selected")
+        sk.compact(self._highlight_btn)
+        sk.set_icon(self._highlight_btn, "show")
         self._highlight_btn.setToolTip("Highlight the currently focused track on the map")
         self._highlight_btn.clicked.connect(self._on_highlight_btn)
 
-        self._reset_hl_btn = QPushButton("🔄  Reset colours")
+        self._reset_hl_btn = QPushButton("Reset colours")
+        sk.compact(self._reset_hl_btn)
+        sk.set_icon(self._reset_hl_btn, "resetLayout")
         self._reset_hl_btn.setToolTip("Reset all track colours to defaults")
         self._reset_hl_btn.clicked.connect(lambda: self.highlight_changed.emit(-1))
 
-        self._fit_btn = QPushButton("📍  Fit map to tracks")
+        self._fit_btn = QPushButton("Fit map to tracks")
+        sk.compact(self._fit_btn)
+        sk.set_icon(self._fit_btn, "resetView")
         self._fit_btn.setToolTip("Zoom and pan the map to show all loaded tracks")
         self._fit_btn.clicked.connect(self.fit_to_tracks_requested.emit)
 
@@ -96,20 +102,26 @@ class Step2Section(ThemedPanel, QWidget):
         self.themed(edit_lbl, sk.muted_label)
         layout.addWidget(edit_lbl)
 
-        self._split_track_btn = QPushButton("📍 Split at map point")
+        self._split_track_btn = QPushButton("Split at map point")
+        sk.compact(self._split_track_btn)
+        sk.set_icon(self._split_track_btn, "split")
         self._split_track_btn.setCheckable(True)
         self._split_track_btn.setToolTip(
             "Select exactly ONE track, click this, then click a point on\n"
             "the map — the track splits there into two.")
         self._split_track_btn.toggled.connect(self._on_split_toggled)
 
-        self._merge_tracks_btn = QPushButton("🔗 Merge selected")
+        self._merge_tracks_btn = QPushButton("Merge selected")
+        sk.compact(self._merge_tracks_btn)
+        sk.set_icon(self._merge_tracks_btn, "merge")
         self._merge_tracks_btn.setToolTip(
             "Select 2+ tracks and chain them end-to-end (closest endpoints\n"
             "matched automatically, reversed if needed).")
         self._merge_tracks_btn.clicked.connect(self._on_merge_tracks)
 
-        self._remove_track_btn = QPushButton("🗑 Remove selected")
+        self._remove_track_btn = QPushButton("Remove selected")
+        sk.compact(self._remove_track_btn)
+        sk.set_icon(self._remove_track_btn, "delete")
         self._remove_track_btn.setToolTip(
             "Drop the selected track(s) from the list (the OSM data can\n"
             "always be re-fetched).")
@@ -131,7 +143,7 @@ class Step2Section(ThemedPanel, QWidget):
 
         self._next_btn = QPushButton("Next →  Configure")
         self._next_btn.setMinimumHeight(38)
-        self.bolded(self._next_btn, 3)
+        self._next_btn.setProperty("primary", True)
         self._next_btn.clicked.connect(self._on_next)
         nav_row.addWidget(self._next_btn)
         layout.addLayout(nav_row)

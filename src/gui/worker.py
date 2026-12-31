@@ -10,7 +10,7 @@ import numpy as np
 
 from PySide6.QtCore import QThread, Signal
 
-from gui.palette import LEVEL_COLORS, MAP_COLORS
+from gui.palette import level_color
 
 import math
 
@@ -156,7 +156,6 @@ class CandidateWorker(QThread):
     all_done          = Signal()
     failed            = Signal(str)
 
-    _ALGO_COLORS = LEVEL_COLORS
 
     def __init__(self, xy_list, chainages_list, settings: dict, parent=None):
         super().__init__(parent)
@@ -198,8 +197,7 @@ class CandidateWorker(QThread):
             sweep_n = int(self._settings.get("sweep_n", 3))
 
             for algo_id in algo_ids:
-                color = self._ALGO_COLORS.get(algo_id,
-                                              MAP_COLORS["elementFallback"])
+                color = level_color(algo_id)
 
                 # --- progress text callback (called from algorithm internals) ---
                 def _pcb(msg, _id=algo_id):

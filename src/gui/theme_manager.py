@@ -1,76 +1,27 @@
-"""
-Theme manager - OS theme detection, manual override and instant application.
-
-Ported near-verbatim from the COYPU application (``theme_manager.py``) so the
-two programs share one visual language; keep the camelCase API and the token
-dicts below byte-identical to COYPU's so re-syncing stays a plain diff.
-
-Only deviation: COYPU pushes the tokens into pyqtgraph's plot defaults, which
-the Feeder has no use for (and no pyqtgraph dependency), so ``applyPlotStyles``
-is dropped. The plotBackground/plotForeground/plotGrid tokens are kept anyway
-to keep the dicts comparable.
-"""
+# Theme manager - OS theme detection, manual override and instant application.
+# Taken over from COYPU Speed (theme_manager.py) without pyqtgraph, which Feeder does not use.
+# The rules at the end of buildStyleSheet belong to Feeder
 import sys
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtGui import QColor, QGuiApplication, QPalette
+from PySide6.QtGui import QGuiApplication, QPalette
 from PySide6.QtWidgets import QApplication, QStyleFactory
 
-from gui import icons
+from coypu_ui import coypu_tokens
+from gui import design_look, icons
 
 # Theme mode identifiers persisted in QSettings
 MODE_AUTO = "auto"
 MODE_LIGHT = "light"
 MODE_DARK = "dark"
 
+# Looks that refine the light mode. They are stored apart from the mode, so project files and
+# presets keep the three mode values every released version understands
+VARIANT_NONE = ""
+VARIANTS = (VARIANT_NONE, design_look.THEME_PAPER, design_look.THEME_CONTRAST)
+
 # Style the proxy wraps when the current one cannot be identified by name
 DEFAULT_STYLE_KEY = "Fusion"
-
-# Semi transparent tints for the checkable series buttons, readable in both themes
-TOGGLE_ON_BACKGROUND = "rgba(46, 213, 115, 0.25)"
-TOGGLE_ON_HOVER = "rgba(46, 213, 115, 0.40)"
-TOGGLE_ON_BORDER = "rgba(46, 213, 115, 0.75)"
-TOGGLE_OFF_BACKGROUND = "rgba(255, 71, 87, 0.12)"
-TOGGLE_OFF_HOVER = "rgba(255, 71, 87, 0.24)"
-TOGGLE_OFF_BORDER = "rgba(255, 71, 87, 0.35)"
-
-# Colour tokens for the light theme
-LIGHT_TOKENS = {
-    "window": "#f3f3f3",
-    "base": "#ffffff",
-    "alternateBase": "#e9e9ec",
-    "text": "#1c1c1c",
-    "disabledText": "#9a9a9a",
-    "button": "#ececec",
-    "highlight": "#2f6fb5",
-    "highlightText": "#ffffff",
-    "border": "#c4c4c4",
-    "plotBackground": "#ffffff",
-    "plotForeground": "#1c1c1c",
-    "plotGrid": "#c8c8c8",
-    "accentDone": "#2e9e4f",
-    "accentDoneBackground": "#dff3e4",
-    "error": "#c0392b",
-}
-
-# Colour tokens for the dark theme
-DARK_TOKENS = {
-    "window": "#2b2b2b",
-    "base": "#1e1e1e",
-    "alternateBase": "#333333",
-    "text": "#e6e6e6",
-    "disabledText": "#7a7a7a",
-    "button": "#3a3a3a",
-    "highlight": "#4a90d9",
-    "highlightText": "#ffffff",
-    "border": "#4d4d4d",
-    "plotBackground": "#1e1e1e",
-    "plotForeground": "#e6e6e6",
-    "plotGrid": "#4d4d4d",
-    "accentDone": "#4cc46e",
-    "accentDoneBackground": "#264d33",
-    "error": "#e57373",
-}
 
 
 class ThemeManager(QObject):
@@ -79,12 +30,18 @@ class ThemeManager(QObject):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.currentMode = MODE_AUTO
-        self.currentTokens = LIGHT_TOKENS
+        # Light until the saved choice of the user is applied
+        self.currentMode = MODE_LIGHT
+        self.currentVariant = VARIANT_NONE
+        self.currentAccent = design_look.DEFAULT_ACCENT
+        self.currentSeriesPalette = design_look.DEFAULT_SERIES_PALETTE
+        self.currentTokens = design_look.currentTokens()
         self.isDarkActive = False
         self.proxyStyle = None
 
         self.installProxyStyle()
+        if QApplication.instance() is not None:
+            design_look.installFont(QApplication.instance())
 
         # React to OS level colour scheme changes while running in auto mode
         styleHints = QGuiApplication.styleHints()
@@ -160,9 +117,33 @@ class ThemeManager(QObject):
             return False
         return self.detectSystemDark()
 
-    # Apply a theme mode across the whole application and notify listeners
-    def applyTheme(self, mode):
+    # Theme of the manual that the mode and its variant stand for
+    def resolveThemeName(self):
+        if self.isDarkActive:
+            return design_look.THEME_DARK
+        if self.currentMode == MODE_LIGHT and self.currentVariant:
+            return self.currentVariant
+        return design_look.THEME_LIGHT
+
+    # Follow the font size of Preferences, the next applyTheme draws with it
+    def setTextScale(self, textScale):
+        design_look.activeLook.setTextScale(textScale)
+        self.currentTokens = design_look.currentTokens()
+        if QApplication.instance() is not None:
+            design_look.installFont(QApplication.instance())
+
+    # Change the accent and the chart colours, both are independent of the theme
+    def applyColours(self, accent=None, seriesPalette=None):
+        self.currentAccent = accent or self.currentAccent
+        self.currentSeriesPalette = seriesPalette or self.currentSeriesPalette
+        self.applyTheme(self.currentMode)
+
+    # Apply a theme mode across the whole application and notify listeners. A caller that names
+    # no variant, such as a project file, keeps the one the user has chosen
+    def applyTheme(self, mode, variant=None):
         self.currentMode = mode
+        if variant is not None:
+            self.currentVariant = variant
 
         app = QApplication.instance()
         if app is None:
@@ -179,292 +160,172 @@ class ThemeManager(QObject):
                 styleHints.setColorScheme(Qt.ColorScheme.Light)
 
         self.isDarkActive = self.resolveDark(mode)
-        self.currentTokens = DARK_TOKENS if self.isDarkActive else LIGHT_TOKENS
+        design_look.activeLook.apply(self.resolveThemeName(), self.currentAccent,
+                                     self.currentSeriesPalette)
+        self.currentTokens = design_look.currentTokens()
 
-        app.setPalette(self.buildPalette())
+        # The dock buttons ask for their icons while the style sheet is applied, so the old ones go first
+        icons.iconFactory.applyTheme()
+
+        app.setPalette(coypu_tokens.palette(self.currentTokens))
         app.setStyleSheet(self.buildStyleSheet())
 
         self.themeChanged.emit(mode)
 
-    # Build a QPalette from the active colour tokens
-    def buildPalette(self):
-        tokens = self.currentTokens
-        palette = QPalette()
-
-        palette.setColor(QPalette.ColorRole.Window, QColor(tokens["window"]))
-        palette.setColor(QPalette.ColorRole.WindowText, QColor(tokens["text"]))
-        palette.setColor(QPalette.ColorRole.Base, QColor(tokens["base"]))
-        palette.setColor(QPalette.ColorRole.AlternateBase, QColor(tokens["alternateBase"]))
-        palette.setColor(QPalette.ColorRole.ToolTipBase, QColor(tokens["base"]))
-        palette.setColor(QPalette.ColorRole.ToolTipText, QColor(tokens["text"]))
-        palette.setColor(QPalette.ColorRole.Text, QColor(tokens["text"]))
-        palette.setColor(QPalette.ColorRole.Button, QColor(tokens["button"]))
-        palette.setColor(QPalette.ColorRole.ButtonText, QColor(tokens["text"]))
-        palette.setColor(QPalette.ColorRole.BrightText, QColor("#ff5555"))
-        palette.setColor(QPalette.ColorRole.Highlight, QColor(tokens["highlight"]))
-        palette.setColor(QPalette.ColorRole.HighlightedText, QColor(tokens["highlightText"]))
-        palette.setColor(QPalette.ColorRole.Link, QColor(tokens["highlight"]))
-
-        disabled = QPalette.ColorGroup.Disabled
-        palette.setColor(disabled, QPalette.ColorRole.Text, QColor(tokens["disabledText"]))
-        palette.setColor(disabled, QPalette.ColorRole.ButtonText, QColor(tokens["disabledText"]))
-        palette.setColor(disabled, QPalette.ColorRole.WindowText, QColor(tokens["disabledText"]))
-
-        return palette
-
-    # Build the application wide stylesheet for docks, ribbon and status bar
+    # Style sheet of the manual, followed by the few widgets only this application has
     def buildStyleSheet(self):
         tokens = self.currentTokens
-        return f"""
-QMainWindow::separator {{
-    background: {tokens['border']};
-    width: 3px;
-    height: 3px;
+        sizes, accent, line = tokens["size"], tokens["accent"], tokens["line"]
+        arrow, arrowOff = tokens["inkSoft"], tokens["inkOff"]
+        return coypu_tokens.style_sheet(tokens) + f"""
+* {{
+    font-size: {sizes['label']}px;
 }}
-QDockWidget {{
-    font-weight: 600;
+QLabel[role="title"] {{
+    font-size: {sizes['title']}px;
 }}
-QDockWidget::title {{
-    background: {tokens['button']};
-    color: {tokens['text']};
-    padding: 5px 24px 5px 8px;
-    border: 1px solid {tokens['border']};
-}}
-QDockWidget::close-button, QDockWidget::float-button {{
-    background: transparent;
-    border: none;
-    border-radius: 3px;
-    padding: 0px;
-}}
-QDockWidget::float-button:hover {{
-    background: {tokens['alternateBase']};
-}}
-QDockWidget::close-button:hover {{
-    background: #e81123;
-}}
-QDockWidget::close-button:pressed, QDockWidget::float-button:pressed {{
-    background: {tokens['highlight']};
-}}
-QTabWidget::pane {{
-    border: 1px solid {tokens['border']};
-    background: {tokens['window']};
+QLabel[role="note"], QToolButton {{
+    font-size: {sizes['note']}px;
 }}
 QTabBar::tab {{
-    background: {tokens['button']};
-    color: {tokens['text']};
-    padding: 6px 14px;
-    border: 1px solid {tokens['border']};
-    border-bottom: none;
+    padding: 6px 12px 4px;
 }}
-QTabBar::tab:selected {{
-    background: {tokens['base']};
-    border-bottom: 2px solid {tokens['highlight']};
+QPushButton {{
+    padding: 4px 10px;
 }}
-QStatusBar {{
-    background: {tokens['button']};
-    color: {tokens['text']};
-    border-top: 1px solid {tokens['border']};
+QPushButton:focus {{
+    padding: 3px 9px;
+}}
+QPushButton[compact="true"] {{
+    font-size: {sizes['note']}px;
+    padding: 2px 8px;
+}}
+QPushButton[compact="true"]:focus {{
+    padding: 1px 7px;
+}}
+QPushButton[destructiveAction="true"]:enabled {{
+    color: {tokens['error']};
+}}
+QToolButton[header="true"] {{
+    border: none;
+    font-size: {sizes['label']}px;
+    font-weight: 600;
+    padding: 2px;
+}}
+QToolButton[header="true"]:checked {{
+    background: transparent;
+}}
+QToolButton[header="true"]:focus {{
+    border: 2px solid {accent};
+    padding: 0px;
+}}
+QPlainTextEdit[code="true"] {{
+    font-family: Consolas, "DejaVu Sans Mono", monospace;
+    font-size: {sizes['note']}px;
+}}
+QLineEdit, QComboBox {{
+    padding: 3px 8px;
+}}
+QLineEdit:focus, QComboBox:focus {{
+    padding: 2px 7px;
+}}
+QHeaderView::section {{
+    padding: 4px;
+}}
+QTableView, QTableView QHeaderView::section {{
+    font-size: {sizes['note']}px;
+}}
+QTableView::item {{
+    padding: 4px;
+}}
+QListView::item, QTreeView::item {{
+    padding: 3px 4px;
+}}
+QScrollArea, QScrollArea > QWidget > QWidget {{
+    background: transparent;
+}}
+QWidget#MainToolbarRow {{
+    background: {tokens['sunken']};
+    border-bottom: 1px solid {line};
+}}
+QWidget#MainToolbarRow QToolBar {{
+    border: none;
+}}
+QLabel[stepName="true"] {{
+    font-weight: 600;
+    padding: 0px 10px;
+}}
+QLabel#brandLabel {{
+    font-weight: 600;
+    padding: 0px 10px;
+}}
+QToolButton#ToolbarScrollArrow {{
+    border: none;
+    padding: 2px;
 }}
 QStatusBar QLabel {{
     padding: 0px 10px;
 }}
-QToolBar {{
-    background: {tokens['window']};
-    border: none;
-    spacing: 3px;
+QLabel[errorState="true"] {{
+    color: {tokens['error']};
 }}
-QToolButton {{
-    padding: 4px 8px;
-    border: 1px solid transparent;
-    border-radius: 3px;
-    color: {tokens['text']};
-}}
-QToolButton:hover {{
-    background: {tokens['alternateBase']};
-    border: 1px solid {tokens['border']};
-}}
-QToolButton[seriesToggle="true"] {{
-    margin: 1px;
-}}
-QToolButton[seriesToggle="true"]:checked {{
-    background: {TOGGLE_ON_BACKGROUND};
-    border: 1px solid {TOGGLE_ON_BORDER};
-}}
-QToolButton[seriesToggle="true"]:checked:hover {{
-    background: {TOGGLE_ON_HOVER};
-    border: 1px solid {TOGGLE_ON_BORDER};
-}}
-QToolButton[seriesToggle="true"]:!checked {{
-    background: {TOGGLE_OFF_BACKGROUND};
-    border: 1px solid {TOGGLE_OFF_BORDER};
-}}
-QToolButton[seriesToggle="true"]:!checked:hover {{
-    background: {TOGGLE_OFF_HOVER};
-    border: 1px solid {TOGGLE_OFF_BORDER};
-}}
-QPushButton[seriesToggle="true"]:checked {{
-    background: {TOGGLE_ON_BACKGROUND};
-    border: 1px solid {TOGGLE_ON_BORDER};
-    border-radius: 3px;
-}}
-QPushButton[seriesToggle="true"]:!checked {{
-    background: {TOGGLE_OFF_BACKGROUND};
-    border: 1px solid {TOGGLE_OFF_BORDER};
-    border-radius: 3px;
-}}
-QWidget#MainToolbarRow {{
-    background: {tokens['window']};
-    border-bottom: 1px solid {tokens['border']};
-}}
-QScrollArea#MainToolbarScroll {{
-    background: {tokens['window']};
-    border: none;
-}}
-QScrollArea#MainToolbarScroll > QWidget > QWidget {{
-    background: {tokens['window']};
-}}
-QToolButton#ToolbarScrollArrow {{
-    background: {tokens['window']};
-    border: none;
-    padding: 2px;
-}}
-QToolButton#ToolbarScrollArrow:hover {{
-    background: {tokens['alternateBase']};
-    border: 1px solid {tokens['border']};
-}}
-QHeaderView::section {{
-    background: {tokens['button']};
-    color: {tokens['text']};
-    border: 1px solid {tokens['border']};
-    padding: 3px;
-}}
-QDialog {{
-    background: {tokens['window']};
-    color: {tokens['text']};
-}}
-QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox {{
-    background: {tokens['base']};
-    color: {tokens['text']};
-    border: 1px solid {tokens['border']};
-    border-radius: 3px;
-    padding: 3px 6px;
-    selection-background-color: {tokens['highlight']};
-    selection-color: {tokens['highlightText']};
-}}
-QLineEdit:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled, QComboBox:disabled {{
-    color: {tokens['disabledText']};
-    background: {tokens['alternateBase']};
-}}
-/* Step-arrow visibility (Req 8): styling QSpinBox/QDoubleSpinBox at all
-   hands their subcontrol layout to QStyleSheetStyle, which then needs an
-   explicit ::up-button/::down-button rect or its default one collides with
-   the rule above's padding — the arrows end up squeezed behind the text or
-   entirely unclickable. Reserve the room and draw them explicitly instead
-   of relying on the platform style's (now bypassed) default. */
+/* The manual draws number fields without arrows. Feeder keeps them, because radii are tuned by
+   small steps while the map shows the result. The room and the arrows must be given explicitly,
+   a styled field gets no usable ones from the system */
 QSpinBox, QDoubleSpinBox {{
-    padding-right: 16px;
+    padding: 3px 8px;
+    padding-right: 18px;
+}}
+QSpinBox:focus, QDoubleSpinBox:focus {{
+    padding: 2px 7px;
+    padding-right: 17px;
+}}
+QTableView QDoubleSpinBox, QTableView QDoubleSpinBox:focus {{
+    font-size: {sizes['note']}px;
+    padding: 1px 16px 1px 4px;
 }}
 QSpinBox::up-button, QDoubleSpinBox::up-button {{
     subcontrol-origin: border;
     subcontrol-position: top right;
-    width: 15px;
-    height: 10px;
-    border-left: 1px solid {tokens['border']};
-    border-bottom: 1px solid {tokens['border']};
-    border-top-right-radius: 3px;
-    background: {tokens['button']};
+    width: 16px;
+    height: 12px;
 }}
 QSpinBox::down-button, QDoubleSpinBox::down-button {{
     subcontrol-origin: border;
     subcontrol-position: bottom right;
-    width: 15px;
-    height: 10px;
-    border-left: 1px solid {tokens['border']};
-    border-top: 1px solid {tokens['border']};
-    border-bottom-right-radius: 3px;
-    background: {tokens['button']};
+    width: 16px;
+    height: 12px;
 }}
 QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover,
 QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover {{
-    background: {tokens['alternateBase']};
+    background: {tokens['hover']};
 }}
 QSpinBox::up-button:pressed, QDoubleSpinBox::up-button:pressed,
 QSpinBox::down-button:pressed, QDoubleSpinBox::down-button:pressed {{
-    background: {tokens['highlight']};
-}}
-QSpinBox::up-button:disabled, QDoubleSpinBox::up-button:disabled,
-QSpinBox::down-button:disabled, QDoubleSpinBox::down-button:disabled {{
-    background: {tokens['alternateBase']};
+    background: {line};
 }}
 QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {{
     image: none;
     width: 0; height: 0;
     border-left: 3px solid transparent;
     border-right: 3px solid transparent;
-    border-bottom: 4px solid {tokens['text']};
+    border-bottom: 4px solid {arrow};
 }}
 QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {{
     image: none;
     width: 0; height: 0;
     border-left: 3px solid transparent;
     border-right: 3px solid transparent;
-    border-top: 4px solid {tokens['text']};
+    border-top: 4px solid {arrow};
 }}
 QSpinBox::up-arrow:disabled, QDoubleSpinBox::up-arrow:disabled {{
-    border-bottom-color: {tokens['disabledText']};
+    border-bottom-color: {arrowOff};
 }}
 QSpinBox::down-arrow:disabled, QDoubleSpinBox::down-arrow:disabled {{
-    border-top-color: {tokens['disabledText']};
-}}
-QComboBox::drop-down {{
-    border-left: 1px solid {tokens['border']};
-}}
-QComboBox QAbstractItemView {{
-    background: {tokens['base']};
-    color: {tokens['text']};
-    border: 1px solid {tokens['border']};
-    selection-background-color: {tokens['highlight']};
-    selection-color: {tokens['highlightText']};
-    outline: 0;
-}}
-QMenu {{
-    background: {tokens['base']};
-    color: {tokens['text']};
-    border: 1px solid {tokens['border']};
-}}
-QMenu::item {{
-    padding: 4px 20px;
-}}
-QMenu::item:selected {{
-    background: {tokens['highlight']};
-    color: {tokens['highlightText']};
-}}
-QMenu::separator {{
-    height: 1px;
-    background: {tokens['border']};
-    margin: 4px 8px;
-}}
-QListWidget, QTreeWidget, QTableWidget {{
-    background: {tokens['base']};
-    alternate-background-color: {tokens['alternateBase']};
-    color: {tokens['text']};
-    border: 1px solid {tokens['border']};
-    gridline-color: {tokens['border']};
-}}
-QListWidget::item, QTreeWidget::item, QTreeView::item {{
-    padding: 2px;
-    color: {tokens['text']};
-}}
-QListWidget::item:selected, QTreeWidget::item:selected, QTreeView::item:selected,
-QTableWidget::item:selected {{
-    background: {tokens['highlight']};
-    color: {tokens['highlightText']};
-}}
-QLabel[errorState="true"] {{
-    color: {tokens['error']};
+    border-top-color: {arrowOff};
 }}
 """
 
     # Convenience accessor used by widgets that need a single token
     def token(self, name):
-        return self.currentTokens.get(name, "#000000")
+        return self.currentTokens[name]

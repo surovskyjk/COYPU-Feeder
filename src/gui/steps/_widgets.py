@@ -3,7 +3,7 @@ Small layout helpers shared by the step panels.
 
 These grew up inside ``step6_crosssection.py``; the vertical-profile step needs
 the same label-plus-control rows and read-out rows, so they live here rather
-than being copy-pasted a second time. The 130 px label column and the 26 px
+than being copy-pasted a second time. The 130 px label column and the 28 px
 control height are what keep every step panel's controls on the same grid
 inside the fixed 340 px column.
 """
@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 from gui import style_kit as sk
 
 LABEL_WIDTH = 130
-CONTROL_HEIGHT = 26
+CONTROL_HEIGHT = 28    # the compact control of the manual
 
 
 def _hline() -> QFrame:
@@ -32,7 +32,6 @@ def _hline() -> QFrame:
 def _row_label(text: str) -> QLabel:
     lbl = QLabel(text)
     lbl.setFixedWidth(LABEL_WIDTH)
-    lbl.setStyleSheet("font-size: 11px;")
     return lbl
 
 
@@ -112,6 +111,7 @@ def _labeled_combo(
 
     combo = QComboBox()
     combo.addItems(items)
+    sk.shrinkable(combo)
     combo.setFixedHeight(CONTROL_HEIGHT)
     if tooltip:
         combo.setToolTip(tooltip)
@@ -130,7 +130,6 @@ def _labeled_check(
 ) -> QCheckBox:
     chk = QCheckBox(text)
     chk.setChecked(checked)
-    chk.setStyleSheet("font-size: 11px;")
     if tooltip:
         chk.setToolTip(tooltip)
     layout.addWidget(chk)
@@ -143,12 +142,12 @@ def _stat_row(layout: QVBoxLayout, label: str) -> QLabel:
     row.setSpacing(6)
 
     lbl = QLabel(label)
-    sk.set_role(lbl, "muted", " font-size:10px;")
+    lbl.setProperty("role", "note")
     lbl.setFixedWidth(155)
     row.addWidget(lbl)
 
     val = QLabel("—")
-    sk.set_role(val, "value", " font-size:10px;")
+    sk.set_role(val, "value")
     row.addWidget(val)
     row.addStretch()
 

@@ -15,8 +15,11 @@ from PySide6.QtWidgets import (
     QToolBar, QLabel, QScrollArea, QFrame, QToolButton, QComboBox,
 )
 
-from gui import icons
-from gui.palette import OSM_REF_DEFAULT
+from gui import design_look, icons
+from gui.palette import osm_reference_default
+from gui.theme import (
+    ACCENT_CHOICES, SERIES_CHOICES, THEME_CHOICES, theme_choice, theme_prefs,
+)
 from .map_widget import MapWidget
 from .element_table import ElementTableDock
 from .metrics_chip import MetricsChip
@@ -193,6 +196,12 @@ class App(QMainWindow):
         s = self._qsettings
         return {
             "theme_mode": s.value("theme_mode", "auto", str),
+            # Refinements of the shared look. They have keys of their own, so
+            # an older version still understands theme_mode.
+            "theme_variant": s.value("theme_variant", "", str),
+            "theme_accent":  s.value("theme_accent", design_look.DEFAULT_ACCENT, str),
+            "theme_series":  s.value("theme_series",
+                                     design_look.DEFAULT_SERIES_PALETTE, str),
             "font_pt":    int(s.value("font_pt", 9, int)),
             "show_log":   s.value("show_log", True, bool),
             "show_toolbar": s.value("show_toolbar", True, bool),
@@ -206,7 +215,7 @@ class App(QMainWindow):
             "confirm_start_over": s.value("confirm_start_over", True, bool),
             # Original-alignment (OSM reference) appearance — Part E
             "osm_ref_visible": s.value("osm_ref_visible", True, bool),
-            "osm_ref_color":   s.value("osm_ref_color", OSM_REF_DEFAULT, str),
+            "osm_ref_color":   s.value("osm_ref_color", osm_reference_default(), str),
             "osm_ref_opacity": float(s.value("osm_ref_opacity", 0.45, float)),
             # Engineering defaults pre-filling Step 3 for a NEW project (see
             # SettingsDialog.ENGINEERING_DEFAULTS for the matching fallbacks
@@ -241,14 +250,15 @@ class App(QMainWindow):
         t.start()
 
     def _apply_prefs(self):
-        from gui.theme import apply_theme_mode, apply_font_size
+        from gui.theme import apply_theme_mode, apply_font_size, apply_colours
         app = QApplication.instance()
         # Font size first: the theme fanout re-derives every bold label font
         # from the application font, so the new size must already be set.
         apply_font_size(app, self._prefs["font_pt"])
         # Passing the mode (not a resolved bool) keeps "auto" tracking the OS.
         # This emits themeChanged, which drives _on_theme_changed below.
-        apply_theme_mode(self._prefs["theme_mode"])
+        apply_colours(self._prefs["theme_accent"], self._prefs["theme_series"])
+        apply_theme_mode(self._prefs["theme_mode"], self._prefs["theme_variant"])
         self.log_panel.setVisible(self._prefs["show_log"])
         self.map_widget.set_osm_reference_style(
             self._prefs["osm_ref_visible"], self._prefs["osm_ref_color"],
@@ -263,6 +273,7 @@ class App(QMainWindow):
                 combo.blockSignals(True)
                 combo.setCurrentIndex(i)
                 combo.blockSignals(False)
+                self.map_widget.set_legend_mode(combo.currentData())
 
     # ------------------------------------------------------------------
     # Layout
@@ -359,14 +370,18 @@ class App(QMainWindow):
         theme_menu = settings_menu.addMenu("Theme")
         self._theme_group = QActionGroup(self)
         self._theme_group.setExclusive(True)
-        for label, mode in (("Automatic (system)", "auto"),
-                            ("Dark", "dark"), ("Light", "light")):
+        for label, choice in THEME_CHOICES:
             a = QAction(label, self, checkable=True)
-            a.setData(mode)
-            a.setChecked(self._prefs["theme_mode"] == mode)
-            a.triggered.connect(lambda _=False, m=mode: self._set_theme_mode(m))
+            a.setData(choice)
+            a.triggered.connect(lambda _=False, c=choice: self._set_theme(c))
             self._theme_group.addAction(a)
             theme_menu.addAction(a)
+        theme_menu.addSeparator()
+        self._accent_group = self._add_look_menu(
+            theme_menu, "Accent", "theme_accent", ACCENT_CHOICES)
+        self._series_group = self._add_look_menu(
+            theme_menu, "Chart colours", "theme_series", SERIES_CHOICES)
+        self._sync_look_menu()
 
         help_menu = mb.addMenu("&Help")
         about_act = QAction("About COYPU Feeder…", self)
@@ -401,7 +416,6 @@ class App(QMainWindow):
         brand.setToolTip(
             "COYPU Feeder — converts OSM railway polylines into "
             "C1-continuous LandXML alignments for COYPU.")
-        self._brand = brand   # restyled from tokens in _on_theme_changed
         tb.addWidget(brand)
         tb.addSeparator()
 
@@ -424,7 +438,7 @@ class App(QMainWindow):
         tb.addAction(self._act_forward)
 
         self._step_label = QLabel("")
-        self._step_label.setStyleSheet("font-weight: bold; padding: 0 10px;")
+        self._step_label.setProperty("stepName", True)
         self._step_label.setToolTip("The wizard step currently shown.")
         tb.addWidget(self._step_label)
 
@@ -476,7 +490,6 @@ class App(QMainWindow):
         tb.addSeparator()
         self._act_edit_mode = QAction(icons.makeIcon("edit"), "Edit mode", self)
         self._act_edit_mode.setCheckable(True)
-        self._act_edit_mode.setProperty("seriesToggle", True)
         self._act_edit_mode.setToolTip(
             "Default mode keeps the tangent polygon locked (radius, spiral,\n"
             "merge, omit, split and delete all still work). Edit mode also\n"
@@ -1117,12 +1130,10 @@ class App(QMainWindow):
         self.map_widget.set_legend_visible(on)
 
     def _on_color_mode_changed(self, _index: int):
-        from gui.palette import LEGEND_ENTRIES, DEVIATION_LEGEND_ENTRIES
         mode = self._color_mode_combo.currentData() or "type"
         self._prefs["map_color_mode"] = mode
         self._save_prefs()
-        self.map_widget.set_legend_entries(
-            DEVIATION_LEGEND_ENTRIES if mode == "deviation" else LEGEND_ENTRIES)
+        self.map_widget.set_legend_mode(mode)
         if self._elements:
             self._render_elements_on_map(self._elements, color_mode=mode)
 
@@ -1139,11 +1150,39 @@ class App(QMainWindow):
             self._act_show_log.setChecked(True)
         self.log_panel.log("Panel layout reset.", "info")
 
-    def _set_theme_mode(self, mode: str):
-        self._prefs["theme_mode"] = mode
+    def _add_look_menu(self, menu, title: str, key: str, choices) -> QActionGroup:
+        """A submenu with one preference of the shared look."""
+        group = QActionGroup(self)
+        group.setExclusive(True)
+        submenu = menu.addMenu(title)
+        for label, value in choices:
+            a = QAction(label, self, checkable=True)
+            a.setData(value)
+            a.triggered.connect(lambda _=False, v=value: self._set_look({key: v}))
+            group.addAction(a)
+            submenu.addAction(a)
+        return group
+
+    def _sync_look_menu(self):
+        """Tick the entries that match the preferences in force."""
+        p = self._prefs
+        for group, current in (
+            (self._theme_group, theme_choice(p)),
+            (self._accent_group, p["theme_accent"]),
+            (self._series_group, p["theme_series"]),
+        ):
+            for a in group.actions():
+                a.setChecked(a.data() == current)
+
+    def _set_theme(self, choice: str):
+        self._set_look(theme_prefs(choice))
+        self.log_panel.log(f"Theme set to '{choice}'.", "info")
+
+    def _set_look(self, changes: dict):
+        self._prefs.update(changes)
         self._save_prefs()
         self._apply_prefs()
-        self.log_panel.log(f"Theme set to '{mode}'.", "info")
+        self._sync_look_menu()
 
     def _open_settings(self):
         import basemap_key
@@ -1157,8 +1196,7 @@ class App(QMainWindow):
             self._store_carto_api_key(dlg.basemap_api_key())
             # keep the menu toggles in sync
             self._act_show_log.setChecked(self._prefs["show_log"])
-            for a in self._theme_group.actions():
-                a.setChecked(a.data() == self._prefs["theme_mode"])
+            self._sync_look_menu()
             self.log_panel.log("Preferences updated.", "info")
 
     def _store_carto_api_key(self, api_key: str):
@@ -1636,14 +1674,8 @@ class App(QMainWindow):
 
         # Cached QIcons hold pixmaps painted in the previous foreground
         # colour, so clear the factory first, then re-fetch every icon.
-        icons.iconFactory.applyTheme(tokens)
+        icons.iconFactory.applyTheme()
         self._retint_action_icons()
-
-        brand = getattr(self, "_brand", None)
-        if brand is not None:
-            brand.setStyleSheet(
-                f"color:{tokens['highlight']}; font-weight:600;"
-                " font-size:13px; padding:0 10px;")
 
         for w in (getattr(self, "sidebar", None), self.element_table,
                   getattr(self, "profile_canvas", None),
@@ -1704,11 +1736,11 @@ class App(QMainWindow):
             "'Consolidate curve runs' replaces runs of same-direction curves",
             "joined by short straights with one transition–circular–transition",
             "curve — most runs are already auto-merged during fitting.",
-            "🗺 'Show alignment' re-draws everything after a map reload.",
+            "'Show alignment' re-draws everything after a map reload.",
         ]),
         S_STATIONS: ("Step 6 — Stations", [
-            "⚡ Auto-detect stations from OSM, 📍 place on map, or add rows.",
-            "🏛 Municipality & population fills in where each stop lies (Sp rule).",
+            "Auto-detect stations from OSM, place on map, or add rows.",
+            "Municipality & population fills in where each stop lies (Sp rule).",
             "COYPU's stops CSV is written next to the LandXML.",
         ]),
         S_CROSSSEC: ("Step 7 — Cross-Section", [
@@ -1722,7 +1754,7 @@ class App(QMainWindow):
             "Drag to pan the profile, wheel to zoom, double-click to reset.",
         ]),
         S_EXPORT: ("Step 9 — Export", [
-            "Pick the output CRS and file; 👁 Preview shows the LandXML first.",
+            "Pick the output CRS and file; Preview shows the LandXML first.",
         ]),
     }
 
@@ -1896,11 +1928,10 @@ class App(QMainWindow):
         self._show_pi_overlay(self._pi_model)
 
     def _clear_osm_relict_tracks(self, idx: int):
-        """The raw OSM track layer (`tracksPane`, opaque `TRACK_COLORS[0]`
-        red) is drawn once in Step 2 and nothing ever removed it on step
+        """The raw OSM track layer (`tracksPane`, opaque) is drawn once in Step 2 and nothing ever removed it on step
         advance — once the styled dashed OSM reference
         (`show_osm_reference`) takes over for editing, the track layer left
-        underneath reads as an uncontrollable red relict that the "Original
+        underneath reads as an uncontrollable relict that the "Original
         appearance" popover can't touch (it only governs the dashed
         reference). Once an alignment is actually being designed, the raw
         tracks have served their purpose (Step 2's own view) — clear them
@@ -2015,8 +2046,8 @@ class App(QMainWindow):
         self.map_widget.show_alignment(alignments)
         total_pts = sum(len(a) for a in alignments)
         self.statusBar().showMessage(
-            f"Both overlays ready — 🔴 red: fitted LandXML ({total_pts} pts)  "
-            f"🔵 cyan dashed: OSM reference  ({len(alignments)} track(s))."
+            f"Both overlays ready — solid: fitted LandXML ({total_pts} pts)  "
+            f"dashed: OSM reference  ({len(alignments)} track(s))."
         )
 
     def _on_alignment_segments_ready(self, segments: list):
@@ -2035,8 +2066,8 @@ class App(QMainWindow):
         n_arc    = sum(1 for s in segments if s.get("type") == "Arc")
         n_spiral = sum(1 for s in segments if s.get("type") == "Spiral")
         self.statusBar().showMessage(
-            f"Per-element view drawn — 🔵 {n_line} Lines · 🔴 {n_arc} Arcs · "
-            f"🟢 {n_spiral} Spirals. Hover any segment for parameters."
+            f"Per-element view drawn — {n_line} Lines · {n_arc} Arcs · "
+            f"{n_spiral} Spirals. Hover any segment for parameters."
         )
 
     def _on_fit_to_alignment(self):
@@ -2656,7 +2687,7 @@ class App(QMainWindow):
         self.log_panel.log("Alignment re-drawn on the map.", "ok")
 
     def _on_sync_parameters(self):
-        """"⟳ Sync" button (Part 2B): force a full table↔map↔metrics resync
+        """""Sync" button (Part 2B): force a full table↔map↔metrics resync
         on demand — covers any edit path that left the halo/table/metrics
         chip momentarily out of step with the model (e.g. a fast-path table
         update that didn't re-emit the selection)."""

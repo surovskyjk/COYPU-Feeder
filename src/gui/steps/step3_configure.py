@@ -165,7 +165,7 @@ class Step3Configure(QWidget):
         )
         ef.addRow("Vertical curve length:", self._vc_spin)
 
-        self._elev_source_combo = QComboBox()
+        self._elev_source_combo = sk.shrinkable(QComboBox())
         self._elev_source_combo.addItem("ČÚZK DMR 5G (CZ, ~0.2 m accuracy)")
         self._elev_source_combo.addItem("OpenTopoData (EU-DEM/SRTM, ~25–30 m)")
         self._elev_source_combo.setCurrentIndex(0)
@@ -192,7 +192,7 @@ class Step3Configure(QWidget):
 
         self._next_btn = QPushButton("Next →  Candidates")
         self._next_btn.setMinimumHeight(38)
-        sk.bold_font(self._next_btn, 3)
+        self._next_btn.setProperty("primary", True)
         self._next_btn.clicked.connect(self._on_next)
         nav_row.addWidget(self._next_btn)
         outer.addLayout(nav_row)

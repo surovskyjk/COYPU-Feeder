@@ -111,7 +111,9 @@ class Step6Stations(ThemedPanel, QWidget):
         outer.addWidget(info)
 
         btn_row = QHBoxLayout()
-        self._auto_btn = QPushButton("⚡ Auto-detect")
+        self._auto_btn = QPushButton("Auto-detect")
+        sk.compact(self._auto_btn)
+        sk.set_icon(self._auto_btn, "search")
         self._auto_btn.setToolTip(
             "Query OpenStreetMap for passenger stations, halts and train\n"
             "stop positions within 100 m of the alignment."
@@ -119,7 +121,9 @@ class Step6Stations(ThemedPanel, QWidget):
         self._auto_btn.clicked.connect(self._on_auto_detect)
         btn_row.addWidget(self._auto_btn)
 
-        self._place_btn = QPushButton("📍 Place on map")
+        self._place_btn = QPushButton("Place on map")
+        sk.compact(self._place_btn)
+        sk.set_icon(self._place_btn, "pin")
         self._place_btn.setCheckable(True)
         self._place_btn.setToolTip(
             "Arm click mode: the next click on the map places a station\n"
@@ -128,13 +132,17 @@ class Step6Stations(ThemedPanel, QWidget):
         self._place_btn.toggled.connect(self._on_place_toggled)
         btn_row.addWidget(self._place_btn)
 
-        self._add_btn = QPushButton("＋ Add row")
+        self._add_btn = QPushButton("Add row")
+        sk.compact(self._add_btn)
+        sk.set_icon(self._add_btn, "add")
         self._add_btn.clicked.connect(self._on_add_row)
         btn_row.addWidget(self._add_btn)
         outer.addLayout(btn_row)
 
         btn_row2 = QHBoxLayout()
-        self._info_btn = QPushButton("🏛 Municipality && population")
+        self._info_btn = QPushButton("Municipality && population")
+        sk.compact(self._info_btn)
+        sk.set_icon(self._info_btn, "municipality")
         self._info_btn.setToolTip(
             "Look up the municipality each station lies in (OpenStreetMap\n"
             "administrative boundaries) and its number of inhabitants\n"
@@ -145,7 +153,9 @@ class Step6Stations(ThemedPanel, QWidget):
         self._info_btn.clicked.connect(self._on_fetch_info)
         btn_row2.addWidget(self._info_btn)
 
-        self._csv_btn = QPushButton("💾 Export CSV…")
+        self._csv_btn = QPushButton("Export CSV…")
+        sk.compact(self._csv_btn)
+        sk.set_icon(self._csv_btn, "export")
         self._csv_btn.setToolTip(
             "Save the station list as COYPU's stops CSV now\n"
             "(it is also written automatically next to the LandXML in Step 9)."
@@ -159,7 +169,8 @@ class Step6Stations(ThemedPanel, QWidget):
         self._status_lbl.setWordWrap(True)
         outer.addWidget(self._status_lbl)
 
-        outer.addWidget(self._build_patterns_box())
+        self._patterns_box = self._build_patterns_box()
+        outer.addWidget(self._patterns_box)
         outer.addStretch(1)
 
         nav_row = QHBoxLayout()
@@ -170,21 +181,29 @@ class Step6Stations(ThemedPanel, QWidget):
 
         self._next_btn = QPushButton("Next →")
         self._next_btn.setMinimumHeight(36)
-        self.bolded(self._next_btn, 2)
+        self._next_btn.setProperty("primary", True)
         self._next_btn.clicked.connect(self._on_next)
         nav_row.addWidget(self._next_btn)
         outer.addLayout(nav_row)
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._fit_patterns_box()
+
+    def _fit_patterns_box(self):
+        """Qt takes the height of a styled group box from its unwrapped hint,
+        which cuts the first and the last line of the text at the bottom."""
+        box = self._patterns_box
+        box.setMinimumHeight(box.layout().totalHeightForWidth(box.width()))
+
     def _build_patterns_box(self) -> QGroupBox:
         box = QGroupBox("Stopping patterns (COYPU)")
-        box.setStyleSheet("QGroupBox { font-weight:600; }")
         g = QVBoxLayout(box)
         g.setSpacing(6)
 
         row = QHBoxLayout()
         row.setSpacing(6)
         lbl = QLabel("Sp threshold:")
-        lbl.setStyleSheet("font-size: 11px;")
         row.addWidget(lbl)
         self._threshold_spin = QSpinBox()
         self._threshold_spin.setRange(0, 10_000_000)
@@ -261,7 +280,6 @@ class Step6Stations(ThemedPanel, QWidget):
                          (COL_SP, "Sp — semi-fast trains stop here"),
                          (COL_EX, "Ex — express trains stop here")):
             self._table.horizontalHeaderItem(col).setToolTip(tip)
-        self._table.setStyleSheet("font-size: 10px;")
         self._table.cellChanged.connect(self._on_cell_changed)
         v.addWidget(self._table, stretch=1)
         self._table_panel = panel
@@ -271,6 +289,7 @@ class Step6Stations(ThemedPanel, QWidget):
 
     def applyTheme(self, isDark=None, tokens: dict | None = None):
         super().applyTheme(isDark, tokens)
+        self._fit_patterns_box()
         # The Source column is tinted from the tokens when it is filled.
         self._populate()
 
@@ -558,7 +577,7 @@ class Step6Stations(ThemedPanel, QWidget):
     def _populate(self):
         self._populating = True
         try:
-            muted = QColor(current_tokens()["disabledText"])
+            muted = QColor(current_tokens()["inkSoft"])
             italic = QFont()
             italic.setItalic(True)
             self._table.setRowCount(0)
@@ -607,9 +626,12 @@ class Step6Stations(ThemedPanel, QWidget):
                 src.setToolTip(self._source_tip(s))
                 self._table.setItem(row, COL_SRC, src)
 
-                btn = QPushButton("✕")
+                btn = QPushButton()
+                sk.set_icon(btn, "close")
+                btn.setToolTip("Delete this row")
+                btn.setAccessibleName("Delete this row")
                 btn.setFixedWidth(28)
-                btn.setStyleSheet("font-size: 9px;")
+                sk.compact(btn)
                 btn.clicked.connect(lambda _=False, idx=i: self._on_delete(idx))
                 self._table.setCellWidget(row, COL_DEL, btn)
         finally:

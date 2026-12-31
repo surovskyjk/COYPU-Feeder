@@ -60,26 +60,28 @@ class StepButton(QPushButton):
         prefix = "  "
         hover = ""
         if state == "active":
-            bg = (f"background:{t['highlight']}; color:{t['highlightText']};"
-                  f" border-color:{t['highlight']}; font-weight:600;")
+            bg = (f"background:{t['fill']}; color:{t['onFill']};"
+                  f" border-color:{t['fill']}; font-weight:600;")
         elif state == "done":
-            bg = (f"background:{t['accentDoneBackground']}; color:{t['accentDone']};"
-                  f" border-color:{t['accentDone']};")
-            hover = f"QPushButton:hover {{ border-color:{t['highlight']}; }}"
+            bg = (f"background:{t['soft']}; color:{t['ink']};"
+                  f" border-color:{t['accent']};")
+            hover = f"QPushButton:hover {{ border-color:{t['accent']}; }}"
         elif state == "suggested":
             # Reachable and the natural next move - accented outline
-            bg = (f"background:{t['button']}; color:{t['text']};"
-                  f" border-color:{t['highlight']};")
-            hover = f"QPushButton:hover {{ background:{t['alternateBase']}; }}"
+            bg = (f"background:{t['surface']}; color:{t['ink']};"
+                  f" border-color:{t['accent']};")
+            hover = f"QPushButton:hover {{ background:{t['hover']}; }}"
             prefix = "▸ "
         elif state == "available":
-            bg = (f"background:{t['button']}; color:{t['text']};"
-                  f" border-color:{t['border']};")
-            hover = f"QPushButton:hover {{ background:{t['alternateBase']}; }}"
+            bg = (f"background:{t['surface']}; color:{t['ink']};"
+                  f" border-color:{t['line']};")
+            hover = f"QPushButton:hover {{ background:{t['hover']}; }}"
         else:   # inactive / locked
-            bg = (f"background:transparent; color:{t['disabledText']};"
+            bg = (f"background:transparent; color:{t['inkOff']};"
                   f" border-color:transparent;")
-        self.setStyleSheet(f"QPushButton {{ {base} {bg} }} {hover}")
+        # The button has its own sheet, so it draws its own focus frame too
+        focus = f"QPushButton:focus {{ border:2px solid {t['ink']}; padding:5px 9px; }}"
+        self.setStyleSheet(f"QPushButton {{ {base} {bg} }} {hover} {focus}")
         self.setText(f"{prefix}{self._number}  {self._label}")
 
 
@@ -153,12 +155,12 @@ class StepSidebar(QWidget):
         self._tokens = tokens or current_tokens()
         t = self._tokens
         self._title.setStyleSheet(
-            f"color:{t['highlight']}; font-size:15px; font-weight:600;"
+            f"color:{t['ink']}; font-size:{t['size']['title']}px; font-weight:600;"
             " margin-bottom:6px;")
         self._sub.setStyleSheet(
-            f"color:{t['disabledText']}; font-size:10px; margin-bottom:8px;")
+            f"color:{t['inkSoft']}; font-size:{t['size']['note']}px; margin-bottom:8px;")
         self._hint.setStyleSheet(
-            f"color:{t['disabledText']}; font-size:9px; margin-top:6px;")
+            f"color:{t['inkSoft']}; font-size:{t['size']['note']}px; margin-top:6px;")
         for btn in self._buttons:
             btn.set_tokens(t)
         self._update_styles()
@@ -175,7 +177,7 @@ class StepSidebar(QWidget):
                    suggested: int | None = None, reasons: dict | None = None):
         """
         available : step indices the user may open now
-        done      : steps already completed (green)
+        done      : steps already completed (tinted)
         suggested : the natural next step (accented, never forced)
         reasons   : {idx: text} shown as the tooltip of a locked step
         """

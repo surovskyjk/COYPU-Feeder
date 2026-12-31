@@ -71,6 +71,13 @@ A merge click on a 1,700-element line went from 171 s to 0.6 s, then to 15 ms on
 
 When touching geometry code, prove behavior preservation: fingerprint every element (length/radius/station/coords rounded to 9 decimals) before and after, plus max_dev/mean_dev/rmse/C1/endpoint metrics — bit-identical output is the expectation, not "close". Deviation stats (`compute_deviation_stats`/`metrics_from_stats`) carry `mean_deviation` alongside `max_deviation`/`rmse` — any new dict built from these keys (trial copies, snapshots, empty-case fallbacks) must include it too, or a downstream `**metrics` unpack into `CandidateAlignment` will raise.
 
+### Look
+
+- `src/coypu_ui/` is an unchanged copy of the COYPU UI manual (version in its README). Never edit it or retype its values; replace the whole copy instead.
+- `gui/design_look.py` is the only reader of that copy. Colours come from `theme.current_tokens()`, icons from `gui/icons.py`, line and point colours from `gui/palette.py`. `tests/test_shared_look.py` guards this.
+- The map page and its legend follow the ground of the tiles (`palette.map_tokens()`), not the app theme. `map.html` holds no colours of its own.
+- `docs/look/README.md` holds the approved main screen, the list of commands and the gaps found in the manual.
+
 ### Data sources
 
 - Overpass API with OSM API fallback (`src/osm/query.py`). Overpass **rejects the default python-requests User-Agent with 406** — all HTTP goes through the shared `_http()` session carrying `HTTP_HEADERS`. Overpass mirrors are frequently down or queue requests for 20–30 s under weekday load; keep the fallback path working:

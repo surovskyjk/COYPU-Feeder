@@ -1,8 +1,8 @@
 """
 Theme facade over the COYPU-ported :mod:`gui.theme_manager`.
 
-All colour decisions live in ``theme_manager`` (a near-verbatim copy of COYPU's
-own module) so the two programs share one visual language. This module keeps the
+All colours come from ``design_look`` and ``theme_manager`` (taken over from COYPU
+Speed) so the two programs share one visual language. This module keeps the
 Feeder's existing snake_case entry points working and owns the process-wide
 :class:`ThemeManager` instance.
 
@@ -17,8 +17,38 @@ from PySide6.QtWidgets import QApplication
 
 from gui.theme_manager import (          # noqa: F401  (re-exported for callers)
     ThemeManager, MODE_AUTO, MODE_DARK, MODE_LIGHT,
-    LIGHT_TOKENS, DARK_TOKENS,
 )
+
+# Font size in points at which the texts have exactly the sizes of the manual.
+BASE_FONT_PT = 9
+
+# What the user picks from, in the menu and in Preferences.
+THEME_CHOICES = [
+    ("Automatic (system)", "auto"),
+    ("Light", "light"),
+    ("Paper", "paper"),
+    ("Dark", "dark"),
+    ("High contrast", "contrast"),
+]
+ACCENT_CHOICES = [("Blue", "blue"), ("Teal", "teal"),
+                  ("Violet", "violet"), ("Graphite", "graphite")]
+SERIES_CHOICES = [("Calm", "calm"), ("Colourful", "colourful"),
+                  ("Black and white", "mono")]
+
+
+def theme_choice(prefs: dict) -> str:
+    """The entry of THEME_CHOICES the stored preferences stand for."""
+    mode = prefs.get("theme_mode", MODE_AUTO)
+    return (prefs.get("theme_variant") or mode) if mode == MODE_LIGHT else mode
+
+
+def theme_prefs(choice: str) -> dict:
+    """The stored preferences of an entry of THEME_CHOICES. Paper and high
+    contrast refine the light mode, so a version without them shows light."""
+    if choice in (MODE_AUTO, MODE_LIGHT, MODE_DARK):
+        return {"theme_mode": choice, "theme_variant": ""}
+    return {"theme_mode": MODE_LIGHT, "theme_variant": choice}
+
 
 _manager: ThemeManager | None = None
 
@@ -39,18 +69,29 @@ def manager() -> ThemeManager:
     return _manager
 
 
-def apply_theme_mode(mode: str) -> bool:
+def apply_theme_mode(mode: str, variant: str | None = None) -> bool:
     """Apply 'auto' | 'dark' | 'light'; return whether dark is now active.
+
+    *variant* ('' | 'paper' | 'contrast') refines the light mode; None keeps
+    the one in force.
 
     Emits ``ThemeManager.themeChanged`` so widgets can restyle in place.
     """
     m = manager()
-    m.applyTheme(mode)
+    m.applyTheme(mode, variant)
     return m.isDarkActive
 
 
+def apply_colours(accent: str, series_palette: str) -> None:
+    """Apply the accent and the chart colours; unknown names keep the current."""
+    from gui import design_look
+    manager().applyColours(
+        accent if accent in design_look.ACCENTS else None,
+        series_palette if series_palette in design_look.SERIES_PALETTES else None)
+
+
 def current_tokens() -> dict:
-    """The active colour-token dict (see LIGHT_TOKENS / DARK_TOKENS)."""
+    """The active tokens, named as in the COYPU UI manual."""
     return manager().currentTokens
 
 
@@ -60,7 +101,7 @@ def is_dark_active() -> bool:
 
 
 def token(name: str) -> str:
-    """One colour token by name, '#000000' if unknown."""
+    """One colour token by its name in the manual."""
     return manager().token(name)
 
 
@@ -69,10 +110,10 @@ def token(name: str) -> str:
 # ---------------------------------------------------------------------------
 
 def apply_font_size(app: QApplication, point_size: int) -> None:
-    """Set the base application font size (points). Widgets inherit it."""
-    f = app.font()
-    f.setPointSize(int(point_size))
-    app.setFont(f)
+    """Scale every text size of the manual by the user's base font size.
+
+    Takes effect with the next ``apply_theme_mode``."""
+    manager().setTextScale(int(point_size) / BASE_FONT_PT)
 
 
 # ---------------------------------------------------------------------------

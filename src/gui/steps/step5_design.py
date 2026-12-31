@@ -146,8 +146,7 @@ class Step5Design(ThemedPanel, QWidget):
 
         self._accept_btn = QPushButton("Accept →")
         self._accept_btn.setMinimumHeight(36)
-        self.bolded(self._accept_btn, 2)
-        self.themed(self._accept_btn, sk.confirm_button)
+        self._accept_btn.setProperty("primary", True)
         self._accept_btn.setEnabled(False)
         self._accept_btn.clicked.connect(self._on_accept)
         nav_row.addWidget(self._accept_btn)
@@ -169,8 +168,7 @@ class Step5Design(ThemedPanel, QWidget):
             Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self._consolidate_toggle.setArrowType(Qt.ArrowType.RightArrow)
         self._consolidate_toggle.setText("Consolidate curve runs")
-        self._consolidate_toggle.setStyleSheet(
-            "QToolButton { border: none; font-weight: 600; }")
+        self._consolidate_toggle.setProperty("header", True)
         self._consolidate_toggle.toggled.connect(self._on_consolidate_toggled)
         sv.addWidget(self._consolidate_toggle)
 
@@ -225,11 +223,13 @@ class Step5Design(ThemedPanel, QWidget):
         body.addWidget(params)
 
         btns = QHBoxLayout()
-        self._scan_btn = QPushButton("🔍 Scan")
+        self._scan_btn = QPushButton("Scan")
+        sk.set_icon(self._scan_btn, "search")
         self._scan_btn.clicked.connect(self._on_scan)
         btns.addWidget(self._scan_btn)
 
-        self._apply_btn = QPushButton("✅ Apply selected")
+        self._apply_btn = QPushButton("Apply selected")
+        sk.set_icon(self._apply_btn, "check")
         self._apply_btn.setEnabled(False)
         self._apply_btn.clicked.connect(self._on_apply)
         btns.addWidget(self._apply_btn)
@@ -255,7 +255,6 @@ class Step5Design(ThemedPanel, QWidget):
         hdr.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         hdr.setSectionResizeMode(COL_STATUS, QHeaderView.ResizeMode.Stretch)
         self._table.verticalHeader().setDefaultSectionSize(28)
-        self._table.setStyleSheet("font-size: 10px;")
         self._table.setMaximumHeight(180)
         self._table.itemSelectionChanged.connect(self._on_row_selected)
         body.addWidget(self._table)
@@ -283,8 +282,7 @@ class Step5Design(ThemedPanel, QWidget):
             Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self._batch_spiral_toggle.setArrowType(Qt.ArrowType.RightArrow)
         self._batch_spiral_toggle.setText("Batch extend spirals")
-        self._batch_spiral_toggle.setStyleSheet(
-            "QToolButton { border: none; font-weight: 600; }")
+        self._batch_spiral_toggle.setProperty("header", True)
         self._batch_spiral_toggle.toggled.connect(self._on_batch_spiral_toggled)
         sv.addWidget(self._batch_spiral_toggle)
 
@@ -346,7 +344,8 @@ class Step5Design(ThemedPanel, QWidget):
         pf.addRow("Minimum radius:", self._min_radius_spin)
         body.addWidget(params)
 
-        self._batch_run_btn = QPushButton("▶ Extend spirals")
+        self._batch_run_btn = QPushButton("Extend spirals")
+        sk.set_icon(self._batch_run_btn, "style")
         self._batch_run_btn.clicked.connect(self._on_batch_extend_run)
         body.addWidget(self._batch_run_btn)
 
@@ -535,7 +534,7 @@ class Step5Design(ThemedPanel, QWidget):
     def _populate(self):
         self._table.setRowCount(0)
         from PySide6.QtGui import QColor
-        grey = QColor(current_tokens()["disabledText"])
+        grey = QColor(current_tokens()["inkSoft"])
         for g in self._groups:
             row = self._table.rowCount()
             self._table.insertRow(row)

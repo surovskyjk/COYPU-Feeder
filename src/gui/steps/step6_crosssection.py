@@ -19,7 +19,6 @@ from PySide6.QtCore import Signal, Qt
 
 from gui import style_kit as sk
 from gui.style_kit import ThemedPanel
-from gui import icons
 from gui.theme import current_tokens
 from gui.steps._widgets import (
     _hline, _labeled_combo, _labeled_spin, _stat_row,
@@ -81,7 +80,6 @@ class Step6CrossSection(ThemedPanel, QWidget):
 
         # ── Parameters ──────────────────────────────────────────────────
         params = QGroupBox("Parameters")
-        params.setStyleSheet("QGroupBox { font-weight:600; }")
         pg = QVBoxLayout(params)
         pg.setSpacing(6)
 
@@ -114,14 +112,12 @@ class Step6CrossSection(ThemedPanel, QWidget):
 
         self._run_btn = QPushButton("Run Analysis")
         self._run_btn.setFixedHeight(34)
-        self._run_btn.setIcon(icons.makeIcon("run"))
-        self.themed(self._run_btn, sk.secondary_button)
+        sk.set_icon(self._run_btn, "run")
         self._run_btn.clicked.connect(self._start_analysis)
         btn_row.addWidget(self._run_btn)
 
         self._skip_btn = QPushButton("Skip →")
         self._skip_btn.setFixedHeight(34)
-        self.themed(self._skip_btn, sk.secondary_button)
         self._skip_btn.clicked.connect(self._skip)
         btn_row.addWidget(self._skip_btn)
 
@@ -137,7 +133,6 @@ class Step6CrossSection(ThemedPanel, QWidget):
         self._progress_bar.setValue(0)
         self._progress_bar.setTextVisible(True)
         self._progress_bar.setFixedHeight(16)
-        self.themed(self._progress_bar, sk.progress_bar)
         self._progress_bar.hide()
         root.addWidget(self._progress_bar)
 
@@ -145,7 +140,6 @@ class Step6CrossSection(ThemedPanel, QWidget):
 
         # ── Results summary ──────────────────────────────────────────────
         self._results_box = QGroupBox("Results")
-        self._results_box.setStyleSheet("QGroupBox { font-weight:600; }")
         rg = QVBoxLayout(self._results_box)
         rg.setSpacing(4)
 
@@ -172,7 +166,7 @@ class Step6CrossSection(ThemedPanel, QWidget):
         self._continue_btn = QPushButton("Continue →")
         self._continue_btn.setFixedHeight(32)
         self._continue_btn.setEnabled(False)
-        self.themed(self._continue_btn, sk.confirm_button)
+        self._continue_btn.setProperty("primary", True)
         self._continue_btn.clicked.connect(self._continue)
         bot.addWidget(self._continue_btn)
 
@@ -298,7 +292,7 @@ class Step6CrossSection(ThemedPanel, QWidget):
             dl = r.get("diff_left")
             dr = r.get("diff_right")
 
-            muted = current_tokens()["disabledText"]
+            muted = current_tokens()["inkSoft"]
             color_l = diff_to_color(abs(dl), threshold) if dl is not None else muted
             color_r = diff_to_color(abs(dr), threshold) if dr is not None else muted
 

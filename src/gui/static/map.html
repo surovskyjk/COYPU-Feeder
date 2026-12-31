@@ -3,29 +3,20 @@
 <head>
 <meta charset="utf-8"/>
 <style>
-  /* Theme colours are pushed from Python (MapWidget._push_page_theme) so
-     gui/theme_manager.py stays the single source of truth. The values here
-     are the dark defaults that apply until that first call lands. */
-  :root {
-    --bg:     #1a1a1a;
-    --panel:  rgba(30,30,30,0.92);
-    --fg:     #f0f0f0;
-    --border: #555555;
-    --accent: #ffd54f;
-    --ok:     #43a047;
-    --muted:  #757575;
-    --link:   #1e88e5;
-    --warn:   #d68f2e;
-    --bad:    #d64545;
-  }
+  /* Every colour and size is pushed from Python before the first draw call
+     (MapWidget._push_page_theme), none is written here. */
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 400;
+               src: url("fonts/IBMPlexSans-Regular.ttf"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 600;
+               src: url("fonts/IBMPlexSans-SemiBold.ttf"); }
   html, body, #map { width:100%; height:100%; margin:0; padding:0; background:var(--bg); }
   .aln-tip {
     background: var(--panel);
     color: var(--fg);
     border: 1px solid var(--border);
-    border-radius: 4px;
-    font-family: "Segoe UI", "Helvetica Neue", sans-serif;
-    font-size: 11px;
+    border-radius: 3px;
+    font-family: var(--font);
+    font-size: var(--note);
     padding: 6px 8px;
     line-height: 1.4;
   }
@@ -41,7 +32,7 @@
   .legend-swatch-dashed {
     background: none; height: 0; border-top: 3px dashed; width: 16px;
   }
-  .legend-label { color: var(--fg); font-size: 11px; }
+  .legend-label { color: var(--fg); font-size: var(--note); }
 
   /* PI edit-mode markers (Part H): hover "bounce" invites interaction;
      locked PIs must be unlocked (click the lock badge) before they can be
@@ -59,12 +50,12 @@
   .pi-drag-icon .pi-badge {
     position: absolute; width: 11px; height: 11px; border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
-    font-size: 8px; line-height: 1; cursor: pointer;
-    border: 1px solid rgba(0,0,0,0.4); box-shadow: 0 0 2px rgba(0,0,0,0.6);
+    cursor: pointer; border: 1px solid var(--border);
   }
-  .pi-drag-icon .pi-lock-badge    { right: -2px; bottom: -2px; background: var(--muted); color: #fff; }
-  .pi-drag-icon .pi-lock-badge.unlocked { background: var(--ok); }
-  .pi-drag-icon .pi-restore-badge { right: -2px; top: -2px; background: var(--link); color: #fff; }
+  .pi-drag-icon .pi-lock-badge    { right: -2px; bottom: -2px; background: var(--panel); color: var(--fg); }
+  .pi-drag-icon .pi-lock-badge.unlocked { background: var(--fill); color: var(--on-fill); }
+  .pi-drag-icon .pi-restore-badge { right: -2px; top: -2px; background: var(--fill); color: var(--on-fill); }
+  .pi-drag-icon .pi-badge svg { width: 8px; height: 8px; display: block; }
 
   /* "Add a PI" handle at every tangent-polygon leg's midpoint (Edit mode):
      small and faint until hovered, so the PIs themselves stay the focus. */
@@ -254,14 +245,16 @@ function showTracks(tracks, fit) {
   if (fit === undefined) fit = true;
   trackLayers.forEach(function(l) { map.removeLayer(l); });
   trackLayers = [];
+  _highlightedTrack = -1;
   var all = [];
   tracks.forEach(function(t) {
-    var color   = t.color || MAP_COLORS.trackFallback;
+    var form = _trackForm(t.slot);
     var latlngs = t.nodes.map(function(n) { return [n[0], n[1]]; });
     if (!latlngs.length) return;
     all = all.concat(latlngs);
-    var pl = L.polyline(latlngs, {color:color, weight:4, opacity:0.9, pane:'tracksPane'});
-    pl._baseColor = color;
+    var pl = L.polyline(latlngs, {color:form.color, weight:form.weight, opacity:0.9,
+                                 dashArray:form.dash || null, pane:'tracksPane'});
+    pl._slot = t.slot;
     pl.addTo(map);
     trackLayers.push(pl);
   });
@@ -269,10 +262,16 @@ function showTracks(tracks, fit) {
     try { map.fitBounds(L.latLngBounds(all), {padding:[20,20], maxZoom:14}); } catch(e){}
 }
 
+function _trackForm(slot) {
+  if (!TRACK_FORMS.length) return {color: MAP_COLORS.trackFallback, weight: 4, dash: ''};
+  return TRACK_FORMS[(slot || 0) % TRACK_FORMS.length];
+}
+
 function highlightTrack(idx) {
+  _highlightedTrack = idx;
   trackLayers.forEach(function(l, i) {
-    var base = l._baseColor || MAP_COLORS.trackFallback;
-    if (idx < 0)       l.setStyle({color:base,    weight:4, opacity:0.9});
+    var form = _trackForm(l._slot), base = form.color;
+    if (idx < 0)       l.setStyle({color:base, weight:form.weight, opacity:0.9});
     else if (i===idx) { l.setStyle({color:MAP_COLORS.trackHighlight, weight:7, opacity:1.0}); l.bringToFront(); }
     else               l.setStyle({color:base,    weight:2, opacity:0.25});
   });
@@ -364,23 +363,41 @@ function showAlignment(alns, style) {
  * Each element drawn as a separate coloured polyline with a sticky HTML
  * tooltip listing its parameters.
  */
-/* Line / Spiral / Arc identity, pushed from gui/palette.py via
-   setElementColors() before the first draw (MapWidget._on_map_ready). */
-var ELEMENT_COLOR = {};
-function setElementColors(colors) {
-  if (colors) { ELEMENT_COLOR = colors; }
+/* Colours and forms of everything drawn on the tiles. They are decided in
+   gui/palette.py and pushed by MapWidget._push_draw_colours() before the first
+   draw, then again after a switch of the theme, the accent or the base map. */
+var ELEMENT_FORMS = {};    // type → {color, weight}
+var MAP_COLORS    = {};
+var TRACK_FORMS   = [];    // slot → {color, weight, dash}
+var LEVEL_FORMS   = {};    // algo_id → {color, weight, dash}
+var _highlightedTrack = -1;
+
+function setDrawColors(elements, colors, tracks, levels) {
+  ELEMENT_FORMS = elements; MAP_COLORS = colors;
+  TRACK_FORMS = tracks; LEVEL_FORMS = levels;
+  _recolour();
 }
 
-/* Every other colour the page draws with, also owned by gui/palette.py and
-   pushed by MapWidget._push_page_theme() before the first draw. */
-var MAP_COLORS = {};
-function setMapColors(colors) {
-  if (!colors) { return; }
-  for (var key in colors) {
-    if (Object.prototype.hasOwnProperty.call(colors, key)) {
-      MAP_COLORS[key] = colors[key];
-    }
-  }
+/* Give what is already on the map its new colours without drawing it again. */
+function _recolour() {
+  trackLayers.forEach(function(l) { l.setStyle({dashArray: _trackForm(l._slot).dash || null}); });
+  highlightTrack(_highlightedTrack);
+  alignEntries.forEach(function(e) {
+    if (e.seg.color) return;                    // coloured by deviation
+    var form = ELEMENT_FORMS[e.seg.type];
+    if (!form || e.col === form.color) return;
+    e.col = form.color;
+    e.main.setStyle({color: e.col});
+    if (e.glow) e.glow.setStyle({color: e.col});
+  });
+  Object.keys(candIndex).forEach(function(algo) {
+    var form = LEVEL_FORMS[algo];
+    if (form) candIndex[algo][1].setStyle({color: form.color});
+  });
+  if (_lastPIPayload && _ghostDragging === null) showPIOverlay(_lastPIPayload);
+  stationLayers.forEach(function(l) {
+    l.setStyle({color: MAP_COLORS.stationBorder, fillColor: MAP_COLORS.stationFill});
+  });
 }
 
 /* Apply a {name: cssColor} map onto the :root custom properties above. */
@@ -521,7 +538,7 @@ function _emphasize(entry, on, weight) {
     glow.setStyle({opacity: selected ? 0.6 : 0.5});
     if (selected) { try { glow.bringToFront(); } catch(e){} }
   } else {
-    entry.main.setStyle({weight: 4, opacity: 0.95});
+    entry.main.setStyle({weight: entry.weight, opacity: 0.95});
     /* Remove (don't just hide) the glow: an invisible glow polyline still
        sits in the canvas draw list, and hovering across hundreds of
        elements used to accumulate them for the rest of the session. */
@@ -550,13 +567,14 @@ function _addSegmentLayer(seg) {
   /* seg.color (Req 9b: deviation heatmap mode) overrides the type-based
      colour when Python sends one — hover/click/highlight are unaffected,
      they all key off entry.eid, never colour. */
-  var col = seg.color || ELEMENT_COLOR[seg.type] || MAP_COLORS.elementFallback;
+  var form = ELEMENT_FORMS[seg.type] || {color: MAP_COLORS.elementFallback, weight: 4};
+  var col = seg.color || form.color;
   /* Coloured main element (canvas-rendered: far cheaper for many paths) */
   var pl = L.polyline(pts, {
-    color: col, weight: 4, opacity: 0.95,
+    color: col, weight: form.weight, opacity: 0.95,
     pane: 'alignmentPane', renderer: _alnRenderer
   }).addTo(map);
-  var entry = {main: pl, glow: null, pts: pts, col: col, selected: false,
+  var entry = {main: pl, glow: null, pts: pts, col: col, weight: form.weight, selected: false,
                seg: seg, eid: (seg.params || {}).element_id || null};
   pl.bindTooltip(function(){ return _fmtTooltip(entry.seg); },
                  {sticky: true, direction: 'top', className: 'aln-tip'});
@@ -809,6 +827,12 @@ var _ghostDragging = null;
    plain non-edit-mode look), a lock/unlock badge (click to toggle — this is
    what actually gates dragging), and — only while unlocked — a restore
    badge that snaps the PI back to the fitted-alignment baseline. */
+var _BADGE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+                 'stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">';
+var _LOCK_SVG    = _BADGE_SVG + '<path d="M5 11h14v10H5z"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+var _UNLOCK_SVG  = _BADGE_SVG + '<path d="M5 11h14v10H5z"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>';
+var _RESTORE_SVG = _BADGE_SVG + '<path d="M5 9h9a5.5 5.5 0 0 1 0 11H8"/><path d="M9 4L4 9l5 5"/></svg>';
+
 function _piDragIcon(omitted, locked) {
   var border = omitted ? MAP_COLORS.piOmitted : MAP_COLORS.piBorder;
   var fill   = omitted ? 'transparent' : MAP_COLORS.piFill;
@@ -816,9 +840,9 @@ function _piDragIcon(omitted, locked) {
              ';background:' + fill + ';cursor:' + (locked ? 'default' : 'grab') + ';"></div>' +
              '<div class="pi-badge pi-lock-badge' + (locked ? '' : ' unlocked') +
              '" title="' + (locked ? 'Locked — click to unlock' : 'Unlocked — click to lock') +
-             '">' + (locked ? '🔒' : '🔓') + '</div>';
+             '">' + (locked ? _LOCK_SVG : _UNLOCK_SVG) + '</div>';
   if (!locked) {
-    html += '<div class="pi-badge pi-restore-badge" title="Restore to fitted position">↺</div>';
+    html += '<div class="pi-badge pi-restore-badge" title="Restore to fitted position">' + _RESTORE_SVG + '</div>';
   }
   return L.divIcon({ className: 'pi-drag-icon', html: html,
                      iconSize: [22, 22], iconAnchor: [11, 11] });
@@ -1150,7 +1174,7 @@ function showStations(stations) {
       fillColor: MAP_COLORS.stationFill, fillOpacity: 0.95, pane: 'stationPane',
       renderer: _stationRenderer,
     }).addTo(map);
-    mk.bindTooltip("🚉 " + (s.name || "?") +
+    mk.bindTooltip((s.name || "?") +
                    " · km " + Number(s.km || 0).toFixed(3),
                    {direction: 'top', permanent: false, className: 'aln-tip'});
     stationLayers.push(mk);
@@ -1190,8 +1214,8 @@ function setTrackCursor(lat, lon) {
   if (_trackCursor === null) {
     _trackCursor = L.circleMarker([lat, lon], {
       radius: 7, weight: 3, interactive: false,
-      color: MAP_COLORS.profileCursor || '#2f6fb5',
-      fillColor: MAP_COLORS.profileCursorFill || '#ffffff', fillOpacity: 1.0,
+      color: MAP_COLORS.profileCursor,
+      fillColor: MAP_COLORS.profileCursorFill, fillOpacity: 1.0,
       pane: 'cursorPane', renderer: _cursorRenderer
     }).addTo(map);
   } else {
@@ -1294,7 +1318,7 @@ function emphasizeCandidate(algoId) {
     var pair = candIndex[k];
     if (!pair) return;
     pair[0].setStyle({opacity: 0.15});
-    pair[1].setStyle({weight: 4, opacity: algoId ? 0.35 : 0.9});
+    pair[1].setStyle({weight: (LEVEL_FORMS[k] || {weight: 4}).weight, opacity: algoId ? 0.35 : 0.9});
   });
   if (algoId && candIndex[algoId]) {
     var sel = candIndex[algoId];
@@ -1326,14 +1350,17 @@ function showCandidates(candidates) {
   candidates.forEach(function(c) {
     var latlngs = c.nodes.map(function(n){ return [n[0], n[1]]; });
     if (latlngs.length < 2) return;
+    var form = LEVEL_FORMS[c.algo] ||
+               {color: c.color || MAP_COLORS.elementFallback, weight: 4, dash: ''};
     /* Glow */
     var glow = L.polyline(latlngs, {color:MAP_COLORS.glow, weight:10, opacity:0.15,
                           pane:'candidatesPane'}).addTo(map);
     candidateLayers.push(glow);
     /* Main line */
     var pl = L.polyline(latlngs, {
-      color:   c.color || MAP_COLORS.elementFallback,
-      weight:  4,
+      color:   form.color,
+      weight:  form.weight,
+      dashArray: form.dash || null,
       opacity: 0.9,
       pane:    'candidatesPane'
     }).addTo(map);

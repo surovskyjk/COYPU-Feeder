@@ -17,7 +17,9 @@ from PySide6.QtGui import QPixmap
 
 import app_meta as meta
 import basemap_key
+from . import icons
 from .branding import make_splash_pixmap
+from .theme import THEME_CHOICES, theme_choice, theme_prefs
 
 
 # ---------------------------------------------------------------------------
@@ -50,13 +52,16 @@ class AboutDialog(QDialog):
 
         # Buttons: README, Releases, Close
         row = QHBoxLayout()
-        readme_btn = QPushButton("📖 Open README")
+        readme_btn = QPushButton("Open README")
+        readme_btn.setIcon(icons.makeIcon("guide"))
         readme_btn.clicked.connect(self._open_readme)
         row.addWidget(readme_btn)
-        rel_btn = QPushButton("⬇ Releases")
+        rel_btn = QPushButton("Releases")
+        rel_btn.setIcon(icons.makeIcon("download"))
         rel_btn.clicked.connect(lambda: webbrowser.open(meta.RELEASES_URL))
         row.addWidget(rel_btn)
-        repo_btn = QPushButton("🐙 GitHub")
+        repo_btn = QPushButton("GitHub")
+        repo_btn.setIcon(icons.makeIcon("externalLink"))
         repo_btn.clicked.connect(lambda: webbrowser.open(meta.REPO_URL))
         row.addWidget(repo_btn)
         row.addStretch()
@@ -67,7 +72,7 @@ class AboutDialog(QDialog):
 
     def _about_tab(self) -> QWidget:
         from gui.theme import current_tokens
-        muted = current_tokens()["disabledText"]
+        muted = current_tokens()["inkSoft"]
         w = QTextBrowser()
         w.setOpenExternalLinks(True)
         w.setHtml(
@@ -199,10 +204,9 @@ class SettingsDialog(QDialog):
         form = QFormLayout(appearance)
 
         self._theme = QComboBox()
-        self._theme.addItem("Automatic (follow system)", "auto")
-        self._theme.addItem("Dark", "dark")
-        self._theme.addItem("Light", "light")
-        i = self._theme.findData(cur.get("theme_mode", "auto"))
+        for label, choice in THEME_CHOICES:
+            self._theme.addItem(label, choice)
+        i = self._theme.findData(theme_choice(cur))
         self._theme.setCurrentIndex(max(0, i))
         form.addRow("Theme:", self._theme)
 
@@ -284,7 +288,7 @@ class SettingsDialog(QDialog):
 
     def values(self) -> dict:
         out = {
-            "theme_mode": self._theme.currentData(),
+            **theme_prefs(self._theme.currentData()),
             "font_pt":    self._font.value(),
             "show_log":   self._show_log.isChecked(),
             "confirm_start_over": self._confirm_start_over.isChecked(),

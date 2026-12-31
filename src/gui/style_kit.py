@@ -1,67 +1,50 @@
 """
 Shared QSS builders for the few widgets the application stylesheet can't reach.
 
-COYPU styles nearly everything centrally in ``theme_manager.buildStyleSheet``.
-What is left over here are Feeder-specific emphases that live inside the step
-panels — the confirm button that ends a step, muted captions, metric panels.
-Building them from tokens in one place keeps them out of the individual panels
-and guarantees they all restyle together on a theme switch.
-
-Note the confirm button: COYPU has no saturated filled accent button anywhere,
-so a positive/confirm action is expressed the way COYPU marks a positive state —
-an ``accentDone`` tint with a matching border, not a solid green fill.
+Nearly everything is styled centrally in ``theme_manager.buildStyleSheet``: the
+one main action of a step carries ``primary``, a small button ``compact``, a
+heading ``role="title"`` and a caption ``role="note"``. What is left over here
+are the emphases whose colour changes as results arrive. Building them from
+tokens in one place guarantees they all restyle together on a theme switch.
 """
 
 from __future__ import annotations
 
 
-def confirm_button(t: dict) -> str:
-    """The primary 'this finishes the step' action (Accept, Start Export)."""
-    return (
-        "QPushButton {"
-        f" background:{t['accentDoneBackground']};"
-        f" color:{t['accentDone']};"
-        f" border:1px solid {t['accentDone']};"
-        " border-radius:3px; font-weight:600; padding:6px 12px; }"
-        "QPushButton:hover {"
-        f" background:{t['accentDone']}; color:{t['highlightText']}; }}"
-        "QPushButton:disabled {"
-        f" background:{t['alternateBase']}; color:{t['disabledText']};"
-        f" border-color:{t['border']}; }}"
-    )
+def compact(button):
+    """A small button inside a table or a tool row."""
+    button.setProperty("compact", True)
+    return button
 
 
-def secondary_button(t: dict) -> str:
-    """A flat, outlined action — COYPU's default button weight."""
-    return (
-        "QPushButton {"
-        f" background:{t['button']}; color:{t['text']};"
-        f" border:1px solid {t['border']};"
-        " border-radius:3px; padding:5px; }"
-        "QPushButton:hover {"
-        f" background:{t['alternateBase']}; }}"
-        "QPushButton:disabled {"
-        f" background:{t['alternateBase']}; color:{t['disabledText']}; }}"
-    )
+def shrinkable(combo):
+    """Let a combo box with long entries be narrower than its longest one, so
+    it does not push the panel over its edge. The open list shows it whole."""
+    from PySide6.QtWidgets import QComboBox
+    combo.setSizeAdjustPolicy(
+        QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+    combo.setMinimumContentsLength(14)
+    return combo
+
+
+ICON_PROPERTY = "iconName"
+
+
+def set_icon(button, name: str):
+    """Put a line icon on *button* and remember it for the next theme switch."""
+    from gui import icons
+    button.setProperty(ICON_PROPERTY, name)
+    button.setIcon(icons.makeIcon(name))
+    return button
 
 
 def panel_frame(t: dict) -> str:
     """A grouped read-out panel (metrics block)."""
     return (
         "QFrame {"
-        f" background:{t['alternateBase']};"
-        f" border:1px solid {t['border']}; border-radius:3px; }}"
-    )
-
-
-def progress_bar(t: dict) -> str:
-    return (
-        "QProgressBar {"
-        f" background:{t['alternateBase']}; color:{t['text']};"
-        f" border:1px solid {t['border']};"
-        " border-radius:3px; text-align:center; font-size:9px; }"
-        "QProgressBar::chunk {"
-        f" background:{t['highlight']}; border-radius:3px; }}"
+        f" background:{t['sunken']};"
+        f" border:1px solid {t['line']};"
+        f" border-radius:{t['radius']['panel']}px; }}"
     )
 
 
@@ -69,51 +52,41 @@ def progress_bar(t: dict) -> str:
 # Label colours
 # ---------------------------------------------------------------------------
 
-def muted_label(t: dict, size: int = 10) -> str:
-    """Small caption text (COYPU uses palette(mid) for these)."""
-    return f"color:{t['disabledText']}; font-size:{size}px;"
+def _label(t: dict, colour: str, size: str) -> str:
+    return f"color:{t[colour]}; font-size:{t['size'][size]}px;"
 
 
-def value_label(t: dict, size: int = 10) -> str:
+def muted_label(t: dict, size: str = "note") -> str:
+    """Small caption text. *size* is a name from the manual."""
+    return _label(t, "inkSoft", size)
+
+
+def value_label(t: dict, size: str = "note") -> str:
     """A read-out value: normal text colour."""
-    return f"color:{t['text']}; font-size:{size}px;"
+    return _label(t, "ink", size)
 
 
-def ok_label(t: dict, size: int = 10) -> str:
-    return f"color:{t['accentDone']}; font-size:{size}px;"
-
-
-def warn_label(t: dict, size: int = 10) -> str:
-    from gui.palette import WARNING
-    return f"color:{WARNING}; font-size:{size}px;"
-
-
-def error_label(t: dict, size: int = 10) -> str:
-    return f"color:{t['error']}; font-size:{size}px;"
-
-
-def title_label(t: dict, size: int = 12) -> str:
-    """A step panel's heading."""
-    return f"color:{t['highlight']}; font-size:{size}px; font-weight:600;"
+def ok_label(t: dict, size: str = "note") -> str:
+    return _label(t, "ok", size)
 
 
 # ---------------------------------------------------------------------------
 # Fonts
 # ---------------------------------------------------------------------------
 
-def bold_font(widget, delta: int = 0):
-    """Bold *widget*, optionally *delta* points larger than the app font.
+# From this step up the text is the heading of a panel.
+TITLE_DELTA = 3
 
-    COYPU never sets a font family, and the Feeder exposes a base font size
-    as a preference, so sizes are derived from the application font rather
-    than pinned to an absolute point size and a hardcoded family.
-    """
-    from PySide6.QtWidgets import QApplication
-    app = QApplication.instance()
-    f = app.font() if app is not None else widget.font()
+
+def bold_font(widget, delta: int = 0):
+    """Bold *widget*. A label at least TITLE_DELTA larger than its text gets
+    the title size of the manual, which has no sizes in between."""
+    from PySide6.QtWidgets import QLabel
+    if delta >= TITLE_DELTA and isinstance(widget, QLabel):
+        widget.setProperty("role", "title")
+        return widget
+    f = widget.font()
     f.setBold(True)
-    if delta:
-        f.setPointSize(max(6, f.pointSize() + delta))
     widget.setFont(f)
     return widget
 
@@ -127,12 +100,13 @@ def bold_font(widget, delta: int = 0):
 # would grow the registry on every update. They carry their meaning in a
 # Qt dynamic property instead, so applyTheme can re-derive the colour.
 ROLE_TOKEN = {
-    "value":     "text",
-    "muted":     "disabledText",
-    "ok":        "accentDone",
+    "value":     "ink",
+    "muted":     "inkSoft",
+    "ok":        "ok",
+    "warn":      "warning",
     "error":     "error",
-    "title":     "highlight",
-    "separator": "border",
+    "title":     "ink",
+    "separator": "line",
 }
 
 ROLE_PROPERTY = "colorRole"
@@ -140,10 +114,7 @@ ROLE_PROPERTY = "colorRole"
 
 def role_style(role: str, t: dict) -> str:
     """The stylesheet for a semantic role under the given tokens."""
-    if role == "warn":
-        from gui.palette import WARNING
-        return f"color:{WARNING};"
-    return f"color:{t[ROLE_TOKEN.get(role, 'text')]};"
+    return f"color:{t[ROLE_TOKEN.get(role, 'ink')]};"
 
 
 def set_role(widget, role: str, extra: str = ""):
@@ -216,6 +187,11 @@ class ThemedPanel:
             # own registries, which this walk would otherwise never reach.
             if isinstance(child, ThemedPanel):
                 child._apply_registries(t)
+
+            # A cached QIcon is a pixmap in the old ink.
+            icon_name = child.property(ICON_PROPERTY)
+            if icon_name:
+                set_icon(child, icon_name)
 
             # Role-tagged widgets restyle from their property, so labels that
             # are recoloured as results arrive stay correct too.

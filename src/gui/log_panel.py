@@ -21,18 +21,17 @@ from PySide6.QtWidgets import (
 from PySide6.QtGui import QFontDatabase
 
 from gui.theme import current_tokens
-from gui.palette import WARNING
 
 
 def _level_color(level: str, tokens: dict) -> str:
     """Map a severity level onto the active token set."""
     return {
-        "info":  tokens["text"],
-        "step":  tokens["highlight"],
-        "ok":    tokens["accentDone"],
-        "warn":  WARNING,
+        "info":  tokens["ink"],
+        "step":  tokens["accent"],
+        "ok":    tokens["ok"],
+        "warn":  tokens["warning"],
         "error": tokens["error"],
-    }.get(level, tokens["text"])
+    }.get(level, tokens["ink"])
 
 
 class LogPanel(QWidget):
@@ -53,8 +52,7 @@ class LogPanel(QWidget):
         header.addWidget(self._title)
         header.addStretch()
         clear = QPushButton("Clear")
-        clear.setFixedWidth(52)
-        clear.setStyleSheet("font-size: 9px; padding: 1px 4px;")
+        clear.setProperty("compact", True)
         clear.clicked.connect(self.clear)
         header.addWidget(clear)
         v.addLayout(header)
@@ -75,10 +73,10 @@ class LogPanel(QWidget):
         """Restyle in place after a theme switch (COYPU's dock convention)."""
         self._tokens = tokens or current_tokens()
         t = self._tokens
-        self._title.setStyleSheet(f"color:{t['text']}; font-weight:600;")
+        self._title.setStyleSheet(f"color:{t['ink']}; font-weight:600;")
         self._view.setStyleSheet(
-            f"QPlainTextEdit {{ background:{t['base']}; color:{t['text']};"
-            f" font-size:10px; border:1px solid {t['border']};"
+            f"QPlainTextEdit {{ background:{t['surface']}; color:{t['ink']};"
+            f" font-size:{t['size']['note']}px; border:1px solid {t['line']};"
             " border-radius:3px; }"
         )
         self._render_all()
@@ -101,7 +99,7 @@ class LogPanel(QWidget):
         t = self._tokens or current_tokens()
         safe = (message.replace("&", "&amp;")
                        .replace("<", "&lt;").replace(">", "&gt;"))
-        return (f'<span style="color:{t["disabledText"]};">{ts}</span>&nbsp;'
+        return (f'<span style="color:{t["inkSoft"]};">{ts}</span>&nbsp;'
                 f'<span style="color:{_level_color(level, t)};">{safe}</span>')
 
     def _render_all(self):
