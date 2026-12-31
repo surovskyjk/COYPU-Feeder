@@ -14,7 +14,7 @@ kolikrát chcete.
 ## Výstupní souřadnicový systém
 
 Aplikace počítá celou osu v metrech v zóně UTM, kterou vybere automaticky podle polohy koleje
-(*pracovní systém*). V rámečku **Output Coordinate System** (Výstupní souřadnicový systém)
+(*pracovní systém*). V rámečku **Coordinate system** (Výstupní souřadnicový systém)
 zvolíte systém, ve kterém se soubor zapíše; všechny souřadnice se při zápisu transformují.
 
 | Ovládací prvek | Výchozí hodnota | Význam |
@@ -53,22 +53,22 @@ Pro česká data pracuje COYPU se systémem **S-JTSK / Krovak East North (EPSG:5
 2. Pro S-JTSK s kladnými souřadnicemi zaškrtněte **Force all coordinates positive**.
 3. Klikněte na **Browse…** (Procházet). V dialogu **Save LandXML file** (Uložit soubor LandXML)
    zvolte složku a název souboru a klikněte na **Save** (Uložit). Cesta se objeví v poli vedle
-   tlačítka (jeho zástupný text zní *Choose output file…* — Zvolte výstupní soubor).
-4. Volitelně si soubor před zápisem prohlédněte tlačítkem **👁 Preview LandXML** (Náhled LandXML;
+   tlačítka (jeho zástupný text zní *Name of the .xml file* — Zvolte výstupní soubor).
+4. Volitelně si soubor před zápisem prohlédněte tlačítkem **Preview…** (Náhled LandXML;
    viz níže).
-5. Klikněte na **▶ Start Export** (Spustit export). Ukazatel průběhu a řádek pod ním ukazují fázi:
+5. Klikněte na **Export** (Spustit export). Ukazatel průběhu a řádek pod ním ukazují fázi:
    - *Reconstructing geometry (1/1): …* (Rekonstrukce geometrie)
-   - *Using confirmed vertical profile (1/1): …* (Použití potvrzené nivelety) — nebo, pokud nebyl
+   - *Using confirmed vertical alignment (1/1): …* (Použití potvrzené nivelety) — nebo, pokud nebyl
      v kroku 8 odečten terén, *Querying DEM elevation (1/1): …* (Dotaz na výšky z DMR) spolu
      s *Chainage: … / … m* (Staničení)
    - *Reprojecting to EPSG:…* (Transformace do EPSG:…)
    - *Building LandXML…* (Sestavení LandXML)
    - *Writing file…* (Zápis souboru)
    - *Wrote N station(s) to ….csv* (Zapsáno N stanic do ….csv; jen pokud existují stanice)
-6. Počkejte na **Export complete!** (Export dokončen). Stavový řádek výsledek zopakuje s kódem EPSG
+6. Počkejte na **Export finished.** (Export dokončen). Stavový řádek výsledek zopakuje s kódem EPSG
    a cestou k souboru.
 
-Během exportu jsou tlačítka **▶ Start Export** a **← Back to Refine** neaktivní. Pokud se něco
+Během exportu jsou tlačítka **Export** a **Back** neaktivní. Pokud se něco
 nepovede, dialog **Export failed** (Export se nezdařil) uvede důvod (viz
 [Řešení potíží](12-troubleshooting.md)).
 
@@ -86,7 +86,7 @@ osu.
 **Niveleta.** Export zapíše niveletu z kroku 8 tak, jak je — lomy nivelety (PVI) a, jsou-li
 zapnuty, parabolické zakružovací oblouky (`<ParaCurve>`). Terén se znovu nedotazuje. Jen když
 v kroku 8 nebyl odečten žádný terén, odečte jej export sám: podél původní koleje z OSM (nikoli
-proložené osy), s hodnotami **Elevation sample interval:**, **Vertical curve length:**
+proložené osy), s hodnotami **Sample interval:**, **Vertical curve length:**
 a **Elevation source:** z kroku 3 a jednodušším proložením bez omezení sklonu. Na dlouhé trati to
 trvá několik minut. Odečtěte a potvrďte proto niveletu raději v kroku 8 — viz
 [kapitola 8](08-vertical-profile.md).
@@ -102,7 +102,7 @@ také uvedení zdroje ČÚZK.
 
 ## Náhled LandXML
 
-**👁 Preview LandXML** sestaví soubor v paměti, ve zvoleném výstupním systému, a zobrazí jej v okně
+**Preview…** sestaví soubor v paměti, ve zvoleném výstupním systému, a zobrazí jej v okně
 jen pro čtení s titulkem **LandXML preview — EPSG:…** (Náhled LandXML). Na disk se nic nezapíše.
 
 ![Okno náhledu LandXML: popis projektu, jednotky, souřadnicový systém EPSG:5514 a první prvky Line, Spiral a Curve](../img/09-landxml-preview.png)
@@ -121,18 +121,18 @@ mapy); po najetí myší na prvek se zobrazí jeho parametry. Objeví se dvě tl
 
 | Tlačítko | Co dělá |
 |---|---|
-| **📍 Zoom to exported line** (Přiblížit na exportovanou osu) | přiblíží mapu na exportovanou osu |
-| **🔄 Export Another Railway** (Exportovat další trať) | vymaže aktuální projekt a vrátí se na krok 1 |
+| **Show exported line** (Přiblížit na exportovanou osu) | přiblíží mapu na exportovanou osu |
+| **Export another railway** (Exportovat další trať) | vymaže aktuální projekt a vrátí se na krok 1 |
 
-> **Před novým začátkem projekt uložte.** **🔄 Export Another Railway** okamžitě vymaže koleje,
+> **Před novým začátkem projekt uložte.** **Export another railway** okamžitě vymaže koleje,
 > osu, stanice i niveletu a nezeptá se, zda chcete projekt uložit. Chcete-li jej zachovat, nejprve
-> jej uložte příkazem **File ▸ Save project** (Soubor ▸ Uložit projekt, Ctrl+S).
+> jej uložte příkazem **Project ▸ Save** (Soubor ▸ Uložit projekt, Ctrl+S).
 
 Poznámka nad tlačítky stále popisuje vrstvy jako červenou plnou a azurovou čárkovanou čáru; ve
 verzi 1.3.0 však mapa používá barvy podle legendy.
 
-**← Back to Refine** (Zpět k úpravám) se vrátí o jeden krok, na **Step 8 — Vertical Profile**.
-Chcete-li upravit osu, klikněte v bočním panelu na **5 Refine & Consolidate**. Po úpravě se krok 9
+**Back** (Zpět k úpravám) se vrátí o jeden krok, na **Vertical alignment**.
+Chcete-li upravit osu, klikněte v bočním panelu na **Edit alignment**. Po úpravě se krok 9
 při dalším otevření obnoví z nové geometrie; soubory aktualizujete opětovným exportem.
 
 Nastavení exportu (výstupní systém, název souboru) se do souboru projektu neukládají — po

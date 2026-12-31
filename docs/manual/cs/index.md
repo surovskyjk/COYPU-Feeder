@@ -30,7 +30,7 @@ Soubor LandXML obsahuje směrové vedení, niveletu a blok převýšení s nulov
 **Stops ▸ Import CSV** (Zastávky ▸ Import CSV) načte tak, jak je.
 
 > Geometrie železnice odvozená z OpenStreetMap jsou data sbíraná dobrovolníky, nikoli zaměřená
-> osa. Upozorňuje na to i sama aplikace (Help ▸ About ▸ Data & License): před jakýmkoli
+> osa. Upozorňuje na to i sama aplikace (About, Data and licences): před jakýmkoli
 > inženýrským použitím výsledek ověřte.
 
 ## Obsah

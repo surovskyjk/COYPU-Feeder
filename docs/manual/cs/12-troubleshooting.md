@@ -55,22 +55,22 @@ Hlášení z OSM API:
 Kde se hlášení zobrazují:
 
 - **Vyhledávání v kroku 1** — dialog **Search error** (Chyba hledání).
-- **Načítání trati** — dialog **Fetch error** (Chyba načtení): *Could not load relation N.*
+- **Načítání trati** — dialog **Relation … could not be loaded** (Chyba načtení): *Could not load relation N.*
   (Relaci N se nepodařilo načíst.) a za ním důvod.
-- Karta **In View** — stavový řádek pod tlačítkem: *Search failed: …* (Hledání selhalo.)
-- **🔄 Update list** (Czech Railways) — *Update failed: … — keeping the current snapshot (N
+- Karta **In view** — stavový řádek pod tlačítkem: *Search failed: …* (Hledání selhalo.)
+- **Update list** (Czech Railways) — *Update failed: … — keeping the current snapshot (N
   lines).* (Aktualizace selhala — ponechává se dosavadní snímek.) Dosavadní seznam zůstává
   použitelný.
-- **⚡ Auto-detect** (krok 6) — *⚠ Auto-detect failed: …* (Automatické rozpoznání selhalo); po
+- **Auto-detect** (krok 6) — *⚠ Auto-detect failed: …* (Automatické rozpoznání selhalo); po
   najetí myší na hlášení se zobrazí podrobnosti za jednotlivé servery.
-- **🏛 Municipality & population** (krok 6) — *⚠ Municipality lookup failed: …* (Vyhledání obcí
+- **Municipality and population** (krok 6) — *⚠ Municipality lookup failed: …* (Vyhledání obcí
   selhalo.)
 
 ## Vyhledání a načtení trati
 
 | Hlášení | Příčina | Co dělat |
 |---|---|---|
-| *⚠ View too large (… km). Zoom in to ≤ 20 km and try again.* (Výřez je příliš velký. Přibližte na ≤ 20 km a zkuste to znovu.) | hledání na kartě **In View** funguje jen pro výřez mapy nejvýše asi 20 × 20 km | přibližte mapu a znovu klikněte na hledání |
+| *⚠ View too large (… km). Zoom in to ≤ 20 km and try again.* (Výřez je příliš velký. Přibližte na ≤ 20 km a zkuste to znovu.) | hledání na kartě **In view** funguje jen pro výřez mapy nejvýše asi 20 × 20 km | přibližte mapu a znovu klikněte na hledání |
 | **Invalid ID** (Neplatné ID) — *Please enter a numeric OSM relation ID.* (Zadejte číselné ID relace OSM.) | pole ID relace obsahuje něco jiného než číslice | napište jen číslo |
 | **No tracks found** (Nenalezeny žádné koleje) — *The relation was fetched but no continuous track could be extracted.* (Relace byla načtena, ale nepodařilo se z ní získat souvislou kolej.) | relace nemá žádné cesty, nebo její cesty nejsou propojené | zvolte jinou relaci, nebo data opravte v OpenStreetMap |
 | **Parse error** (Chyba zpracování) — *Failed to parse track data: …* (Data kolejí se nepodařilo zpracovat.) | stažená data nelze přečíst | zkuste to znovu; pokud potíž trvá, zkuste jinou relaci |
@@ -109,7 +109,7 @@ rozdělit). Když v režimu **Edit mode** přetáhnete vrchol PI do polohy, kde 
 jeho kroužek zčervená a po uvolnění tlačítka myši se vrchol PI vrátí na poslední platnou polohu.
 Viz [kapitola 6](06-refine-and-consolidate.md).
 
-**Úpravy velmi dlouhé trati jsou pomalé.** Vypněte **View ▸ Live preview while editing**; mapa se
+**Úpravy velmi dlouhé trati jsou pomalé.** Vypněte **View ▸ Live preview**; mapa se
 pak překreslí až po dokončení úpravy, nikoli průběžně.
 
 ## Export
@@ -138,16 +138,16 @@ odečítá sám. Odečtěte a potvrďte raději niveletu v kroku 8.
 |---|---|---|
 | **Open failed** (Otevření selhalo) — *Not a COYPU Feeder project file.* (Nejde o soubor projektu COYPU Feeder.) | soubor není projekt `.coypuf` | otevřete soubor projektu, ne exportovaný LandXML |
 | **Open failed** s jiným textem | soubor je poškozený nebo neúplný | použijte záložní kopii |
-| **Not found** (Nenalezeno) — *File no longer exists: …* (Soubor už neexistuje.) | položka **Recent projects** odkazuje na přesunutý nebo smazaný soubor | otevřete soubor z nového umístění příkazem **File ▸ Open project…** |
-| **Save failed** (Uložení selhalo) | soubor nelze zapsat (složka jen pro čtení, soubor otevřený jinde) | uložte do jiné složky příkazem **File ▸ Save project as…** |
-| **Nothing to save** (Není co uložit) — *Load a railway first.* (Nejprve načtěte trať.) | prázdný projekt | nejprve načtěte trať |
+| **Not found** (Nenalezeno) — *File no longer exists: …* (Soubor už neexistuje.) | položka **Recent** odkazuje na přesunutý nebo smazaný soubor | otevřete soubor z nového umístění příkazem **Project ▸ Open…** |
+| **Save failed** (Uložení selhalo) | soubor nelze zapsat (složka jen pro čtení, soubor otevřený jinde) | uložte do jiné složky příkazem **Project ▸ Save as…** |
+| **Nothing to save** (Není co uložit) — *There is nothing to save yet. Load a line first.* (Nejprve načtěte trať.) | prázdný projekt | nejprve načtěte trať |
 | protokol: *⚠ This project has no alignment elements to display …* (Projekt nemá žádné prvky osy k zobrazení) | projekt nemá model osy | otevřete krok 4 — Candidates a znovu vyberte úroveň |
 | protokol: *⚠ This project was written by a newer build …* (Projekt zapsalo novější sestavení) | soubor pochází z novější verze | aktualizujte COYPU Feeder; uložením ve starší verzi se ztratí data, která nezná |
 
 ## Mapa
 
 - **Podklad mapy zůstává prázdný.** Dlaždicový server zvolené podkladové mapy není dostupný.
-  Zvolte v poli **Map:** jinou podkladovou mapu. Osa a koleje se vykreslí i bez podkladové mapy.
+  Zvolte v poli **Base map** jinou podkladovou mapu. Osa a koleje se vykreslí i bez podkladové mapy.
 - **CARTO Voyager / CARTO Dark Matter jsou šedé.** Vyžadují klíč API CARTO — viz
   [kapitola 10](10-projects-and-settings.md#klíč-k-podkladové-mapě-carto).
 - ***The CARTO key could not be saved securely (credential vault unavailable) — it applies to this
@@ -175,7 +175,7 @@ Ne. COYPU Feeder otevírá jen vlastní projekty `.coypuf`. Pokud chcete osu poz
 si soubor projektu.
 
 **Mohu osu po exportu změnit?**
-Ano. Vraťte se do kroku **5 Refine & Consolidate**, proveďte úpravy a exportujte znovu. Stanice se
+Ano. Vraťte se do kroku **Edit alignment**, proveďte úpravy a exportujte znovu. Stanice se
 k nové geometrii přichytí automaticky; terén v kroku 8 odečtěte znovu.
 
 **Kde jsou moje nastavení a klíč CARTO?**

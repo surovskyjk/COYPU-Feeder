@@ -10,16 +10,16 @@ the alignment again.
 
 ### Saving
 
-1. Choose **File ▸ Save project** (Ctrl+S), or click the save icon in the toolbar.
+1. Choose **Project ▸ Save** (Ctrl+S).
 2. The first time, the dialog **Save COYPU Feeder project** opens. The suggested file name is the
    **Project name:** from Step 3 followed by `.coypuf`.
 3. Choose a folder and click **Save**. If you type a name without the extension, `.coypuf` is
    added.
 
-Later saves go to the same file without asking. **File ▸ Save project as…** (Ctrl+Shift+S) saves
+Later saves go to the same file without asking. **Project ▸ Save as…** (Ctrl+Shift+S) saves
 a copy under a new name; from then on the window works with the new file.
 
-The title bar shows the file name — *Untitled project* before the first save — followed by
+The title bar and the header show the name of the project — *Untitled project* before the first save — followed by
 *— COYPU Feeder*. An asterisk in front of the name (for example `*kolin_ledecko.coypuf`) means
 there are unsaved changes. The log confirms every save with *Project saved: …*.
 
@@ -28,37 +28,36 @@ railway first.*
 
 ### Opening
 
-1. Choose **File ▸ Open project…** (Ctrl+O), or click the folder icon in the toolbar.
+1. Choose **Project ▸ Open…** (Ctrl+O).
 2. In the dialog **Open COYPU Feeder project** select a `.coypuf` file and click **Open**.
 
 The application restores the tracks, the alignment, the stations and the profile, and opens the
 step at which the project was saved (Step 5 if that step is not available, Step 1 if the project
 has no alignment). The log summarises
-what was loaded: *Project opened: … — N track(s), N elements, N PIs, N station(s).*
+what was loaded: *Project opened: … — N track(s), N elements, N vertices, N station(s).*
 
-**File ▸ Recent projects** lists the last eight projects you opened or saved; *(none)* when the
-list is empty. If a listed file has been moved or deleted, a dialog **Not found** says *File no
-longer exists: …*.
+**Project ▸ Recent** lists the last eight projects you opened or saved; *(none)* when the
+list is empty. If a listed file has been moved or deleted, a message says that the project was not opened and offers **Open another…**.
 
 ### Unsaved changes
 
-When the project has unsaved changes, **File ▸ New project**, **File ▸ Open project…** and
-closing the window ask first: *This project has unsaved changes. Save before continuing?*
+When the project has unsaved changes, **Project ▸ New**, **Project ▸ Open…** and
+closing the window ask first: *This project has changes that are not saved.*
 
 - **Save** saves the project (asking for a file name if it has none) and continues.
-- **Discard** continues without saving.
+- **Do not save** continues without saving.
 - **Cancel** returns to the project.
 
-> Two commands do **not** ask: opening a file from **File ▸ Recent projects**, and
-> **🔄 Export Another Railway** in Step 9. Save first if you want to keep your changes.
+> Two commands do **not** ask: opening a file from **Project ▸ Recent**, and
+> **Export another railway** in Step 9. Save first if you want to keep your changes.
 
 ### What a project contains
 
 | Stored in the project | Not stored |
 |---|---|
-| the values of Step 3 — Configure | the element list (it is rebuilt from the PI model on opening, exactly as you left it) |
+| the values of Step 3, Settings | the element list (it is rebuilt from this model on opening, exactly as you left it) |
 | the OSM tracks (all nodes) and which of them are selected | the undo/redo history of Step 5 |
-| the editable PI model with all your edits: radii, spiral lengths, omitted PIs, merges, moved and added PIs | the results of the cross-section analysis (Step 7) |
+| the editable model of the vertices (PI) with all your edits: radii, transition lengths, omitted vertices, merges, moved and added vertices | the results of the cross-section analysis (Step 7) |
 | the stations with municipality, population, dwell time, the Os / Sp / Ex flags and manual overrides, and the Sp rule settings | the export settings of Step 9 (output system, file name) |
 | the terrain samples, the smoothing settings and the direct connections of Step 8 (the design profile is recomputed on opening) | the chosen basemap and map position |
 | the step you were in | |
@@ -75,19 +74,20 @@ The file format is described in [File formats](11-file-formats.md#project-file-c
 
 ## Preferences
 
-Choose **Settings ▸ Preferences…**. A dialog titled **Settings** opens. Changes take effect when
-you click **OK**; **Cancel** discards them.
+Choose **Project ▸ Preferences…**. The window **Preferences** opens. Changes take effect when
+you click **Save preferences**; **Cancel** discards them.
 
-![Settings dialog, upper part: Appearance and Map basemap with an empty CARTO API key field](../img/10-preferences-basemap.png)
+![Preferences, upper part](../img/10-preferences-basemap.png)
 
 ### Appearance
 
 | Control | Default | Range | Meaning |
 |---|---|---|---|
-| **Theme:** | **Automatic (follow system)** | or **Dark**, **Light** | colour theme of the window; the same choice is in **Settings ▸ Theme** |
+| **Theme:** | **Automatic (system)** | or **Light**, **Paper**, **Dark**, **High contrast** | colour theme of the window; the same choice, with the accent and the chart colours, is under **Appearance** in the ribbon |
+| **Language:** | **English** | or **Deutsch** | language of the interface, applies from the next start. Exported files are the same in both languages. |
 | **Font size:** | 9 pt | 8–18 pt | font size of the whole user interface |
 
-### Map basemap
+### Base map
 
 | Control | Meaning |
 |---|---|
@@ -102,27 +102,27 @@ CARTO basemaps stay disabled.* or *A key is saved in Windows Credential Manager.
 
 | Control | Default | Meaning |
 |---|---|---|
-| **Show the log panel** | on | the same as **View ▸ Show log panel** |
-| **Confirm before 'Start over'** | on | stored with the other preferences; in version 1.3.0 no command uses it (**🔄 Export Another Railway** starts over without asking) |
+| **Show the log under the map** | off | the same as **View ▸ Log** |
+| **Confirm before 'Start over'** | on | stored with the other preferences; no command uses it yet (**Export another railway** starts over without asking) |
 
-### Engineering defaults (new projects)
+### Default values of new projects
 
-![Settings dialog, lower part: Behaviour and Engineering defaults (new projects) with their default values](../img/10-preferences-defaults.png)
+![Preferences, lower part: Behaviour and Default values of new projects](../img/10-preferences-defaults.png)
 
 These values are the starting point of every new project. The first three pre-fill the fields
-of Step 3 — Configure, where you can still change them for one project. The other five have no
+of Step 3, Settings, where you can still change them for one project. The other five have no
 field in Step 3; they are passed straight to the fitting of a new project.
 
 | Control | Default | Range | Meaning |
 |---|---|---|---|
-| **Max deviation (PI tolerance):** | 1.00 m | 0.1–10 m | Douglas-Peucker tolerance used to extract the tangent polygon |
+| **Largest deviation of the vertices:** | 1.00 m | 0.1–10 m | Douglas-Peucker tolerance used to extract the tangent polygon |
 | **Minimum curve radius:** | 150 m | 50–10 000 m | radius floor for all circular curves |
-| **Spiral length:** | 20 m | 0–200 m | length of each entry and exit transition curve (clothoid) |
-| **Auto-merge tangent gate:** | 60 m | 0–500 m | straights shorter than this between two curves turning the same way are merged into one PI when a project is first fitted |
-| **Min. tangent (initial fit):** | 30 m | 0–500 m | minimum straight length before two curves turning the same way merge during the initial candidate fit |
-| **Min. line length:** | 10 m | 0–200 m | shortest straight (Line) kept as its own element |
-| **Min. arc length:** | 10 m | 0–200 m | shortest circular curve (Arc) kept as its own element |
-| **Min. spiral length:** | 10 m | 0–200 m | shortest transition curve (Spiral) kept as its own element |
+| **Transition length:** | 20 m | 0–200 m | length of each entry and exit transition curve (clothoid) |
+| **Merge over straights up to:** | 60 m | 0–500 m | straights shorter than this between two curves turning the same way are merged into one vertex when a project is first fitted |
+| **Shortest straight (first fit):** | 30 m | 0–500 m | minimum straight length before two curves turning the same way merge during the initial candidate fit |
+| **Shortest straight:** | 10 m | 0–200 m | shortest straight kept as its own element |
+| **Shortest circular curve:** | 10 m | 0–200 m | shortest circular curve kept as its own element |
+| **Shortest transition curve:** | 10 m | 0–200 m | shortest transition curve kept as its own element |
 
 > Step 3 reads these defaults when the application starts. After changing them, restart COYPU
 > Feeder before you start the next project. Existing projects keep the values they were fitted
@@ -131,19 +131,18 @@ field in Step 3; they are passed straight to the fitting of a new project.
 ## The CARTO basemap key
 
 The **CARTO Voyager** and **CARTO Dark Matter** basemaps need an API key. Without one they are
-greyed out in **Map:** and their tooltip says *Needs a CARTO API key — add one in Settings ▸
-Preferences ▸ Map basemap.* All other basemaps work without a key.
+greyed out in **Base map** and their tooltip says *Needs a CARTO API key. Add one in Settings, Preferences, Base map.* All other basemaps work without a key.
 
 To enter a key:
 
-1. Get a key of your own — the note in the dialog links to CARTO's registration page and to the
+1. Get a key of your own — the note in the window links to CARTO's registration page and to the
    author's page.
-2. Choose **Settings ▸ Preferences…**.
+2. Choose **Project ▸ Preferences…**.
 3. Paste the key into **CARTO API key:**.
-4. Click **OK**. The log says *CARTO API key saved.* and the CARTO entries in **Map:** become
+4. Click **Save preferences**. The log says *The CARTO API key was saved.* and the CARTO entries in **Base map** become
    available.
 
-To remove the key, clear the field and click **OK**.
+To remove the key, clear the field and click **Save preferences**.
 
 How the key is kept:
 
@@ -163,9 +162,8 @@ How the key is kept:
 
 ## Other remembered settings
 
-Apart from the dialog, the application remembers the state of the **View** menu items (log panel,
-deviation metrics, map legend, live preview, toolbar), the **Colour: type / Colour: deviation**
-choice, the appearance of the OSM reference line (**Original…**) and the list of recent projects.
+Apart from this window, the application remembers what you switched on in the tab **View** (log, deviations, legend, live preview), the **Alignment colours**
+choice, the appearance of the OSM reference line (**Original track**) and the list of recent projects.
 They are stored together with the preferences under the registry key
 `HKEY_CURRENT_USER\Software\COYPU\COYPU-Feeder` (see [Installation](01-installation.md#where-settings-and-data-are-stored)).
 

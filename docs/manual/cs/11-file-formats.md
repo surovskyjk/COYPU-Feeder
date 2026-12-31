@@ -6,11 +6,11 @@
 
 | Přípona | Co to je | Vytváří | Čte |
 |---|---|---|---|
-| `.coypuf` | projekt COYPU Feeder | COYPU Feeder (**File ▸ Save project**) | COYPU Feeder (**File ▸ Open project…**) |
+| `.coypuf` | projekt COYPU Feeder | COYPU Feeder (**Project ▸ Save**) | COYPU Feeder (**Project ▸ Open…**) |
 | `.xml` | osa ve formátu LandXML 1.2 | COYPU Feeder (krok 9) | COYPU; jakýkoli software, který čte osy LandXML 1.2 |
-| `.csv` | CSV zastávek (stanice) | COYPU Feeder (krok 9 vedle LandXML; krok 6, **💾 Export CSV…**) | COYPU (**Stops ▸ Import CSV**) |
+| `.csv` | CSV zastávek (stanice) | COYPU Feeder (krok 9 vedle LandXML; krok 6, **Export CSV…**) | COYPU (**Stops ▸ Import CSV**) |
 | `.csv` | výsledky příčných řezů | COYPU Feeder (krok 7, **Export CSV…**) | tabulkový procesor nebo vlastní skripty |
-| `cz_railways.json` | seznam českých železničních tratí | přibalen k aplikaci; vaše vlastní kopie po **🔄 Update list** | COYPU Feeder (krok 1) |
+| `cz_railways.json` | seznam českých železničních tratí | přibalen k aplikaci; vaše vlastní kopie po **Update list** | COYPU Feeder (krok 1) |
 | `*.json` ve složce `coypu_osm_cache` | uložené výsledky dotazů do OSM | COYPU Feeder | COYPU Feeder |
 
 COYPU Feeder neimportuje soubory LandXML ani CSV; jediný soubor, který otevírá, je jeho vlastní
@@ -156,9 +156,9 @@ vynechány.
 
 ## Seznam českých tratí (`cz_railways.json`)
 
-Karta **Czech Railways** v kroku 1 čte soubor JSON se členy kolekce OSM *Railways in Czech Republic*
+Karta **Czech lines** v kroku 1 čte soubor JSON se členy kolekce OSM *Railways in Czech Republic*
 (relace 2332889): datum vytvoření, ID relace a jednu položku na trať (ID relace, název, číslo
-trati, síť, provozovatel, odkud, kam). Snímek seznamu je přibalen k aplikaci. **🔄 Update list**
+trati, síť, provozovatel, odkud, kam). Snímek seznamu je přibalen k aplikaci. **Update list**
 zapíše vaši vlastní kopii do `%APPDATA%\COYPU Feeder\cz_railways.json`, která se od té chvíle
 používá místo přibalené.
 

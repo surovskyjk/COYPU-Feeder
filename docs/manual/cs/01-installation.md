@@ -25,7 +25,7 @@
 ## Stažení
 
 1. Otevřete stránku GitHub Releases projektu — v aplikaci ji otevře
-   **Help ▸ Check for updates (Releases)…** (Nápověda ▸ Vyhledat aktualizace).
+   **Project ▸ New versions** (Nápověda ▸ Vyhledat aktualizace).
 2. Stáhněte soubor s názvem `COYPU-Feeder-vX.Y.Z-windows-x64.zip` (například
    `COYPU-Feeder-v1.3.0-windows-x64.zip`).
 3. Rozbalte ZIP do libovolné složky, například `<vaše složka s programy>`. Archiv obsahuje jednu
@@ -39,7 +39,7 @@ Aplikaci bude možné instalovat a aktualizovat také z COYPU Launcheru, až bud
 1. Poklepejte na `Coypu-Feeder.exe` v rozbalené složce `Coypu-Feeder`.
 2. Během načítání mapového jádra se zobrazí úvodní obrazovka se zprávou *Loading map engine &
    geometry libraries…* (Načítání mapového jádra a geometrických knihoven…).
-3. Hlavní okno se otevře na kroku **Step 1 — Find Railway** (Krok 1 — Vyhledání trati) s prázdnou
+3. Hlavní okno se otevře na kroku **Find line** (Krok 1 — Vyhledání trati) s prázdnou
    mapou střední Evropy.
 
 ![Hlavní okno hned po prvním spuštění, krok 1 — Find Railway; je zvolena podkladová mapa ČÚZK Ortofoto](../img/01-first-start.png)
@@ -48,9 +48,9 @@ Aplikaci bude možné instalovat a aktualizovat také z COYPU Launcheru, až bud
 (CZ)**; výchozí podkladovou mapou je OpenStreetMap.*
 
 Aplikace nemá žádné parametry příkazové řádky a neotevře soubor předaný na příkazové řádce;
-projekty otevírejte příkazem **File ▸ Open project…** (Soubor ▸ Otevřít projekt…).
+projekty otevírejte příkazem **Project ▸ Open…** (Soubor ▸ Otevřít projekt…).
 
-Verzi aplikace zjistíte v **Help ▸ About COYPU Feeder…** (Nápověda ▸ O aplikaci) — karta
+Verzi aplikace zjistíte v **Project ▸ About…** (Nápověda ▸ O aplikaci) — karta
 **About** ukazuje číslo verze (například `v1.3.0`).
 
 ## Kde se ukládají nastavení a data
@@ -59,7 +59,7 @@ Verzi aplikace zjistíte v **Help ▸ About COYPU Feeder…** (Nápověda ▸ O 
 |---|---|
 | Předvolby (motiv, velikost písma, viditelnost panelů, inženýrské výchozí hodnoty, seznam posledních projektů, režim barev mapy, styl referenční linie OSM) | klíč registru `HKEY_CURRENT_USER\Software\COYPU\COYPU-Feeder` |
 | Klíč k podkladové mapě CARTO (jen pokud jej zadáte) | Správce pověření systému Windows (Windows Credential Manager), položka `COYPU-Feeder` — nikdy v registru ani v souborech projektu |
-| Vaše vlastní aktualizovaná kopie seznamu českých tratí (jen po **🔄 Update list**) | `%APPDATA%\COYPU Feeder\cz_railways.json` |
+| Vaše vlastní aktualizovaná kopie seznamu českých tratí (jen po **Update list**) | `%APPDATA%\COYPU Feeder\cz_railways.json` |
 | Mezipaměť výsledků dotazů do OSM (vyhledávání 1 hodinu, geometrie kolejí 24 hodin) | `%TEMP%\coypu_osm_cache` |
 | Projekty, soubory LandXML a CSV | tam, kam je uložíte |
 
@@ -67,7 +67,7 @@ Verzi aplikace zjistíte v **Help ▸ About COYPU Feeder…** (Nápověda ▸ O 
 
 Aplikace se sama neaktualizuje.
 
-1. Zvolte **Help ▸ Check for updates (Releases)…** — ve webovém prohlížeči se otevře stránka
+1. Zvolte **Project ▸ New versions** — ve webovém prohlížeči se otevře stránka
    Releases.
 2. Pokud je k dispozici novější verze, stáhněte její ZIP.
 3. Zavřete COYPU Feeder.
@@ -80,8 +80,8 @@ ztratí.
 
 ## Odinstalace
 
-1. Pokud jste zadali klíč CARTO a chcete jej odstranit, otevřete **Settings ▸ Preferences…**
-   (Nastavení ▸ Předvolby…), vymažte pole **CARTO API key** (klíč API CARTO) a klikněte na **OK**.
+1. Pokud jste zadali klíč CARTO a chcete jej odstranit, otevřete **Project ▸ Preferences…**
+   (Nastavení ▸ Předvolby…), vymažte pole **CARTO API key** (klíč API CARTO) a klikněte na **Save preferences**.
 2. Zavřete COYPU Feeder a smažte složku `Coypu-Feeder`.
 3. Případně smažte i zbytky uvedené v části
    [Kde se ukládají nastavení a data](#kde-se-ukládají-nastavení-a-data): klíč registru, složku

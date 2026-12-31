@@ -6,11 +6,11 @@
 
 | Extension | What it is | Produced by | Read by |
 |---|---|---|---|
-| `.coypuf` | COYPU Feeder project | COYPU Feeder (**File ▸ Save project**) | COYPU Feeder (**File ▸ Open project…**) |
+| `.coypuf` | COYPU Feeder project | COYPU Feeder (**Project ▸ Save**) | COYPU Feeder (**Project ▸ Open…**) |
 | `.xml` | LandXML 1.2 alignment | COYPU Feeder (Step 9) | COYPU; any software that reads LandXML 1.2 alignments |
-| `.csv` | stops CSV (stations) | COYPU Feeder (Step 9, next to the LandXML; Step 6, **💾 Export CSV…**) | COYPU (**Stops ▸ Import CSV**) |
+| `.csv` | stops CSV (stations) | COYPU Feeder (Step 9, next to the LandXML; Step 6, **Export CSV…**) | COYPU (**Stops ▸ Import CSV**) |
 | `.csv` | cross-section results | COYPU Feeder (Step 7, **Export CSV…**) | a spreadsheet or your own scripts |
-| `cz_railways.json` | list of Czech railway lines | bundled with the application; your own copy after **🔄 Update list** | COYPU Feeder (Step 1) |
+| `cz_railways.json` | list of Czech railway lines | bundled with the application; your own copy after **Update list** | COYPU Feeder (Step 1) |
 | `*.json` in `coypu_osm_cache` | cached OSM query results | COYPU Feeder | COYPU Feeder |
 
 COYPU Feeder does not import LandXML or CSV files; the only file it opens is its own `.coypuf`
@@ -27,12 +27,12 @@ version (`2.1` in COYPU Feeder 1.3.0), `appVersion` the application version that
 | `<Project>` | `name` (the project name), `workEpsg` (EPSG code of the working UTM system), `level` (the chosen candidate level), `step` (the step that was open) |
 | `<Settings>` | the values of Step 3 as attributes |
 | `<Tracks>` | the OSM tracks: one `<Track>` per track with its `name`, the OSM way IDs (`wayIds`) and a `<PntList2D>` of latitude/longitude pairs; the attribute `selected` lists the selected tracks |
-| `<PIModel>` | the editable alignment model: the reference polyline (`<RefPolyline>`), the tangent polygon (`<Vertices>`, `<Idx>`) and one `<PI>` element per Point of Intersection with its radius, spiral length, automatic values, omitted and merge flags |
+| `<PIModel>` | the editable alignment model: the reference polyline (`<RefPolyline>`), the tangent polygon (`<Vertices>`, `<Idx>`) and one `<PI>` element per vertex with its radius, transition length, automatic values, omitted and merge flags |
 | `<Stations>` | one `<Station>` per station: name, position (`lat`, `lon`), `chainage` [m], `dwell` [s], source, OSM ID and kind, municipality, population, the Os / Sp / Ex flags and manual overrides; the attributes `spThreshold` and `spAuto` hold the Sp rule settings |
 | `<VerticalProfile>` | the Step 8 settings as attributes, the terrain samples (`<Samples>`, pairs of chainage [m] and elevation [m]; a point without terrain data is written as `nan`) and the direct connections (`<Connections>`) |
 
 Values shown to the user are written with 6 decimals, internal geometry with 9 decimals so that
-saving and reopening reproduces the alignment exactly. The elements (Lines, Spirals, Arcs), the
+saving and reopening reproduces the alignment exactly. The elements (straights, transition curves, circular curves), the
 chainages and the design profile are not stored; they are recomputed from the model when the file
 is opened.
 
@@ -157,10 +157,10 @@ out.
 
 ## Czech railway list (`cz_railways.json`)
 
-The **Czech Railways** tab of Step 1 reads a JSON file with the members of the OSM collection
+The **Czech lines** tab of Step 1 reads a JSON file with the members of the OSM collection
 *Railways in Czech Republic* (relation 2332889): the date it was generated, the relation ID and
 one entry per line (relation ID, name, reference number, network, operator, from, to). A snapshot
-is bundled with the application. **🔄 Update list** writes your own copy to
+is bundled with the application. **Update list** writes your own copy to
 `%APPDATA%\COYPU Feeder\cz_railways.json`, which is used instead of the bundled one from then on.
 
 ## OSM cache
