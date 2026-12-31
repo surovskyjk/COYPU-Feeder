@@ -7,10 +7,8 @@ v OpenStreetMap (OSM) vytvoří geometrickou osu pro projektování železnic. A
 
 - vyhledá trať v OSM (podle čísla trati v jízdním řádu, názvu, ID relace, výřezu mapy nebo
   z přibaleného seznamu českých železničních tratí),
-- podle koleje z OSM vytvoří směrové vedení se spojitou tečnou (C1) — přímé, přechodnice
-  (klotoidy) a směrové oblouky v pořadí přímá → přechodnice → oblouk → přechodnice → přímá,
-- umožňuje toto vedení interaktivně upravovat (poloměry, délky přechodnic, vrcholy tečnového
-  polygonu — PI),
+- podle koleje z OSM vytvoří směrové vedení bez zlomů: přímé, přechodnice (klotoidy) a směrové oblouky,
+- umožňuje toto vedení interaktivně upravovat (poloměry, délky přechodnic, vrcholy tečnového polygonu),
 - sestaví seznam stanic se zastavovacími vzory COYPU (Os / Sp / Ex),
 - odečte terén podél proložené osy (lidarový model ČÚZK DMR 5G nebo OpenTopoData) a vyhladí jej
   do nivelety s pevně omezeným největším sklonem,
@@ -37,10 +35,10 @@ Soubor LandXML obsahuje směrové vedení, niveletu a blok převýšení s nulov
 
 1. [Instalace](01-installation.md) — požadavky, stažení, první spuštění, nastavení, aktualizace, odinstalace
 2. [Rychlý start](02-quick-start.md) — od české trati k souboru LandXML pro COYPU
-3. [Hlavní okno](03-main-window.md) — boční panel, panel nástrojů, nabídky, mapa, protokol a stavový řádek
+3. [Hlavní okno](03-main-window.md) — pás karet, postup, mapa, pás trati a zprávy
 4. [Vyhledání trati a výběr kolejí](04-find-and-select.md) — kroky 1 a 2
-5. [Konfigurace a varianty osy](05-configure-and-candidates.md) — kroky 3 a 4
-6. [Úpravy a slučování (Refine & Consolidate)](06-refine-and-consolidate.md) — krok 5, úpravy osy
+5. [Hodnoty a varianty osy](05-configure-and-candidates.md) — kroky 3 a 4
+6. [Úpravy osy](06-refine-and-consolidate.md) — krok 5
 7. [Stanice a příčné řezy](07-stations-and-cross-section.md) — kroky 6 a 7
 8. [Niveleta](08-vertical-profile.md) — krok 8
 9. [Export](09-export.md) — krok 9, LandXML a CSV stanic
@@ -48,6 +46,4 @@ Soubor LandXML obsahuje směrové vedení, niveletu a blok převýšení s nulov
 11. [Formáty souborů](11-file-formats.md) — všechny soubory, které aplikace čte a zapisuje
 12. [Řešení potíží](12-troubleshooting.md) — chybová hlášení, problémy se sítí, časté dotazy
 
-Uživatelské rozhraní aplikace je pouze v angličtině. Příručka uvádí každý popisek přesně tak, jak
-jej aplikace zobrazuje, a při prvním výskytu k němu doplňuje český překlad v závorce. Všechny
-snímky obrazovky pocházejí z verze 1.3.0 ve světlém motivu.
+Rozhraní aplikace je v angličtině nebo němčině, viz [Předvolby](10-projects-and-settings.md#předvolby). Příručka uvádí anglické popisky přesně tak, jak je aplikace zobrazuje, a při prvním výskytu k nim doplňuje český překlad v závorce. Obrázky ukazují světlý motiv.

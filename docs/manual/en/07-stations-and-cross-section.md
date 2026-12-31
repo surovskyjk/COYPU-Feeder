@@ -20,8 +20,8 @@ panel on the right holds the buttons and the stopping-pattern rules.
   Overpass server answers, the application falls back to the stops that came with the line in
   Step 1 (only those mapped on the track itself) and says so; run it again later for the full set.
   This fallback is not available after reopening a saved project.
-- **Place on map** — switches on click mode: click the map, type the name in **New station**
-  and click **Save preferences**. The point is snapped to the alignment; a click more than 500 m from the
+- **Place on map** — switches on click mode: click the map, type the name in the window **New station**
+  and confirm it. The point is snapped to the alignment; a click more than 500 m from the
   alignment is refused with a message.
 - **Add row** — type the name, then the **Chainage [km]:**; the stop is placed on the
   alignment at that chainage.

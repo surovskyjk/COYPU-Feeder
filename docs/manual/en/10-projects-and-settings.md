@@ -23,8 +23,8 @@ The title bar and the header show the name of the project — *Untitled project*
 *— COYPU Feeder*. An asterisk in front of the name (for example `*kolin_ledecko.coypuf`) means
 there are unsaved changes. The log confirms every save with *Project saved: …*.
 
-Before a railway has been loaded there is nothing to save; the application then says *Load a
-railway first.*
+Before a railway has been loaded there is nothing to save; the application then says *There is nothing to save yet. Load a
+line first.*
 
 ### Opening
 
@@ -139,7 +139,7 @@ To enter a key:
    author's page.
 2. Choose **Project ▸ Preferences…**.
 3. Paste the key into **CARTO API key:**.
-4. Click **Save preferences**. The log says *The CARTO API key was saved.* and the CARTO entries in **Base map** become
+4. Click **Save preferences**. The log says *CARTO API key saved.* and the CARTO entries in **Base map** become
    available.
 
 To remove the key, clear the field and click **Save preferences**.

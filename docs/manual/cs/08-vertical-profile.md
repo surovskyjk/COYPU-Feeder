@@ -1,16 +1,15 @@
-# 8 Niveleta — Vertical Profile (krok 8)
+# 8 Niveleta: Vertical alignment (krok 8)
 
 [← Obsah](index.md)
 
 V tomto kroku se odečte terén podél proložené osy a vyhladí se do nivelety složené z úseků
 konstantního sklonu s parabolickými zakružovacími oblouky, při pevně omezeném největším sklonu.
 Protože se body odečítají podél *proložené* osy, mají `<Profile>` v LandXML a směrové vedení
-společnou osu staničení. Místo tabulky prvků se pod mapou zobrazí graf podélného profilu.
+společnou osu staničení. Místo pásu trati se pod mapou zobrazí podélný profil.
 
-![Krok 8 — odečtený terén (tenká čára) a niveleta (silná čára) ukázkové trati; myš je nad grafem a odpovídající bod je vyznačen v mapě](../img/08-vertical.png)
+![Krok Vertical alignment: terén (tenká čára) a niveleta (silná čára) trati 092](../img/08-vertical.png)
 
-*Krok 8 s připravenou ukázkovou tratí (terén z ČÚZK DMR 5G). Údaje v horní části grafu patří
-k poloze myši; modrá tečka v mapě označuje totéž staničení.*
+*Trať 092 s terénem z ČÚZK DMR 5G. U km 16,5 niveleta překonává údolí Vltavy, kde terén klesá.*
 
 ## Odečet terénu
 
@@ -44,7 +43,7 @@ Uvnitř rozsahu přímého propojení se terén nahradí přímkou mezi výškam
 se stanou pevnými lomy nivelety, které žádné vyhlazení neodstraní. Použijte je pro tunely
 a viadukty, kde terén neodpovídá výšce koleje.
 
-![Přímé propojení mezi km 2,715 a 2,942 v grafu podélného profilu a v tabulce](../img/08-direct-connection.png)
+![Přímé propojení vyznačené v podélném profilu](../img/08-direct-connection.png)
 
 *Rozsah přidaný tlačítkem **Add range** (Přidat rozsah) je v grafu zvýrazněn a uveden
 v tabulce.*
@@ -82,14 +81,12 @@ Rámeček **Profile** (Profil) ukazuje:
 - **PVIs, samples:** (Lomy nivelety / body odečtu) — počet lomů nivelety a bodů odečtu terénu
   (a bodů bez dat).
 
-Kliknutím na **Confirm profile** (Použít / Potvrdit profil) předáte niveletu exportu.
+Kliknutím na **Confirm profile** (Potvrdit niveletu) předáte niveletu exportu.
 Otevře se krok 9.
 
-Pokud po odečtu změníte směrové vedení, krok upozorní *⚠ The alignment changed after sampling —
-re-sample terrain for an exact profile.* (Osa se po odečtu změnila — pro přesnou niveletu odečtěte
-terén znovu.) Staré body odečtu zůstanou zachovány, dokud znovu nekliknete na **Sample terrain**.
+Pokud po odečtu změníte směrové vedení, zpráva nad mapou oznámí, že výšky jsou neaktuální, a nabídne **Sample again** (Odečíst znovu). Staré body odečtu zůstanou zachovány, dokud znovu nekliknete na **Sample terrain**.
 
-Krok 9 vždy použije aktuální niveletu z tohoto kroku — i tehdy, když jej otevřete z bočního panelu
+Krok 9 vždy použije aktuální niveletu z tohoto kroku — i tehdy, když jej otevřete z postupu
 bez kliknutí na **Confirm profile**. Jen když nebyl terén odečten vůbec, odečte jej export
 sám, a to podél původní koleje z OSM místo proložené osy a jednodušším proložením bez omezení
 sklonu (viz [kapitola 9](09-export.md)).

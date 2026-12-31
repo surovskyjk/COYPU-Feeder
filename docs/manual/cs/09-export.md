@@ -7,14 +7,15 @@ převýšení a — pokud seznam stanic z kroku 6 není prázdný — vedle něj
 formátu COYPU. Nic v tomto kroku osu nemění; můžete se vrátit, upravovat a exportovat znovu,
 kolikrát chcete.
 
-![Krok 9 po úspěšném exportu: výstupní souřadnicový systém S-JTSK, ukazatel průběhu na 100 % a exportovaná osa v mapě](../img/09-export-done.png)
+Pokud se osa od odečtu terénu změnila, zpráva upozorní, že by soubor nesl staré výšky. Nejprve
+odečtěte terén znovu.
 
-*Krok 9 po úspěšném exportu ukázkové trati (podkladová mapa: ČÚZK Ortofoto).*
+![Krok Export po úspěšném exportu v S-JTSK](../img/09-export-done.png)
 
 ## Výstupní souřadnicový systém
 
 Aplikace počítá celou osu v metrech v zóně UTM, kterou vybere automaticky podle polohy koleje
-(*pracovní systém*). V rámečku **Coordinate system** (Výstupní souřadnicový systém)
+(*pracovní systém*). V rámečku **Coordinate system** (Souřadnicový systém)
 zvolíte systém, ve kterém se soubor zapíše; všechny souřadnice se při zápisu transformují.
 
 | Ovládací prvek | Výchozí hodnota | Význam |
@@ -53,10 +54,10 @@ Pro česká data pracuje COYPU se systémem **S-JTSK / Krovak East North (EPSG:5
 2. Pro S-JTSK s kladnými souřadnicemi zaškrtněte **Force all coordinates positive**.
 3. Klikněte na **Browse…** (Procházet). V dialogu **Save LandXML file** (Uložit soubor LandXML)
    zvolte složku a název souboru a klikněte na **Save** (Uložit). Cesta se objeví v poli vedle
-   tlačítka (jeho zástupný text zní *Name of the .xml file* — Zvolte výstupní soubor).
-4. Volitelně si soubor před zápisem prohlédněte tlačítkem **Preview…** (Náhled LandXML;
+   tlačítka (jeho zástupný text zní *Name of the .xml file*, Název souboru .xml).
+4. Volitelně si soubor před zápisem prohlédněte tlačítkem **Preview…** (Náhled;
    viz níže).
-5. Klikněte na **Export** (Spustit export). Ukazatel průběhu a řádek pod ním ukazují fázi:
+5. Klikněte na **Export**. Ukazatel průběhu a řádek pod ním ukazují fázi:
    - *Reconstructing geometry (1/1): …* (Rekonstrukce geometrie)
    - *Using confirmed vertical alignment (1/1): …* (Použití potvrzené nivelety) — nebo, pokud nebyl
      v kroku 8 odečten terén, *Querying DEM elevation (1/1): …* (Dotaz na výšky z DMR) spolu
@@ -69,7 +70,7 @@ Pro česká data pracuje COYPU se systémem **S-JTSK / Krovak East North (EPSG:5
    a cestou k souboru.
 
 Během exportu jsou tlačítka **Export** a **Back** neaktivní. Pokud se něco
-nepovede, dialog **Export failed** (Export se nezdařil) uvede důvod (viz
+nepovede, červená zpráva nad mapou uvede důvod (viz
 [Řešení potíží](12-troubleshooting.md)).
 
 ## Co se zapíše
@@ -107,12 +108,10 @@ jen pro čtení s titulkem **LandXML preview — EPSG:…** (Náhled LandXML). N
 
 ![Okno náhledu LandXML: popis projektu, jednotky, souřadnicový systém EPSG:5514 a první prvky Line, Spiral a Curve](../img/09-landxml-preview.png)
 
-*Část náhledu ukázkové trati v S-JTSK (EPSG:5514), bez kladných souřadnic.*
+*Náhled trati 092 v S-JTSK (EPSG:5514), bez kladných souřadnic.*
 
 Poznámka v horní části okna říká, zda je niveleta `<Profile>` zahrnuta. Pokud niveleta ještě
-neexistuje, zní *No vertical &lt;Profile&gt; yet — confirm one in the Vertical Profile step, or it
-is sampled from the DEM during the export itself.* (Zatím žádná niveleta — potvrďte ji v kroku
-Vertical Profile, jinak se odečte z DMR během samotného exportu.)
+neexistuje, zní *There is no vertical alignment yet. Confirm one in the step Vertical alignment, otherwise it is measured during the export.* (Niveleta zatím není. Potvrďte ji v kroku Vertical alignment, jinak se změří během exportu.)
 
 ## Po exportu
 
@@ -121,18 +120,15 @@ mapy); po najetí myší na prvek se zobrazí jeho parametry. Objeví se dvě tl
 
 | Tlačítko | Co dělá |
 |---|---|
-| **Show exported line** (Přiblížit na exportovanou osu) | přiblíží mapu na exportovanou osu |
+| **Show exported line** (Ukázat exportovanou trať) | přiblíží mapu na exportovanou osu |
 | **Export another railway** (Exportovat další trať) | vymaže aktuální projekt a vrátí se na krok 1 |
 
 > **Před novým začátkem projekt uložte.** **Export another railway** okamžitě vymaže koleje,
 > osu, stanice i niveletu a nezeptá se, zda chcete projekt uložit. Chcete-li jej zachovat, nejprve
-> jej uložte příkazem **Project ▸ Save** (Soubor ▸ Uložit projekt, Ctrl+S).
+> jej uložte příkazem **Project ▸ Save** (Projekt ▸ Uložit, Ctrl+S).
 
-Poznámka nad tlačítky stále popisuje vrstvy jako červenou plnou a azurovou čárkovanou čáru; ve
-verzi 1.3.0 však mapa používá barvy podle legendy.
-
-**Back** (Zpět k úpravám) se vrátí o jeden krok, na **Vertical alignment**.
-Chcete-li upravit osu, klikněte v bočním panelu na **Edit alignment**. Po úpravě se krok 9
+**Back** (Zpět) se vrátí o jeden krok, na **Vertical alignment**.
+Chcete-li upravit osu, klikněte v postupu na **Edit alignment**. Po úpravě se krok 9
 při dalším otevření obnoví z nové geometrie; soubory aktualizujete opětovným exportem.
 
 Nastavení exportu (výstupní systém, název souboru) se do souboru projektu neukládají — po

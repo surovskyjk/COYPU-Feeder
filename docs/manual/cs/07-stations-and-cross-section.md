@@ -2,13 +2,11 @@
 
 [← Obsah](index.md)
 
-## Krok 6 — Stations (Stanice)
+## Krok 6: Stations (Stanice)
 
-![Krok 6 — tři automaticky rozpoznané zastávky ukázkové trati v mapě a v tabulce stanic](../img/07-stations.png)
+![Krok Stations: zastávky trati 092 v mapě a v tabulce](../img/07-stations.png)
 
-*Krok 6 s připravenou ukázkovou tratí; tři zastávky Alfa, Beta a Gama byly dodány s ukázkou místo
-živého dotazu do OpenStreetMap. Obec a počet obyvatel jsou prázdné, protože vyhledání nebylo
-spuštěno.*
+*Obec a počet obyvatel jsou zatím prázdné, protože jejich vyhledání nebylo spuštěno.*
 
 Staničení každé stanice se měří podél proložené osy, ve stejném staničení jako osa a její
 niveleta (v souboru LandXML přesně tehdy, když se exportuje v pracovním systému UTM — viz
@@ -17,20 +15,17 @@ mapou; panel kroku vpravo obsahuje tlačítka a pravidla zastavovacích vzorů.
 
 ### Přidání stanic
 
-- **Auto-detect** (Automaticky rozpoznat) — vyhledá v OpenStreetMap osobní stanice, zastávky
+- **Auto-detect** (Najít automaticky) — vyhledá v OpenStreetMap osobní stanice, zastávky
   a místa zastavení vlaků (stop positions) do 100 m od osy. Každý název se objeví jen jednou
   (vyhrává výskyt nejblíže ose). Pokud žádný server Overpass neodpoví, aplikace použije zastávky,
   které přišly s tratí v kroku 1 (jen ty zmapované přímo na koleji), a oznámí to; pro úplný seznam
   akci později zopakujte. Tato náhradní možnost není k dispozici po opětovném otevření uloženého
   projektu.
-- **Place on map** (Umístit v mapě) — zapne režim kliknutí: klikněte do mapy, v dialogu
-  **New station** (Nová stanice) napište název a klikněte na **Save preferences**. Bod se přichytí k ose; kliknutí
-  dál než 500 m od osy je odmítnuto (*Too far from alignment* — Příliš daleko od osy).
-- **Add row** (Přidat řádek) — napište název a pak **Station chainage [km]:** (staničení stanice
-  v km); zastávka se umístí na osu v tomto staničení.
+- **Place on map** (Umístit v mapě) — zapne režim kliknutí: klikněte do mapy, v okně **New station** (Nová stanice) napište název a potvrďte jej. Bod se přichytí k ose; kliknutí
+  dál než 500 m od osy je odmítnuto se zprávou.
+- **Add row** (Přidat řádek) — napište název a pak **Chainage [km]:** (staničení v km); zastávka se umístí na osu v tomto staničení.
 
-Názvy stanic musí být jedinečné; duplicitní název je odmítnut hlášením *Duplicate name* (Duplicitní
-název).
+Názvy stanic musí být jedinečné; název, který už existuje, je odmítnut se zprávou.
 
 ### Obec a počet obyvatel
 
@@ -50,7 +45,7 @@ zůstanou beze změny; chcete-li řádek vyhledat znovu, vymažte obě buňky.
 | **Municipality** (Obec) | obec | ano |
 | **Population** (Počet obyvatel) | počet obyvatel; `12 500`, `12,500` i `12.500` se čtou jako 12 500 | ano |
 | **Os**, **Sp**, **Ex** | které kategorie vlaků zde zastavují (zaškrtávací políčka) | ano |
-| **Source** (Zdroj) | `auto` nebo `manual` a typ v OSM (`station`, `halt`, `stop_position`) | ne |
+| **Source** (Zdroj) | *OSM* s druhem bodu, nebo *by hand* (ručně) | ne |
 | **×** | smaže řádek | — |
 
 Tabulka je vždy seřazena podle staničení. Popisek nad ní uvádí počet stanic a počet zastávek
@@ -66,7 +61,7 @@ Sloupce **Os / Sp / Ex** se řídí stejnými pravidly jako COYPU:
   obyvatel podle pravidla nikdy nevyhoví;
 - **Ex** (expresní vlaky) — první a poslední zastávka.
 
-Ruční zaškrtnutí **Sp** nebo **Ex** je ruční přepis pravidla: buňka ukáže **✎** kurzívou a vaše
+Ruční zaškrtnutí **Sp** nebo **Ex** je ruční přepis pravidla: buňka ukáže hvězdičku (*) a vaše
 volba zůstane zachována i při změně prahu. **Reset overrides** (Zrušit přepisy) odstraní všechna
 ruční zaškrtnutí Sp a Ex a znovu použije pravidla. Odškrtnutím **Automatic** (Automaticky)
 nastavujete Sp jen ručně (práh je pak neaktivní).
@@ -77,13 +72,13 @@ Stanice se v kroku 9 automaticky zapíší vedle souboru LandXML. **Export CSV�
 CSV…) uloží seznam jako CSV zastávek COYPU kdykoli (výchozí název `stations.csv`). Formát popisuje
 kapitola [Formáty souborů](11-file-formats.md).
 
-Pokračujte kliknutím na **Confirm stations** (Další).
+Pokračujte kliknutím na **Confirm stations** (Potvrdit stanice).
 
-## Krok 7 — Cross-Section (Příčné řezy)
+## Krok 7: Cross-sections (Příčné řezy)
 
-![Krok 7 — výsledky analýzy příčných řezů ukázkové trati](../img/07-cross-section.png)
+![Krok Cross-sections s výsledky na posledních třech kilometrech trati 092](../img/07-cross-section.png)
 
-*Krok 7 po **Run analysis** (Spustit analýzu) na připravené ukázkové trati (terén ČÚZK DMR 5G).*
+*Po **Run analysis** (Spustit analýzu), s terénem z ČÚZK DMR 5G. Čáry vedle osy jsou zelené tam, kde je terén rovinatý.*
 
 Tento volitelný krok odečte terén v bodech vlevo a vpravo od osy a ukáže, kde by byly potřeba
 vysoké násypy nebo hluboké zářezy. Osu ani exportovanou niveletu nemění.
@@ -99,17 +94,15 @@ vysoké násypy nebo hluboké zářezy. Osu ani exportovanou niveletu nemění.
    vlevo, vpravo); ukazatel průběhu ukazuje *Querying elevations… n / N stations* (Dotaz na výšky…
    n / N profilů). Na dlouhé trati to trvá několik minut.
 3. Přečtěte si výsledky **Results** (Výsledky): **Stations analysed:** (Analyzované profily),
-   **Largest difference left:** (Největší |rozdíl| vlevo), **Largest difference right:** (Největší |rozdíl| vpravo)
+   **Largest difference left:** (Největší rozdíl vlevo), **Largest difference right:** (Největší rozdíl vpravo)
    — největší výškový rozdíl mezi bočním bodem a osou — a **Stations over threshold:** (Profily nad
    prahem).
 4. Prohlédněte si mapu: levá a pravá linie bodů odečtu jsou obarveny od zelené po červenou.
 5. Volitelně uložte výsledky tlačítkem **Export CSV…**.
 6. Klikněte na **Continue** (Pokračovat).
 
-![Výřez mapy: levá a pravá linie bodů analýzy příčných řezů, zelené tam, kde je terén rovinatý](../img/07-cross-section-map.png)
-
 Chcete-li krok vynechat, klikněte na **Skip** (Přeskočit) — niveleta na něm nezávisí.
 
 ---
 
-[← Předchozí: Úpravy a slučování](06-refine-and-consolidate.md) · [Obsah](index.md) · [Další: Niveleta →](08-vertical-profile.md)
+[← Předchozí: Úpravy osy](06-refine-and-consolidate.md) · [Obsah](index.md) · [Další: Niveleta →](08-vertical-profile.md)

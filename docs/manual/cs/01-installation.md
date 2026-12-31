@@ -25,7 +25,7 @@
 ## Stažení
 
 1. Otevřete stránku GitHub Releases projektu — v aplikaci ji otevře
-   **Project ▸ New versions** (Nápověda ▸ Vyhledat aktualizace).
+   **Project ▸ New versions** (Projekt ▸ Nové verze).
 2. Stáhněte soubor s názvem `COYPU-Feeder-vX.Y.Z-windows-x64.zip` (například
    `COYPU-Feeder-v1.3.0-windows-x64.zip`).
 3. Rozbalte ZIP do libovolné složky, například `<vaše složka s programy>`. Archiv obsahuje jednu
@@ -37,27 +37,23 @@ Aplikaci bude možné instalovat a aktualizovat také z COYPU Launcheru, až bud
 ## První spuštění
 
 1. Poklepejte na `Coypu-Feeder.exe` v rozbalené složce `Coypu-Feeder`.
-2. Během načítání mapového jádra se zobrazí úvodní obrazovka se zprávou *Loading map engine &
-   geometry libraries…* (Načítání mapového jádra a geometrických knihoven…).
-3. Hlavní okno se otevře na kroku **Find line** (Krok 1 — Vyhledání trati) s prázdnou
-   mapou střední Evropy.
+2. Během načítání mapového jádra se zobrazí úvodní obrazovka se zprávou *Loading the map and the calculations…* (Načítá se mapa a výpočty…).
+3. Hlavní okno se otevře na kroku **Find line** (Najít trať) s mapou střední Evropy. Aplikace je po instalaci v angličtině; do němčiny ji přepnete v [předvolbách](10-projects-and-settings.md#předvolby).
 
-![Hlavní okno hned po prvním spuštění, krok 1 — Find Railway; je zvolena podkladová mapa ČÚZK Ortofoto](../img/01-first-start.png)
+![Hlavní okno hned po prvním spuštění, krok Find line](../img/01-first-start.png)
 
-*Hlavní okno po spuštění. Na tomto obrázku byla podkladová mapa přepnuta na **ČÚZK Ortofoto
-(CZ)**; výchozí podkladovou mapou je OpenStreetMap.*
+*Hlavní okno po spuštění.*
 
 Aplikace nemá žádné parametry příkazové řádky a neotevře soubor předaný na příkazové řádce;
-projekty otevírejte příkazem **Project ▸ Open…** (Soubor ▸ Otevřít projekt…).
+projekty otevírejte příkazem **Project ▸ Open…** (Projekt ▸ Otevřít…).
 
-Verzi aplikace zjistíte v **Project ▸ About…** (Nápověda ▸ O aplikaci) — karta
-**About** ukazuje číslo verze (například `v1.3.0`).
+Verzi aplikace zjistíte v **Project ▸ About…** (Projekt ▸ O aplikaci), okno ukazuje číslo verze (například `v1.3.0`).
 
 ## Kde se ukládají nastavení a data
 
 | Co | Kde (Windows) |
 |---|---|
-| Předvolby (motiv, velikost písma, viditelnost panelů, inženýrské výchozí hodnoty, seznam posledních projektů, režim barev mapy, styl referenční linie OSM) | klíč registru `HKEY_CURRENT_USER\Software\COYPU\COYPU-Feeder` |
+| Předvolby (jazyk, motiv, velikost písma, viditelnost panelů, výchozí hodnoty, seznam posledních projektů, režim barev mapy, styl referenční linie OSM) | klíč registru `HKEY_CURRENT_USER\Software\COYPU\COYPU-Feeder` |
 | Klíč k podkladové mapě CARTO (jen pokud jej zadáte) | Správce pověření systému Windows (Windows Credential Manager), položka `COYPU-Feeder` — nikdy v registru ani v souborech projektu |
 | Vaše vlastní aktualizovaná kopie seznamu českých tratí (jen po **Update list**) | `%APPDATA%\COYPU Feeder\cz_railways.json` |
 | Mezipaměť výsledků dotazů do OSM (vyhledávání 1 hodinu, geometrie kolejí 24 hodin) | `%TEMP%\coypu_osm_cache` |
@@ -75,13 +71,13 @@ Aplikace se sama neaktualizuje.
 
 Předvolby, klíč CARTO i vaše projekty jsou uloženy mimo složku programu a zůstanou zachovány.
 Projekty uložené starší verzí se v novější verzi otevřou. Projekt uložený *novější* verzí se ve
-starší verzi také otevře, ale protokol upozorní, že data, která starší verze nezná, se při uložení
+starší verzi také otevře, ale záznam upozorní, že data, která starší verze nezná, se při uložení
 ztratí.
 
 ## Odinstalace
 
 1. Pokud jste zadali klíč CARTO a chcete jej odstranit, otevřete **Project ▸ Preferences…**
-   (Nastavení ▸ Předvolby…), vymažte pole **CARTO API key** (klíč API CARTO) a klikněte na **Save preferences**.
+   (Projekt ▸ Předvolby…), vymažte pole **CARTO API key** (klíč API CARTO) a klikněte na **Save preferences** (Uložit předvolby).
 2. Zavřete COYPU Feeder a smažte složku `Coypu-Feeder`.
 3. Případně smažte i zbytky uvedené v části
    [Kde se ukládají nastavení a data](#kde-se-ukládají-nastavení-a-data): klíč registru, složku
