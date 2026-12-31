@@ -110,8 +110,14 @@ These things are in the manual, but Feeder cannot do them today:
 9. **Symbols** for deviation, its mean square and the kink at a joint.
 10. **Font with fixed width** for the LandXML preview.
 11. **Movable panes.** People can drag the edges today. The manual knows only fixed places.
+12. **State "refused".** The manual has no state for an edit that is not possible. Feeder shows it as a warning.
+13. **Old heights in an export.** The manual says an out of date result cannot be exported. Feeder exports it with a message until Jakub decides.
+14. **Vertex, curve run, joining curves, kink, PVI, cut and fill** are not in the table of terms, in any language. The German words chosen here are in `docs/look/german-terms.md` (step 4f).
+15. **Wide ribbon.** In German the ribbon is wider than 1280 px. Feeder scrolls it as Speed does, the manual gives no rule.
 
 ## 6. Where the project and the manual disagree
 
 - Feeder follows the theme of the system by default. The manual says light is the default. A choice the user has saved stays in any case.
 - `CLAUDE.md` says the theme and icon files are close copies of COYPU Speed. The conversion of Speed is in open pull requests, so Feeder takes the same files from there.
+- The manual says Czech is the source text. Feeder is written in English, and the redesign asks for English and German.
+- The manual leaves out the small arrows in number fields. Feeder keeps them, because people use them to step a radius.
