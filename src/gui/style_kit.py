@@ -127,6 +127,15 @@ def set_role(widget, role: str, extra: str = ""):
     return widget
 
 
+def set_state(field, state: str):
+    """Mark a field "warning" or "error" the way the shared look draws it,
+    "" takes the mark off."""
+    if (field.property("state") or "") != state:
+        field.setProperty("state", state)
+        field.style().unpolish(field)
+        field.style().polish(field)
+
+
 # ---------------------------------------------------------------------------
 # Live retheming
 # ---------------------------------------------------------------------------

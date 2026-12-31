@@ -29,6 +29,7 @@ from PySide6.QtCore import QEvent, Signal, Qt, QTimer
 from PySide6.QtGui import QColor, QIcon
 
 from gui import number_format as nf
+from gui.states import EmptyNote, tell
 from gui.window import ask, choose
 from gui import icons
 from gui.theme import current_tokens
@@ -181,6 +182,7 @@ class ElementTableDock(QWidget):
 
         # ── Table ─────────────────────────────────────────────────────
         self._table = QTableWidget(0, len(COLS))
+        self._empty = EmptyNote(self._table, self._empty_text(""))
         self._table.setHorizontalHeaderLabels(COLS)
         for col, tip in enumerate(COL_TIPS):
             self._table.horizontalHeaderItem(col).setToolTip(tip)
@@ -295,6 +297,7 @@ class ElementTableDock(QWidget):
         self._preview_gesture = None
         self._preview_pending = None
         self._table.setRowCount(0)
+        self._apply_filter()
         self._accept_btn.setEnabled(False)
         self._refresh_deviations()
         self._refresh_bar()
@@ -545,6 +548,17 @@ class ElementTableDock(QWidget):
             hide = not plain and not self._row_matches(r, wanted)
             if hide != self._table.isRowHidden(r):
                 self._table.setRowHidden(r, hide)
+        self._empty.say(self._empty_text(wanted))
+
+    def _empty_text(self, wanted: str) -> str:
+        if not self._elements:
+            return ("No alignment yet. Choose a candidate in the step "
+                    "Candidates, its elements will be listed here.")
+        if wanted:
+            return f"No element matches “{wanted}”. Clear the search to see all."
+        if self._filter == FILTER_CHECK:
+            return "Nothing to check. Every element is within the limit."
+        return "The alignment has no curves."
 
     def _row_matches(self, row: int, wanted: str) -> bool:
         meta = self._table.item(row, COL_ID).data(Qt.ItemDataRole.UserRole) or {}
@@ -1003,7 +1017,6 @@ class ElementTableDock(QWidget):
 
     def _split_line(self, elem_index: int):
         from geometry.candidates import insert_pi, nearest_xy_ref_index
-        from PySide6.QtWidgets import QMessageBox
         if self._model is None or elem_index >= len(self._elements):
             return
         el = self._elements[elem_index]
@@ -1015,14 +1028,13 @@ class ElementTableDock(QWidget):
         if not ok:
             self._discard_history()
             self.log_message.emit(f"Split line: {msg}", "warn")
-            QMessageBox.information(self, "Cannot split here", msg)
+            tell(self, "warning", f"The straight cannot be split here. {msg}")
             return
         self.log_message.emit(msg, "ok")
         self._rebuild(regenerate=False)   # insert_pi already rebuilt
 
     def _delete_pi(self, pi_index: int):
         from geometry.candidates import delete_pi
-        from PySide6.QtWidgets import QMessageBox
         if self._model is None:
             return
         if not ask(self, "Delete vertex",
@@ -1036,14 +1048,13 @@ class ElementTableDock(QWidget):
         if not ok:
             self._discard_history()
             self.log_message.emit(f"Delete PI {pi_index}: {msg}", "warn")
-            QMessageBox.warning(self, "Cannot delete PI", msg)
+            tell(self, "warning", f"Vertex {pi_index} cannot be deleted. {msg}")
             return
         self.log_message.emit(msg, "ok")
         self._rebuild(regenerate=False)   # delete_pi already rebuilt
 
     def trim(self, which: str):
         from geometry.candidates import trim_alignment, nearest_xy_ref_index
-        from PySide6.QtWidgets import QMessageBox
         el = self._selected_single_element()
         if self._model is None or el is None:
             return
@@ -1064,14 +1075,13 @@ class ElementTableDock(QWidget):
         if not ok:
             self._discard_history()
             self.log_message.emit(f"Trim {which}: {msg}", "warn")
-            QMessageBox.warning(self, "Cannot trim", msg)
+            tell(self, "warning", f"The alignment cannot be trimmed here. {msg}")
             return
         self.log_message.emit(msg, "ok")
         self._rebuild(regenerate=False)   # trim_alignment already rebuilt
 
     def _merge_spirals(self, pi_a: int, pi_b: int):
         from geometry.candidates import merge_intermediate_line
-        from PySide6.QtWidgets import QMessageBox
         if self._model is None:
             return
         self._push_history(f"join curves PI {pi_a}+{pi_b}")
@@ -1079,7 +1089,7 @@ class ElementTableDock(QWidget):
         if not ok:
             self._discard_history()
             self.log_message.emit(f"Join curves PI {pi_a}+{pi_b}: {msg}", "warn")
-            QMessageBox.warning(self, "Cannot join curves", msg)
+            tell(self, "warning", f"The curves at vertices {pi_a} and {pi_b} cannot be joined. {msg}")
             return
         self.log_message.emit(f"Join curves PI {pi_a}+{pi_b}: {msg}", "ok")
         self._rebuild(regenerate=False)   # merge already rebuilt the geometry
@@ -1199,15 +1209,14 @@ class ElementTableDock(QWidget):
 
     def merge_selection(self):
         from geometry.candidates import merge_pi_range, merge_range_ambiguity
-        from PySide6.QtWidgets import QMessageBox, QApplication
+        from PySide6.QtWidgets import QApplication
         if self._model is None:
             return
         rng = self._selected_pi_range()
         if rng is None:
-            QMessageBox.information(
-                self, "Merge PI range",
-                "Select rows spanning at least two curves first "
-                "(e.g. the first and last straight of the section).")
+            tell(self, "warning",
+                 "Merging needs at least two curves. Select the rows from the "
+                 "first to the last straight of the section in the table.")
             return
 
         prefer = None
@@ -1227,7 +1236,7 @@ class ElementTableDock(QWidget):
         if not ok:
             self._discard_history()
             self.log_message.emit(f"Merge PI range {rng[0]}–{rng[1]}: {msg}", "warn")
-            QMessageBox.warning(self, "Cannot merge PI range", msg)
+            tell(self, "warning", f"Vertices {rng[0]} to {rng[1]} cannot be merged. {msg}")
             return
         self.log_message.emit(msg, "ok")
         self._rebuild(regenerate=False)   # merge_pi_range already rebuilt

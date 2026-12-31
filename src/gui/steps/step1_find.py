@@ -17,13 +17,14 @@ from __future__ import annotations
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
     QRadioButton, QButtonGroup, QListWidget, QListWidgetItem, QTabWidget,
-    QFrame, QMessageBox,
+    QFrame,
 )
 from PySide6.QtCore import Signal, Qt
 
 from gui.worker import SearchWorker, FetchWorker
 
 from gui import style_kit as sk
+from gui.states import EmptyNote, settle, tell
 from gui.style_kit import ThemedPanel
 
 # OSM relation ID for the Czech lines collection
@@ -32,6 +33,17 @@ CZ_RAILWAYS_RELATION = 2332889
 
 # Worker `failed` messages are already user-facing (osm.query.friendly_error):
 # a one-line summary, then per-server detail lines where there are any.
+
+
+def _needs_a_line(button: QPushButton, lines: QListWidget):
+    """The button waits until a line is selected and says so."""
+    def refresh():
+        chosen = lines.currentItem() is not None
+        button.setEnabled(chosen)
+        button.setToolTip("" if chosen else "Select a line in the list first")
+    lines.currentItemChanged.connect(lambda *_: refresh())
+    lines.model().modelReset.connect(refresh)
+    refresh()
 
 
 class Step1Find(ThemedPanel, QWidget):
@@ -114,12 +126,16 @@ class Step1Find(ThemedPanel, QWidget):
         # Results
         self._results_list = QListWidget()
         self._results_list.setAlternatingRowColors(True)
+        self._results_empty = EmptyNote(
+            self._results_list, "Nothing searched yet. Enter the number or the "
+            "name of a line.")
         self._results_list.itemDoubleClicked.connect(self._on_result_double_clicked)
         v.addWidget(self._results_list, stretch=1)
 
         fetch_row = QHBoxLayout()
         self._fetch_btn = QPushButton("Fetch selected")
         self._fetch_btn.setProperty("primary", True)
+        _needs_a_line(self._fetch_btn, self._results_list)
         self._fetch_btn.clicked.connect(self._fetch_selected)
         fetch_row.addStretch()
         fetch_row.addWidget(self._fetch_btn)
@@ -138,6 +154,8 @@ class Step1Find(ThemedPanel, QWidget):
         self._rel_edit = QLineEdit()
         self._rel_edit.setPlaceholderText("e.g. 3128446")
         self._rel_edit.returnPressed.connect(self._fetch_by_relation)
+        self._rel_edit.textEdited.connect(
+            lambda: sk.set_state(self._rel_edit, ""))
         self._rel_fetch_btn = QPushButton("Fetch")
         self._rel_fetch_btn.clicked.connect(self._fetch_by_relation)
         rel_row.addWidget(self._rel_edit)
@@ -182,12 +200,16 @@ class Step1Find(ThemedPanel, QWidget):
 
         self._view_results_list = QListWidget()
         self._view_results_list.setAlternatingRowColors(True)
+        self._view_empty = EmptyNote(
+            self._view_results_list, "Nothing searched yet. Zoom the map to the "
+            "line and search in the view.")
         self._view_results_list.itemDoubleClicked.connect(self._on_view_result_double_clicked)
         v.addWidget(self._view_results_list, stretch=1)
 
         view_fetch_row = QHBoxLayout()
         self._view_fetch_btn = QPushButton("Fetch selected")
         self._view_fetch_btn.setProperty("primary", True)
+        _needs_a_line(self._view_fetch_btn, self._view_results_list)
         self._view_fetch_btn.clicked.connect(self._fetch_view_selected)
         view_fetch_row.addStretch()
         view_fetch_row.addWidget(self._view_fetch_btn)
@@ -242,12 +264,14 @@ class Step1Find(ThemedPanel, QWidget):
 
         self._cz_list = QListWidget()
         self._cz_list.setAlternatingRowColors(True)
+        self._cz_empty = EmptyNote(self._cz_list, "")
         self._cz_list.itemDoubleClicked.connect(self._on_cz_result_double_clicked)
         v.addWidget(self._cz_list, stretch=1)
 
         cz_fetch_row = QHBoxLayout()
         self._cz_fetch_btn = QPushButton("Fetch selected")
         self._cz_fetch_btn.setProperty("primary", True)
+        _needs_a_line(self._cz_fetch_btn, self._cz_list)
         self._cz_fetch_btn.clicked.connect(self._fetch_cz_selected)
         cz_fetch_row.addStretch()
         cz_fetch_row.addWidget(self._cz_fetch_btn)
@@ -265,6 +289,8 @@ class Step1Find(ThemedPanel, QWidget):
             return
         self._search_btn.setEnabled(False)
         self._search_btn.setText("Searching…")
+        self._results_empty.say("Searching…")
+        settle(self, "search")
         self._results_list.clear()
 
         mode = ["ref", "name", "number_in_name"][self._mode_group.checkedId()]
@@ -282,11 +308,16 @@ class Step1Find(ThemedPanel, QWidget):
         worker.start()
 
     def _on_search_results(self, results: list):
+        self._results_empty.say(
+            "No line found. Check the spelling, or search by the name "
+            "instead of the number.")
         self._populate_list(self._results_list, results)
 
     def _on_search_failed(self, error: str):
         self._fetch_status_lbl.setVisible(False)
-        QMessageBox.critical(self, "Search error", error)
+        self._results_empty.say("The search did not finish.")
+        tell(self, "error", f"The search failed. {error}", key="search",
+             action=("Try again", self._do_search))
 
     def _on_result_double_clicked(self, item: QListWidgetItem):
         r = item.data(Qt.ItemDataRole.UserRole)
@@ -303,8 +334,12 @@ class Step1Find(ThemedPanel, QWidget):
     def _fetch_by_relation(self):
         text = self._rel_edit.text().strip()
         if not text.isdigit():
-            QMessageBox.warning(self, "Invalid ID",
-                                "Please enter a numeric OSM relation ID.")
+            sk.set_state(self._rel_edit, "error")
+            self._rel_edit.setFocus()
+            tell(self, "warning",
+                 "The ID of an OSM relation is a whole number, for example "
+                 "3128446. It is the number at the end of the address of the "
+                 "relation on openstreetmap.org.")
             return
         self._do_fetch(int(text))
 
@@ -400,6 +435,9 @@ class Step1Find(ThemedPanel, QWidget):
             filtered = self._cz_all_results
 
         self._cz_list.clear()
+        self._cz_empty.say(
+            f"No line matches “{text.strip()}”. Clear the filter to see all."
+            if self._cz_all_results else "The list is empty. Update list fetches it.")
         for r in filtered:
             ref  = r.get("ref", "")
             name = r.get("name") or f"Relation {r['id']}"
@@ -439,6 +477,8 @@ class Step1Find(ThemedPanel, QWidget):
 
     def _do_fetch(self, relation_id: int):
         self.setEnabled(False)
+        settle(self)
+        settle(self, "fetch")
         self._fetch_status_lbl.setText(f"Fetching relation {relation_id}…")
         self._fetch_status_lbl.setVisible(True)
         worker = FetchWorker(relation_id, self)
@@ -453,12 +493,12 @@ class Step1Find(ThemedPanel, QWidget):
 
     def _on_fetch_failed(self, relation_id: int, error: str):
         self._fetch_status_lbl.setVisible(False)
-        QMessageBox.critical(
-            self, "Fetch error",
-            f"Could not load relation {relation_id}.\n\n{error}"
-        )
+        tell(self, "error",
+             f"Relation {relation_id} could not be loaded. {error}", key="fetch",
+             action=("Try again", lambda: self._do_fetch(relation_id)))
 
     def _on_data_ready(self, data, info: dict):
+        settle(self, "fetch")
         self.railway_fetched.emit(data, info)
 
     # ------------------------------------------------------------------
@@ -467,11 +507,6 @@ class Step1Find(ThemedPanel, QWidget):
 
     def _populate_list(self, lst: QListWidget, results: list):
         lst.clear()
-        if not results:
-            item = QListWidgetItem("No results found.")
-            item.setFlags(Qt.ItemFlag.NoItemFlags)
-            lst.addItem(item)
-            return
         for r in results:
             label = r.get("name") or f"Relation {r['id']}"
             sub   = ""
@@ -493,6 +528,8 @@ class Step1Find(ThemedPanel, QWidget):
 
     def show_view_results(self, results: list, status: str = ""):
         """Populate the 'In View' tab and switch to it."""
+        self._view_empty.say(
+            "No line to show. Move or zoom the map and search again.")
         self._populate_list(self._view_results_list, results)
         if status:
             self._view_status.setText(status)

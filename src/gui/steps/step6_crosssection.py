@@ -19,6 +19,7 @@ from PySide6.QtCore import Signal, Qt
 
 from gui import number_format as nf
 from gui import style_kit as sk
+from gui.states import reason, settle, tell
 from gui.style_kit import ThemedPanel
 from gui.theme import current_tokens
 from gui.steps._widgets import (
@@ -196,6 +197,7 @@ class Step6CrossSection(ThemedPanel, QWidget):
                              else "opentopodata")
         self._set_busy(True)
         self._status_lbl.setText("Querying elevation data…")
+        settle(self, "cross-section")
         self._progress_bar.setValue(0)
 
         self._worker = CrossSectionWorker(
@@ -232,7 +234,9 @@ class Step6CrossSection(ThemedPanel, QWidget):
 
     def _on_failed(self, error: str):
         self._set_busy(False)
-        self._status_lbl.setText(f"Error: {error}")
+        self._status_lbl.setText("The analysis did not finish.")
+        tell(self, "error", f"The cross-sections could not be measured. {error}",
+             key="cross-section", action=("Try again", self._start_analysis))
 
     def _populate_results(self, results: list, threshold: float):
         valid = [r for r in results
@@ -283,8 +287,11 @@ class Step6CrossSection(ThemedPanel, QWidget):
         try:
             export_csv(self._results, path)
             self._status_lbl.setText(f"CSV saved: {path}")
+            settle(self, "cross-section-csv")
         except Exception as exc:
-            self._status_lbl.setText(f"CSV export failed: {exc}")
+            tell(self, "error", f"The table could not be written to {path}. {reason(exc)}",
+                 key="cross-section-csv",
+                 action=("Choose another file", self._export_csv))
 
     def _skip(self):
         self.analysis_done.emit([])

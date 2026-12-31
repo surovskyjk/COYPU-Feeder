@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
     QPushButton,
     QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
-    QInputDialog, QMessageBox, QGroupBox, QSpinBox, QCheckBox,
+    QInputDialog, QGroupBox, QSpinBox, QCheckBox,
 )
 from PySide6.QtCore import Signal, Qt
 from PySide6.QtGui import QFont, QColor
@@ -41,6 +41,7 @@ from PySide6.QtGui import QFont, QColor
 from gui import number_format as nf
 from gui import style_kit as sk
 from gui.steps._widgets import step_footer, step_form
+from gui.states import EmptyNote, reason, settle, tell
 from gui.style_kit import ThemedPanel
 from gui.theme import current_tokens
 from geometry.stationing import (
@@ -250,6 +251,9 @@ class Step6Stations(ThemedPanel, QWidget):
         v.addLayout(head)
 
         self._table = QTableWidget(0, len(COLS))
+        self._empty = EmptyNote(
+            self._table, "No stations yet. Find them on the map data, or add one "
+            "by its kilometre or by a click on the map.")
         self._table.setHorizontalHeaderLabels(COLS)
         self._table.verticalHeader().setVisible(False)
         self._table.setAlternatingRowColors(True)
@@ -340,10 +344,10 @@ class Step6Stations(ThemedPanel, QWidget):
         st = Station(name=name.strip(), latlon=(lat, lon), source="manual")
         snap_stations([st], self._elements, self._work_epsg)
         if st.dist_m > 500.0:
-            QMessageBox.warning(
-                self, "Too far from alignment",
-                f"The clicked point is {nf.number(st.dist_m, 0)} m from the alignment "
-                "(limit 500 m). Station not added.")
+            tell(self, "warning",
+                 f"“{st.name}” was not added. The point is "
+                 f"{nf.number(st.dist_m, 0)} m from the alignment, the limit is "
+                 "500 m. Click closer to the line.")
             return
         if not self._unique_name(st.name):
             return
@@ -360,6 +364,7 @@ class Step6Stations(ThemedPanel, QWidget):
             self._status_lbl.setText("No alignment available.")
             return
         self._auto_btn.setEnabled(False)
+        settle(self, "stations")
         self._status_lbl.setText("Querying Overpass for stations…")
         self._status_lbl.setToolTip("")
         self._worker = StationDetectWorker(
@@ -394,7 +399,9 @@ class Step6Stations(ThemedPanel, QWidget):
     def _on_auto_failed(self, msg: str):
         self._auto_btn.setEnabled(True)
         lines = msg.splitlines()
-        self._status_lbl.setText(f"Auto-detect failed: {lines[0] if lines else msg}")
+        self._status_lbl.setText("The stations were not found, the search failed.")
+        tell(self, "error", f"The search for stations failed. {msg}", key="stations",
+             action=("Try again", self._on_auto_detect))
         # Per-server detail (or a traceback) stays one hover away.
         self._status_lbl.setToolTip(msg if len(lines) > 1 else "")
 
@@ -412,6 +419,7 @@ class Step6Stations(ThemedPanel, QWidget):
             return
         self._info_btn.setEnabled(False)
         self._info_targets = targets
+        settle(self, "municipalities")
         self._status_lbl.setText("Looking up municipalities…")
         self._status_lbl.setToolTip("")
         self._info_worker = StationInfoWorker(
@@ -454,8 +462,9 @@ class Step6Stations(ThemedPanel, QWidget):
         self._info_btn.setEnabled(True)
         self._info_targets = []
         lines = msg.splitlines()
-        self._status_lbl.setText(
-            f"Municipality lookup failed: {lines[0] if lines else msg}")
+        self._status_lbl.setText("The municipalities are not filled in.")
+        tell(self, "error", f"The search for municipalities failed. {msg}",
+             key="municipalities", action=("Try again", self._on_fetch_info))
         self._status_lbl.setToolTip(msg if len(lines) > 1 else "")
 
     # ------------------------------------------------------------------
@@ -539,16 +548,18 @@ class Step6Stations(ThemedPanel, QWidget):
             return
         try:
             n = write_stations_csv(self._stations, path)
+            settle(self, "stations-csv")
             self._status_lbl.setText(
                 f"{nf.count(n, 'station', 'stations')} written to {path} (COYPU stops CSV)")
         except Exception as exc:
-            QMessageBox.warning(self, "Export failed", str(exc))
+            tell(self, "error", f"The stations could not be written to {path}. {reason(exc)}",
+                 key="stations-csv", action=("Choose another file", self._on_export_csv))
 
     def _unique_name(self, name: str) -> bool:
         if any(s.name == name for s in self._stations):
-            QMessageBox.warning(self, "Duplicate name",
-                                f"A station named '{name}' already exists — "
-                                "names must be unique.")
+            tell(self, "warning",
+                 f"“{name}” was not added, a station of this name exists "
+                 "already. Give it another name.")
             return False
         return True
 
@@ -673,8 +684,9 @@ class Step6Stations(ThemedPanel, QWidget):
         elif col == COL_NAME:
             if text and text != s.name:
                 if any(o.name == text for o in self._stations if o is not s):
-                    QMessageBox.warning(self, "Duplicate name",
-                                        f"'{text}' already exists.")
+                    tell(self, "warning",
+                         f"The station keeps the name “{s.name}”, “{text}” "
+                         "exists already. Give it another name.")
                 else:
                     s.name = text
         elif col == COL_MUNI:

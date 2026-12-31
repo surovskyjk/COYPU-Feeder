@@ -188,8 +188,7 @@ class TestLookupResults:
         w.set_stations(_line())
         w._info_targets = w.stations()
         w._on_info_failed("All Overpass servers are busy.\nhost: detail")
-        assert w._status_lbl.text() == (
-            "Municipality lookup failed: All Overpass servers are busy.")
+        assert w._status_lbl.text() == "The municipalities are not filled in."
         assert [s.population for s in w.stations()] == [500, 5000, 800, None]
 
 

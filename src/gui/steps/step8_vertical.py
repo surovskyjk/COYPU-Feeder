@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
 
 from gui import number_format as nf
 from gui import style_kit as sk
+from gui.states import OUTDATED, settle, tell
 from gui.style_kit import ThemedPanel
 from gui.steps._widgets import (
     _labeled_check, _labeled_combo, _labeled_int_spin, _labeled_spin,
@@ -445,6 +446,9 @@ class Step8Vertical(ThemedPanel, QWidget):
         self._confirm_btn.setEnabled(not busy and self._confirm_btn.isEnabled())
         self._progress.setVisible(busy)
 
+    def sample_terrain(self) -> None:
+        self._start_sampling()
+
     def _start_sampling(self) -> None:
         if not self._elements:
             self._status_lbl.setText("No alignment to sample along.")
@@ -461,6 +465,7 @@ class Step8Vertical(ThemedPanel, QWidget):
         self._set_busy(True)
         self._progress.setValue(0)
         self._status_lbl.setText("Querying terrain elevation…")
+        settle(self, "terrain")
 
         self._worker = ProfileSampleWorker(
             self._elements, self._work_epsg,
@@ -494,6 +499,7 @@ class Step8Vertical(ThemedPanel, QWidget):
         p.z_raw = np.array(
             [np.nan if v is None else float(v) for v in z], dtype=float)
         p.geom_fingerprint = vprof.geom_fingerprint(self._elements)
+        settle(self, OUTDATED)
 
         n_bad = int(np.count_nonzero(~np.isfinite(p.z_raw)))
         self._status_lbl.setText(
@@ -508,7 +514,9 @@ class Step8Vertical(ThemedPanel, QWidget):
     def _on_sample_failed(self, error: str) -> None:
         self._set_busy(False)
         self._progress.hide()
-        self._status_lbl.setText(f"Sampling failed: {error}")
+        self._status_lbl.setText("The terrain was not sampled.")
+        tell(self, "error", f"The terrain could not be sampled. {error}",
+             key="terrain", action=("Try again", self._start_sampling))
         self.log_message.emit(f"Terrain sampling failed: {error}", "warn")
 
     def _check_fingerprint(self) -> None:
@@ -523,10 +531,6 @@ class Step8Vertical(ThemedPanel, QWidget):
             return
         live = vprof.geom_fingerprint(self._elements)
         if live != tuple(p.geom_fingerprint):
-            self._status_lbl.setText(
-                "The alignment changed after sampling — re-sample terrain "
-                "for an exact profile.")
-            sk.set_role(self._status_lbl, "warn")
             self.log_message.emit(
                 "Vertical alignment: the horizontal alignment changed after "
                 "the terrain was sampled; the existing samples were kept.",

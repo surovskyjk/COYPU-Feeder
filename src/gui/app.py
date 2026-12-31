@@ -14,7 +14,7 @@ from PySide6.QtCore import QPoint, Qt, QSettings, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QStackedWidget,
-    QSizePolicy, QMessageBox, QApplication, QSplitter, QMenu, QToolButton, QFrame,
+    QSizePolicy, QApplication, QSplitter, QMenu, QToolButton, QFrame,
    
 )
 
@@ -22,6 +22,7 @@ from gui import number_format as nf
 from gui import design_look, icons
 from gui import palette
 from gui.palette import osm_reference_default
+from gui.states import OUTDATED, MessageBar, reason
 from gui.theme import (
     ACCENT_CHOICES, SERIES_CHOICES, THEME_CHOICES, theme_choice, theme_prefs,
 )
@@ -795,6 +796,9 @@ class App(QMainWindow):
             self.log_panel.log(
                 f"Move PI {pi_index}: {msg} It stays at its last valid "
                 "position.", "warn")
+            self.message_bar.tell(
+                "warning", f"Vertex {pi_index} cannot be moved there. {msg} It "
+                "stays at its last valid position.")
             if live_preview_ran:
                 # The model still reflects the last accepted live tick — a
                 # real edit the map already shows; the table/chip catch up
@@ -938,6 +942,8 @@ class App(QMainWindow):
             if not ok:
                 self._edit_history.discard_last_push()
                 self.log_panel.log(f"Add PI: {msg}", "warn")
+                self.message_bar.tell(
+                    "warning", f"A vertex cannot be added there. {msg}")
                 self.map_widget.invalidate_pi_overlay()
                 self._show_pi_overlay(model)        # the ghost back on its leg
                 return
@@ -1002,6 +1008,8 @@ class App(QMainWindow):
         if not ok:
             self._edit_history.discard_last_push()
             self.log_panel.log(f"Restore PI {pi_index}: {msg}", "warn")
+            self.message_bar.tell(
+                "warning", f"Vertex {pi_index} cannot be put back. {msg}")
             return
         self._on_consolidation_model_changed(moved_pi=pi_index)
         self.log_panel.log(f"PI {pi_index} restored to its fitted position.", "ok")
@@ -1301,15 +1309,19 @@ class App(QMainWindow):
     def _save_project(self, path: str) -> bool:
         from project_io import save_project
         if not self._tracks:
-            QMessageBox.information(self, "Nothing to save",
-                                    "Load a railway first.")
+            self.message_bar.tell(
+                "warning", "There is nothing to save yet. Load a line first.")
             return False
         try:
             save_project(path, self._collect_state())
         except Exception as exc:
-            QMessageBox.critical(self, "Save failed", str(exc))
+            self.message_bar.tell(
+                "error", f"The project was not saved to {path}. {reason(exc)} "
+                "Your changes are kept here.", key="save",
+                action=("Save as…", self._on_save_project_as))
             self.log_panel.log(f"Save failed: {exc}", "error")
             return False
+        self.message_bar.settle("save")
         self._project_path = path
         self._set_dirty(False)
         self._push_recent(path)
@@ -1321,12 +1333,17 @@ class App(QMainWindow):
         from project_io import load_project
         import os
         if not os.path.exists(path):
-            QMessageBox.warning(self, "Not found", f"File no longer exists:\n{path}")
+            self.message_bar.tell(
+                "error", f"The project was not opened, {path} does not exist any "
+                "more. It may have been moved or renamed.", key="open",
+                action=("Open another…", self._on_open_project))
             return
         try:
             st = load_project(path)
         except Exception as exc:
-            QMessageBox.critical(self, "Open failed", str(exc))
+            self.message_bar.tell(
+                "error", f"{path} could not be opened. {reason(exc)}", key="open",
+                action=("Open another…", self._on_open_project))
             self.log_panel.log(f"Open failed: {exc}", "error")
             return
 
@@ -1483,6 +1500,9 @@ class App(QMainWindow):
             Qt.Orientation.Vertical, [body, self._strip_stack],
             [1, 0], [560, DEFAULT_HEIGHT])
         self._strip_stack.setVisible(False)
+        # Above the work: what was refused, what failed, what is out of date
+        self.message_bar = MessageBar()
+        outer.addWidget(self.message_bar)
         outer.addWidget(self._main_splitter, 1)
 
         self.statusBar().showMessage(
@@ -1548,6 +1568,7 @@ class App(QMainWindow):
 
         # Step 4 (candidates) → map update + selection + hover emphasis + back
         self.step4_candidates.candidate_map_update.connect(self._on_candidate_map_update)
+        self.step4_candidates.result_ready.connect(self.statusBar().showMessage)
         self.step4_candidates.candidate_selected.connect(self._on_candidate_selected)
         self.step4_candidates.candidate_hovered.connect(
             self.map_widget.emphasize_candidate)
@@ -1652,6 +1673,7 @@ class App(QMainWindow):
         self._retint_action_icons()
 
         self.ribbon.applyTheme()
+        self.message_bar.retheme()
         for w in (self.sidebar, self.element_table, self.profile_canvas,
                   self.line_strip, self.log_panel, self.map_widget):
             fn = getattr(w, "applyTheme", None)
@@ -1794,6 +1816,8 @@ class App(QMainWindow):
         if tab and changed_step:
             self.ribbon.setCurrentPage(tab)
         if changed_step:
+            self.message_bar.settle()
+            self._show_old_heights(idx)
             self._deactivate_all_tools()   # also disarms map dragging/pick modes
             self._sync_profile_link(idx)
             self._ensure_interactive_alignment_shown(idx)
@@ -1802,6 +1826,31 @@ class App(QMainWindow):
         if tip:
             self.log_panel.log_step(tip[0], tip[1])
         self._refresh_nav()
+
+    def _heights_are_old(self) -> bool:
+        """The terrain was sampled along another alignment than this one."""
+        from geometry.profile import geom_fingerprint
+        p = self._profile
+        return bool(self._elements and p is not None and p.has_samples
+                    and geom_fingerprint(self._elements) != tuple(p.geom_fingerprint))
+
+    def _show_old_heights(self, idx: int):
+        """The terrain is sampled once and kept when the alignment changes
+        (a new query takes minutes). Where the heights are used, say so."""
+        if idx not in (S_VERTICAL, S_EXPORT) or not self._heights_are_old():
+            self.message_bar.settle(OUTDATED)
+        elif idx == S_VERTICAL:
+            self.message_bar.tell(
+                "outdated", "Out of date: the terrain was sampled before the "
+                "alignment changed, so the heights belong to the old line.",
+                key=OUTDATED,
+                action=("Sample again", self.step8_vertical.sample_terrain))
+        else:
+            self.message_bar.tell(
+                "outdated", "Out of date: the vertical alignment was measured "
+                "before the alignment changed. The file would hold the old "
+                "heights.", key=OUTDATED,
+                action=("Vertical alignment", lambda: self._goto_step(S_VERTICAL)))
 
     # ------------------------------------------------------------------
     # Vertical profile ↔ map hover link
@@ -2008,7 +2057,7 @@ class App(QMainWindow):
         if self._export_path:
             import os
             r[S_EXPORT] = (done, os.path.basename(self._export_path))
-        for i in self._outdated:
+        for i in self._outdated | ({S_VERTICAL} if self._heights_are_old() else set()):
             if r[i][0] == done:
                 r[i] = (STATE_OUTDATED, "Out of date, " + r[i][1])
         return r
@@ -2193,6 +2242,7 @@ class App(QMainWindow):
     def _on_search_in_view(self):
         """Step 1 requested a search — ask the map for its current bounds."""
         self.step1.set_view_search_busy(True)
+        self.message_bar.settle("search")
         self.map_widget.request_bounds()
 
     def _on_map_bounds_ready(self, s: float, w: float, n: float, e: float):
@@ -2241,7 +2291,10 @@ class App(QMainWindow):
 
     def _on_view_search_failed(self, error: str):
         summary = (error.splitlines() or [""])[0]   # detail lines → log
-        self.step1.show_view_results([], status=f"Search failed: {summary}")
+        self.step1.show_view_results([], status="The search did not finish.")
+        self.message_bar.tell(
+            "error", f"The search in the view failed. {error}", key="search",
+            action=("Try again", self._on_search_in_view))
         self.statusBar().showMessage(f"Lines-in-View search failed: {summary}")
         self.log_panel.log(f"Lines-in-View search failed: {error}", "warn")
 
@@ -2257,18 +2310,17 @@ class App(QMainWindow):
             self._osm_stop_nodes = stops_from_elements(
                 overpass_data.get("elements", []))
         except Exception as exc:
-            QMessageBox.critical(self, "Parse error",
-                                 f"Failed to parse track data:\n{exc}")
+            self.message_bar.tell(
+                "error", f"The tracks of this line could not be read. {reason(exc)}",
+                key="fetch")
             self.statusBar().showMessage(f"Parse error: {exc}")
             return
 
         if not self._tracks:
-            QMessageBox.warning(
-                self, "No tracks found",
-                "The relation was fetched but no continuous track could be "
-                "extracted.\nThe relation may have no ways, or its ways are "
-                "not connected."
-            )
+            self.message_bar.tell(
+                "warning", "This relation holds no continuous track. It may "
+                "have no ways, or they do not follow each other. Choose "
+                "another line.")
             self.statusBar().showMessage("No tracks found in relation.")
             return
 
@@ -2336,7 +2388,7 @@ class App(QMainWindow):
             self._selected_tracks, settings, xy_list, chainages_list, work_epsg
         )
         self.statusBar().showMessage(
-            "Projecting coordinates… Running candidate algorithms."
+            "Calculating the candidates. The map can be moved meanwhile."
         )
         self._goto_step(S_CANDIDATES)
 
@@ -2682,6 +2734,7 @@ class App(QMainWindow):
         # App owns the alignment; any edit invalidates the downstream steps,
         # which re-read it when the user next opens them.
         self._elements = list(elements)
+        self.message_bar.settle()
         self._mark_stale()
         self._refresh_nav()
         self.step5_design.set_elements(elements)
@@ -3013,6 +3066,7 @@ class App(QMainWindow):
         self._n_cross_sections   = 0
         self._export_path        = ""
         self._edit_history.clear()
+        self.message_bar.clear()
         self._refine_baseline    = None
         self.map_widget.clear_all()   # clears tracks + osmRef + alignment + candidates + cross-section + PI/stations
         self.element_table.clear()

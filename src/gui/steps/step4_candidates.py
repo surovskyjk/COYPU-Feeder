@@ -31,6 +31,7 @@ from gui import icons
 from gui import number_format as nf
 from gui import style_kit as sk
 from gui.steps._widgets import step_footer, step_form
+from gui.states import settle, tell
 from gui.style_kit import ThemedPanel
 from gui.palette import level_color
 
@@ -137,6 +138,12 @@ class CandidateCard(ThemedPanel, QGroupBox):
         jump_row.addWidget(jump_lbl)
         self._jump_lbl = QLabel(nf.NO_VALUE_TEXT)
         sk.set_role(self._jump_lbl, "value")
+        self._jump_sign = QLabel()
+        self._jump_sign.setPixmap(icons.makeSign("warning").pixmap(16, 16))
+        self._jump_sign.setAccessibleName("Warning")
+        self._jump_sign.setToolTip("The direction changes abruptly at a joint.")
+        self._jump_sign.hide()
+        jump_row.addWidget(self._jump_sign)
         jump_row.addWidget(self._jump_lbl)
         jump_row.addStretch()
         gform.addLayout(jump_row)
@@ -154,8 +161,9 @@ class CandidateCard(ThemedPanel, QGroupBox):
     # ------------------------------------------------------------------
 
     def set_pending(self):
-        self._dev_sign.hide()
         """Reset card to 'waiting to start' state."""
+        self._dev_sign.hide()
+        self._jump_sign.hide()
         self._dev_lbl.setText(nf.NO_VALUE_TEXT)
         sk.set_role(self._dev_lbl, "value")
         self._rmse_lbl.setText(nf.NO_VALUE_TEXT)
@@ -209,15 +217,12 @@ class CandidateCard(ThemedPanel, QGroupBox):
             n_text += f"  ({auto_merged} run{'s' if auto_merged != 1 else ''} auto-merged)"
         self._n_lbl.setText(n_text)
         sk.set_role(self._n_lbl, "value")
-        # Heading-jump (C1 sanity): green if < 0.1°, amber if < 1°, red otherwise
+        # Heading-jump (C1 sanity)
         jump = float(getattr(candidate, "max_heading_jump_deg", 0.0) or 0.0)
         self._jump_lbl.setText(f"{nf.number(jump, 3)}°")
-        if jump < 0.1:
-            sk.set_role(self._jump_lbl, "ok")
-        elif jump < 1.0:
-            sk.set_role(self._jump_lbl, "warn")
-        else:
-            sk.set_role(self._jump_lbl, "error")
+        kinked = jump >= 0.1
+        sk.set_role(self._jump_lbl, "warn" if kinked else "value")
+        self._jump_sign.setVisible(kinked)
         self._btn.setEnabled(len(candidate.elements) > 0)
         self._progress_bar.setVisible(False)
         self._status_lbl.setVisible(False)
@@ -243,6 +248,7 @@ class Step4Candidates(ThemedPanel, QWidget):
     candidate_selected   = Signal(object)     # CandidateAlignment
     candidate_map_update = Signal(list)       # list[CandidateAlignment] for map overlay
     candidate_hovered    = Signal(str)        # algo_id being hovered ("" = none)
+    result_ready         = Signal(str)        # what the finished run gave
     back_requested       = Signal()           # user clicked Back
 
     # (algo_id, card title, description)
@@ -326,6 +332,9 @@ class Step4Candidates(ThemedPanel, QWidget):
         self._candidates.clear()
         self._previews.clear()
         self._n_done = 0
+        settle(self, "candidates")
+        for algo in self.ALGO_DEFS:
+            settle(self, f"candidate-{algo[0]}")
 
         # Reset all cards
         for card in self._cards:
@@ -422,10 +431,10 @@ class Step4Candidates(ThemedPanel, QWidget):
     def _on_all_done(self):
         self._progress.setVisible(False)
         n = sum(1 for c in self._candidates.values() if c.elements)
-        self._status_lbl.setText(
-            f"{n} of {len(self.ALGO_DEFS)} levels are ready. "
-            "Select the one you want to work with."
-        )
+        text = (f"{n} of {len(self.ALGO_DEFS)} levels are ready. "
+                "Select the one you want to work with.")
+        self._status_lbl.setText(text)
+        self.result_ready.emit(text)
 
     def _on_candidate_error(self, algo_id: str, error: str):
         """One algorithm failed — mark its card, keep others running."""
@@ -435,11 +444,15 @@ class Step4Candidates(ThemedPanel, QWidget):
             if card._algo_id == algo_id:
                 card.set_error()
         short = error.split("\n")[0][:120]
-        self._status_lbl.setText(f"{algo_id}: {short}")
+        name = next((d[1] for d in self.ALGO_DEFS if d[0] == algo_id), algo_id)
+        tell(self, "error", f"{name} could not be calculated. {short}",
+             key=f"candidate-{algo_id}")
 
     def _on_failed(self, error: str):
         self._progress.setVisible(False)
-        self._status_lbl.setText(f"Error: {error}")
+        self._status_lbl.setText("The candidates were not calculated.")
+        tell(self, "error", f"The calculation of the candidates failed. {error}",
+             key="candidates", action=("Change the values", self.back_requested.emit))
 
     def _on_select(self, algo_id: str):
         c = self._candidates.get(algo_id)

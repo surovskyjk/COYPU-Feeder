@@ -56,6 +56,7 @@ Note the step *file names* do not match the 9-step UI numbering (`step6_stations
 - The cursor joins map, table and strip through `_on_chainage_picked` / `_move_cursor_to`. `LineStrip.set_cursor` never emits, so they cannot echo.
 - `_step_results()` gives the sign and the result line of every workflow step; `_outdated` marks results older than the alignment.
 - A step panel is built with `step_form(...)` and `step_footer(...)` from `steps/_widgets.py`: the form scrolls, the footer with Back and the one filled button does not. Windows end with `window_buttons(...)`, and a question is asked with `ask(...)` / `choose(...)` from `gui/window.py`, never with Yes and No.
+- A window opens only for a decision. Everything else is `tell(widget, level, text, key, action)` from `gui/states.py`, a message above the work: what happened, where, what to do next. A hint (no key) leaves with the next step or edit, a failure has its own key and stays until `settle(widget, key)`. An empty list says why with `EmptyNote`.
 - Forms share one width (`_form_width`), so the map keeps its size between steps; only the element table is wider and draggable. Build splitters through `_make_splitter`: `setChildrenCollapsible(False)` must precede the first `setSizes`, or a pane given 0 px stays collapsed for good.
 
 ### Stations mirror COYPU's stop records

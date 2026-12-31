@@ -11,13 +11,14 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import (
     QWidget, QPushButton,
-    QListWidget, QListWidgetItem, QAbstractItemView, QMessageBox,
+    QListWidget, QListWidgetItem, QAbstractItemView,
 )
 from PySide6.QtCore import Signal, Qt
 
 from gui import number_format as nf
 from gui.steps._widgets import note, step_footer, step_form
 from gui.style_kit import ThemedPanel
+from gui.states import EmptyNote, tell
 from gui.window import ask
 
 
@@ -44,6 +45,8 @@ class Step2Section(ThemedPanel, QWidget):
 
         self._list = QListWidget()
         self._list.setAlternatingRowColors(True)
+        self._empty = EmptyNote(
+            self._list, "No tracks. Go back and load a line.")
         self._list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         # Single-click on a row → highlight that track on map
         self._list.currentRowChanged.connect(self._on_row_changed)
@@ -147,8 +150,8 @@ class Step2Section(ThemedPanel, QWidget):
     def _on_next(self):
         selected = self.get_selected_tracks()
         if not selected:
-            QMessageBox.warning(self, "No tracks",
-                                "Please select at least one track.")
+            tell(self, "warning",
+                 "No track is selected. Click the tracks to use in the list.")
             return
         self.section_confirmed.emit(selected)
 
@@ -197,17 +200,17 @@ class Step2Section(ThemedPanel, QWidget):
         from osm.parser import chain_polylines
         idxs = self._selected_indices()
         if len(idxs) < 2:
-            QMessageBox.information(
-                self, "Join tracks",
-                "Select two or more tracks to join (Ctrl/Shift-click rows).")
+            tell(self, "warning",
+                 "Joining needs two or more tracks. Select them in the list "
+                 "with Ctrl or Shift.")
             return
         chosen = [self._tracks[i] for i in idxs]
         merged = chain_polylines(chosen, gap_tol_m=50.0)
         if merged is None:
-            QMessageBox.warning(
-                self, "Cannot join",
-                "These tracks' endpoints are more than 50 m apart — they "
-                "don't look like one continuous line.")
+            tell(self, "warning",
+                 "These tracks cannot be joined. Their ends are more than 50 m "
+                 "apart, so they are not one line. Select tracks that follow "
+                 "each other.")
             self.log_message.emit(
                 "Join tracks: endpoints too far apart (limit 50 m).", "warn")
             return
@@ -228,8 +231,8 @@ class Step2Section(ThemedPanel, QWidget):
     def _on_remove_tracks(self):
         idxs = self._selected_indices()
         if not idxs:
-            QMessageBox.information(self, "Remove tracks",
-                                    "Select at least one track first.")
+            tell(self, "warning",
+                 "No track is selected. Click the tracks to remove in the list.")
             return
         names = ", ".join(self._tracks[i].name for i in idxs)
         if not ask(self, "Remove tracks",

@@ -188,6 +188,7 @@ class _FakeApp:
         self._elements = list(model.elements)
         self.map_widget = MagicMock()
         self.log_panel = MagicMock()
+        self.message_bar = MagicMock()
         self.element_table = MagicMock()
         self.changed = []
         self.overlay = []

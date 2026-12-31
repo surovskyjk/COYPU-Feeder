@@ -300,7 +300,7 @@ class TestElementTable:
 def _fake(**kw):
     base = dict(_tracks=[], _selected_tracks=[], _settings={}, _elements=[],
                 _level="", _stations=[], _n_cross_sections=0, _profile=None,
-                _export_path="", _outdated=set(),
+                _export_path="", _heights_are_old=lambda: False, _outdated=set(),
                 element_table=MagicMock(check_count=lambda: 0))
     base.update(kw)
     fake = SimpleNamespace(**base)

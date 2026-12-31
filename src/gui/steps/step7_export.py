@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
-    QProgressBar, QFileDialog, QMessageBox, QFrame, QComboBox, QCheckBox,
+    QProgressBar, QFileDialog, QFrame, QComboBox, QCheckBox,
     QFormLayout, QGroupBox,
 )
 from PySide6.QtCore import Signal
@@ -24,6 +24,7 @@ from gui.worker import FinalExportWorker
 from gui import style_kit as sk
 from gui.steps._widgets import step_footer, step_form
 from gui.style_kit import ThemedPanel
+from gui.states import reason, settle, tell
 from gui.window import window_buttons
 
 STAGE_PCT = {
@@ -80,6 +81,8 @@ class Step7Export(ThemedPanel, QWidget):
 
         self._epsg_edit = QLineEdit()
         self._epsg_edit.setPlaceholderText("e.g. 5514, overrides preset")
+        self._epsg_edit.textChanged.connect(
+            lambda: sk.set_state(self._epsg_edit, ""))
         cf.addRow("Custom EPSG:", self._epsg_edit)
 
         self._force_pos_chk = QCheckBox("Force all coordinates positive")
@@ -97,6 +100,8 @@ class Step7Export(ThemedPanel, QWidget):
         file_row = QHBoxLayout()
         self._path_edit = QLineEdit()
         self._path_edit.setPlaceholderText("Name of the .xml file")
+        self._path_edit.textChanged.connect(
+            lambda: sk.set_state(self._path_edit, ""))
         browse_btn = QPushButton("Browse…")
         browse_btn.clicked.connect(self._browse)
         file_row.addWidget(self._path_edit)
@@ -226,8 +231,11 @@ class Step7Export(ThemedPanel, QWidget):
         custom = self._epsg_edit.text().strip()
         if custom:
             if not custom.isdigit():
-                QMessageBox.warning(self, "Invalid EPSG",
-                                    "Custom EPSG must be a number.")
+                sk.set_state(self._epsg_edit, "error")
+                self._epsg_edit.setFocus()
+                tell(self, "warning",
+                     f"“{custom}” is not an EPSG code. Enter a whole number, for "
+                     "example 5514, or leave the field empty.")
                 return None
             return int(custom)
         idx = self._crs_combo.currentIndex()
@@ -244,6 +252,7 @@ class Step7Export(ThemedPanel, QWidget):
         )
         if path:
             self._path_edit.setText(path)
+            settle(self)
 
     def _show_preview(self):
         """
@@ -252,7 +261,7 @@ class Step7Export(ThemedPanel, QWidget):
         produced during the real export (DEM queries) and is omitted here.
         """
         if not self._elements_list or not self._elements_list[0]:
-            QMessageBox.warning(self, "No data", "No alignment to preview.")
+            tell(self, "warning", "There is no alignment to preview. Choose a candidate first.")
             return
         output_epsg = self._resolve_output_epsg()
         if output_epsg is None:
@@ -290,7 +299,8 @@ class Step7Export(ThemedPanel, QWidget):
                 pretty_print=True,
             ).decode("utf-8")
         except Exception as exc:
-            QMessageBox.warning(self, "Preview failed", str(exc))
+            tell(self, "error", f"The preview could not be made. {reason(exc)}", key="preview",
+                 action=("Try again", self._show_preview))
             return
 
         from PySide6.QtWidgets import QDialog, QVBoxLayout, QPlainTextEdit, QLabel
@@ -323,11 +333,13 @@ class Step7Export(ThemedPanel, QWidget):
     def _start_export(self):
         filepath = self._path_edit.text().strip()
         if not filepath:
-            QMessageBox.warning(self, "No file",
-                                "Please choose an output file first.")
+            sk.set_state(self._path_edit, "error")
+            self._path_edit.setFocus()
+            tell(self, "warning", "There is no file to write to. Choose its name first.",
+                 action=("Browse…", self._browse))
             return
         if not self._tracks:
-            QMessageBox.warning(self, "No data", "No tracks to export.")
+            tell(self, "warning", "There is nothing to export. Load a line first.")
             return
 
         output_epsg = self._resolve_output_epsg()
@@ -336,6 +348,8 @@ class Step7Export(ThemedPanel, QWidget):
 
         force_positive = self._force_pos_chk.isChecked()
 
+        settle(self)
+        settle(self, "export")
         self._start_btn.setEnabled(False)
         self._progress.show()
         self._back_btn.setEnabled(False)
@@ -393,4 +407,7 @@ class Step7Export(ThemedPanel, QWidget):
         self._stage_lbl.setText("Export failed.")
         self._start_btn.setEnabled(True)
         self._back_btn.setEnabled(True)
-        QMessageBox.critical(self, "Export failed", error)
+        self._progress.hide()
+        tell(self, "error",
+             f"The export to {self._path_edit.text().strip()} failed. {error}",
+             key="export", action=("Try again", self._start_export))

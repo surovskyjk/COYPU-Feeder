@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QLabel, QPushButton, QDialog,
     QGroupBox, QFormLayout, QTableWidget,
     QTableWidgetItem, QHeaderView, QAbstractItemView, QProgressBar,
-    QComboBox, QCheckBox, QMessageBox,
+    QComboBox, QCheckBox, QPlainTextEdit,
 )
 from PySide6.QtCore import Signal, Qt
 
@@ -229,7 +229,13 @@ class Step5Design(ThemedPanel, QWidget):
         self.themed(self._batch_status_lbl, sk.muted_label)
         self._batch_status_lbl.setWordWrap(True)
         body.addWidget(self._batch_status_lbl)
-        body.addStretch(1)
+        # The curves that were left alone, and why
+        self._batch_report = QPlainTextEdit()
+        self._batch_report.setReadOnly(True)
+        self._batch_report.setMinimumHeight(120)
+        self._batch_report.setVisible(False)
+        body.addWidget(self._batch_report, 1)
+        body.addStretch(0)
         window_buttons(body, window, self._batch_run_btn, close="Close")
         return window
 
@@ -504,6 +510,7 @@ class Step5Design(ThemedPanel, QWidget):
         self._batch_progress_bar.setValue(0)
         self._batch_progress_bar.setVisible(True)
         self._batch_status_lbl.setText("Extending…")
+        self._batch_report.setVisible(False)
         self._timer = ElapsedTimer()
         self._worker = BatchSpiralExtendWorker(
             self._model, target, mode, min_radius, self)
@@ -546,13 +553,14 @@ class Step5Design(ThemedPanel, QWidget):
                 continue
             key = f"{status}: {note}" if note else status
             reason_groups.setdefault(key, []).append(k)
-        lines = [summary]
+        lines = []
         for reason, pis in sorted(reason_groups.items()):
             pis_txt = ", ".join(str(p) for p in pis[:10])
             if len(pis) > 10:
                 pis_txt += f", +{len(pis) - 10} more"
-            lines.append(f"PI {pis_txt}: {reason}")
-        QMessageBox.information(self, "Extend transition curves", "\n".join(lines))
+            lines.append(f"Vertex {pis_txt}: {reason}")
+        self._batch_report.setPlainText("\n".join(lines))
+        self._batch_report.setVisible(bool(lines))
 
     def _on_batch_extend_failed(self, error: str):
         self._worker = None
