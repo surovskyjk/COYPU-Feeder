@@ -26,6 +26,7 @@ import time
 from dataclasses import dataclass, field
 
 import numpy as np
+from i18n import tr
 
 
 # ---------------------------------------------------------------------------
@@ -532,9 +533,9 @@ class CandidateGenerator:
     COLORS = ["#e040fb", "#ff9800", "#26c6da"]
     LABELS = {
         # Level-based algorithms (current UI)
-        "level1":              "Level 1 — OSM Polyline",
-        "level2":              "Level 2 — Lines + Arcs",
-        "level3":              "Level 3 — Lines + Spirals + Arcs",
+        "level1":              tr("Level 1 — OSM track"),
+        "level2":              tr("Level 2 — Straights and circular curves"),
+        "level3":              tr("Level 3 — With transition curves"),
         # Legacy algorithms (kept callable, not shown in the UI)
         "segment_fit":         "Segment & Fit",
         "segment_fit_spirals": "Segment & Fit (Spirals)",
@@ -755,7 +756,7 @@ class CandidateGenerator:
 
         results: list[CandidateAlignment] = []
         for i, overrides in enumerate(variations, start=1):
-            tag = f"[run {i}/{len(variations)}]"
+            tag = tr("[run {0}/{1}]", i, len(variations))
             wrapped_pcb = (lambda msg, _t=tag: progress_cb(f"{_t} {msg}")) if progress_cb else None
             snap = self._apply_overrides(overrides)
             try:
@@ -775,18 +776,19 @@ class CandidateGenerator:
                     and results[-1].max_deviation < 0.5 * self.max_deviation
                     and results[-1].max_heading_jump_deg < 0.1):
                 if progress_cb:
-                    progress_cb(f"{tag} ✓ early-accept (max dev "
-                                f"{results[-1].max_deviation:.2f} m)")
+                    progress_cb(tr("{0} ✓ early-accept (max dev "
+                                   "{1:.2f} m)", tag, results[-1].max_deviation))
                 break
 
         # Pick best
         best = min(results, key=self._candidate_score)
         if progress_cb:
             n_done = len(results)
-            progress_cb(f"Best of {n_done}: max dev {best.max_deviation:.2f} m, "
-                        f"RMSE {best.rmse:.2f} m, "
-                        f"jumps {best.max_heading_jump_deg:.3f}°, "
-                        f"{best.n_elements} elements")
+            progress_cb(tr("Best of {0}: max dev {1:.2f} m, "
+                           "RMSE {2:.2f} m, "
+                           "jumps {3:.3f}°, "
+                           "{4} elements",
+                           n_done, best.max_deviation, best.rmse, best.max_heading_jump_deg, best.n_elements))
         return best
 
     # ------------------------------------------------------------------
@@ -1074,7 +1076,7 @@ class CandidateGenerator:
         def _p(msg):
             if progress_cb:
                 progress_cb(msg)
-        _p("Extracting tangent polygon (PIs)…")
+        _p(tr("Extracting tangent polygon (vertices)…"))
         model = extract_pi_model(
             self.xy, self.chainages,
             tolerance     = self.max_deviation,
@@ -1086,12 +1088,12 @@ class CandidateGenerator:
         )
         auto_merged = 0
         if self.settings.get("auto_consolidate", True) and len(model.V) >= 4:
-            _p("Auto-consolidating same-direction curve runs…")
+            _p(tr("Auto-consolidating same-direction curve runs…"))
             auto_merged = auto_consolidate(model, max_dev_m=self.max_deviation)
             if auto_merged:
-                _p(f"Auto-merged {auto_merged} curve run(s)")
+                _p(tr("Auto-merged {0} curve run(s)", auto_merged))
         elements = model.elements
-        _p("Evaluating quality…")
+        _p(tr("Evaluating quality…"))
         metrics = evaluate_candidate(elements, self.xy, self.chainages, self.check_interval)
         c = CandidateAlignment("level2", self.LABELS["level2"], elements,
                                pi_model=model, **metrics)
@@ -1112,7 +1114,7 @@ class CandidateGenerator:
         def _p(msg):
             if progress_cb:
                 progress_cb(msg)
-        _p("Extracting tangent polygon (PIs)…")
+        _p(tr("Extracting tangent polygon (vertices)…"))
         model = extract_pi_model(
             self.xy, self.chainages,
             tolerance     = self.max_deviation,
@@ -1124,12 +1126,12 @@ class CandidateGenerator:
         )
         auto_merged = 0
         if self.settings.get("auto_consolidate", True) and len(model.V) >= 4:
-            _p("Auto-consolidating same-direction curve runs…")
+            _p(tr("Auto-consolidating same-direction curve runs…"))
             auto_merged = auto_consolidate(model, max_dev_m=self.max_deviation)
             if auto_merged:
-                _p(f"Auto-merged {auto_merged} curve run(s)")
+                _p(tr("Auto-merged {0} curve run(s)", auto_merged))
         elements = model.elements
-        _p("Evaluating quality…")
+        _p(tr("Evaluating quality…"))
         metrics = evaluate_candidate(elements, self.xy, self.chainages, self.check_interval)
         c = CandidateAlignment("level3", self.LABELS["level3"], elements,
                                pi_model=model, **metrics)
@@ -3507,10 +3509,10 @@ def _build_zone_range(model: "PIAlignment", k_lo: int, k_hi: int,
                 mt = turn
             if abs(abs(mt) - math.pi) < math.radians(_REFLEX_SINGULAR_DEG):
                 model.log.append(
-                    f"⚠ PI {k}: merged turn {math.degrees(mt):+.1f}° is too "
-                    "close to 180° — the boundary tangents are nearly "
-                    "parallel and never meet at a finite point; curve "
-                    "dropped.")
+                    tr("⚠ Vertex {0}: merged turn {1:+.1f}° is too "
+                       "close to 180° — the boundary tangents are nearly "
+                       "parallel and never meet at a finite point; curve "
+                       "dropped.", k, math.degrees(mt)))
                 continue
             delta = mt
             is_reflex = abs(mt) > math.pi
@@ -3540,9 +3542,9 @@ def _build_zone_range(model: "PIAlignment", k_lo: int, k_hi: int,
                 fit = _fit_run_circle(model, k, k)
                 if fit is None:
                     model.log.append(
-                        f"⚠ PI {k}: could not fit a radius for the "
-                        f"{math.degrees(delta):+.1f}° merged curve — "
-                        "dropped.")
+                        tr("⚠ Vertex {0}: could not fit a radius for the "
+                           "{1:+.1f}° merged curve — "
+                           "dropped.", k, math.degrees(delta)))
                     continue
                 R = max(min_radius, float(fit[2]))
                 pi_data.radius_auto = R
@@ -3576,10 +3578,10 @@ def _build_zone_range(model: "PIAlignment", k_lo: int, k_hi: int,
                 T_s = _reflex_tangent(R, L)
                 if T_s is not None:
                     model.log.append(
-                        f"⚠ PI {k}: transition spiral does not fit this "
-                        f"{math.degrees(delta):+.1f}° curve — built as a "
-                        "plain arc (request kept; will retry on the next "
-                        "rebuild).")
+                        tr("⚠ Vertex {0}: transition curve does not fit this "
+                           "{1:+.1f}° curve — built "
+                           "without transition curves (request kept; will retry on the next "
+                           "rebuild).", k, math.degrees(delta)))
             if T_s is None:
                 # Do NOT silently shrink R to make it fit — that would
                 # build a curve that no longer matches the OSM points the
@@ -3590,11 +3592,12 @@ def _build_zone_range(model: "PIAlignment", k_lo: int, k_hi: int,
                 # over.
                 need = abs(R * math.tan(abs_delta / 2.0))
                 model.log.append(
-                    f"⚠ PI {k}: a {math.degrees(delta):+.1f}° curve at "
-                    f"R={R:.0f} m needs about {need:.0f} m of straight "
-                    f"tangent on each side; only "
-                    f"{min(d_in_room, d_out_room):.0f} m is available here "
-                    "— dropped.")
+                    tr("⚠ Vertex {0}: a {1:+.1f}° curve at "
+                       "R={2:.0f} m needs about {3:.0f} m of straight "
+                       "tangent on each side; only "
+                       "{4:.0f} m is available here "
+                       "— dropped.",
+                       k, math.degrees(delta), R, need, min(d_in_room, d_out_room)))
                 continue
 
             TC   = PI - T_s * u_in
@@ -3602,8 +3605,8 @@ def _build_zone_range(model: "PIAlignment", k_lo: int, k_hi: int,
                                           L_entry=L, L_exit=L)
             if zone is None:
                 model.log.append(
-                    f"⚠ PI {k}: reflex curve construction failed — "
-                    "dropped.")
+                    tr("⚠ Vertex {0}: reflex curve construction failed — "
+                       "dropped.", k))
                 continue
             _append_line(cur_pt, TC, direction=phi_in)
             zas, zac, zae = (zone["arc_start"], zone["arc_center"],
@@ -3702,8 +3705,8 @@ def _build_zone_range(model: "PIAlignment", k_lo: int, k_hi: int,
                 R = min(R_req, R_fit_max)
                 if R_req > R + 1.0:
                     model.log.append(
-                        f"⚠ PI {k}: radius {R_req:.0f} m clamped to {R:.0f} m "
-                        f"(merged-curve tangent limit).")
+                        tr("⚠ Vertex {0}: radius {1:.0f} m limited to {2:.0f} m "
+                           "(merged-curve tangent limit).", k, R_req, R))
             else:
                 # Honour an explicit override generously: reserve only a small
                 # part of the OUTGOING straight for the following curve (not the
@@ -3722,15 +3725,16 @@ def _build_zone_range(model: "PIAlignment", k_lo: int, k_hi: int,
                     T_max = max(T_max, T_allow)   # let downstream honour it
                     if R_req > R_fit_max + 1.0:
                         model.log.append(
-                            f"PI {k}: radius {R_req:.0f} m applied (uses more "
-                            f"than half of the adjacent straight).")
+                            tr("Vertex {0}: radius {1:.0f} m applied (uses more "
+                               "than half of the adjacent straight).", k, R_req))
                 else:
                     R = R_cap
                     T_max = max(T_max, T_allow)
                     model.log.append(
-                        f"⚠ PI {k}: radius {R_req:.0f} m does not fit — the "
-                        f"tangent point would overrun the neighbouring curve. "
-                        f"Largest that fits here is {R_cap:.0f} m; applied that.")
+                        tr("⚠ Vertex {0}: radius {1:.0f} m does not fit — the "
+                           "tangent point would overrun the neighbouring curve. "
+                           "Largest that fits here is {2:.0f} m; applied that.",
+                           k, R_req, R_cap))
         else:
             # Auto: Kasa circle fit restricted to the *curved* points only —
             # points close to either tangent line belong to the straights and
@@ -3937,9 +3941,9 @@ def _build_zone_range(model: "PIAlignment", k_lo: int, k_hi: int,
 
         if L_target >= _PI_L_MIN and L <= 0.0:
             model.log.append(
-                f"⚠ PI {k}: transition spiral does not fit here (only "
-                f"{T_max:.0f} m of tangent room) — built as a plain arc "
-                "(request kept; will retry on the next rebuild).")
+                tr("⚠ Vertex {0}: transition curve does not fit here (only "
+                   "{1:.0f} m of tangent room) — built without transition curves "
+                   "(request kept; will retry on the next rebuild).", k, T_max))
 
         # `radius`/`spiral_len` are the REQUEST — never overwritten by a
         # clamp; only the one-time auto→concrete resolution locks them in
@@ -4580,7 +4584,7 @@ def extract_pi_model(
                 k = max(1, k - 1)
             else:
                 k += 1
-        _p(f"{len(V) - 2} PIs found")
+        _p(tr("{0} vertices found", len(V) - 2))
 
     model = PIAlignment(
         V=V, idx=list(idx), pis=_fresh_pis(V),
@@ -4629,7 +4633,7 @@ def extract_pi_model(
             index=k, xy=(float(new_V[k, 0]), float(new_V[k, 1])),
             deflection=_polygon_deflection(new_V, k)))
         model.pis = new_pis
-        _p(f"Merged split curve at PI {k} — {len(model.V) - 2} PIs")
+        _p(tr("Merged split curve at vertex {0} — {1} vertices", k, len(model.V) - 2))
         # Falls back to a full rebuild internally on any edge case — model
         # is valid either way, we just read the result back.
         rebuild_pi_span(model, k, k, old_lo=k, old_hi=k + 1, k_shift=-1)
@@ -4711,23 +4715,23 @@ def add_spirals(model: "PIAlignment", k: int, length: float | None = None
     Returns (ok, message).
     """
     if not model.use_spirals:
-        return False, ("This level has no spirals (Level 2) — switch to "
-                       "Level 3 to add transition spirals.")
+        return False, (tr("This level has no transition curves (Level 2) — switch to "
+                          "Level 3 to add transition curves."))
     pid = next((p for p in model.pis if p.index == k), None)
     if pid is None:
-        return False, "PI not found in the model."
+        return False, tr("Vertex not found in the model.")
     if pid.omitted:
-        return False, "This PI is omitted."
+        return False, tr("This vertex is omitted.")
     zone = _pi_zone_info(model, k)
     if zone is None:
-        return False, "This PI does not currently carry a curve."
+        return False, tr("This vertex does not currently carry a curve.")
     _, entry, exit_, _ = zone
     if entry is not None or exit_ is not None:
-        return False, "This PI already has transition spirals."
+        return False, tr("This vertex already has transition curves.")
 
     L_req = float(length) if length is not None else float(model.spiral_default)
     if L_req < _PI_L_MIN:
-        return False, f"Spiral length must be at least {_PI_L_MIN:.0f} m."
+        return False, tr("Transition length must be at least {0:.0f} m.", _PI_L_MIN)
 
     old_spiral_len = pid.spiral_len
     pid.spiral_len = L_req
@@ -4743,14 +4747,14 @@ def add_spirals(model: "PIAlignment", k: int, length: float | None = None
         pid.spiral_len = old_spiral_len
         if result is None:
             rebuild_from_pi_model(model)
-        return False, (f"No transition spiral fits at PI {k} — there is no "
-                       "tangent room left by the neighbouring geometry.")
+        return False, (tr("No transition curve fits at vertex {0} — there is no "
+                          "tangent room left by the neighbouring geometry.", k))
     if applied < L_req - 0.5:
-        return True, (f"Added transition spirals at PI {k}, clamped to "
-                      f"{applied:.1f} m (tangent room). Requested "
-                      f"{L_req:.0f} m is kept — widen the neighbouring "
-                      "straights to recover it.")
-    return True, f"Added {applied:.1f} m transition spirals at PI {k}."
+        return True, (tr("Added transition curves at vertex {0}, limited to "
+                         "{1:.1f} m (tangent room). Requested "
+                         "{2:.0f} m is kept — widen the neighbouring "
+                         "straights to recover it.", k, applied, L_req))
+    return True, tr("Added {0:.1f} m transition curves at vertex {1}.", applied, k)
 
 
 def remove_spirals(model: "PIAlignment", k: int) -> tuple[bool, str]:
@@ -4760,15 +4764,15 @@ def remove_spirals(model: "PIAlignment", k: int) -> tuple[bool, str]:
     """
     pid = next((p for p in model.pis if p.index == k), None)
     if pid is None:
-        return False, "PI not found in the model."
+        return False, tr("Vertex not found in the model.")
     if pid.omitted:
-        return False, "This PI is omitted."
+        return False, tr("This vertex is omitted.")
     zone = _pi_zone_info(model, k)
     if zone is None:
-        return False, "This PI does not currently carry a curve."
+        return False, tr("This vertex does not currently carry a curve.")
     _, entry, exit_, _ = zone
     if entry is None and exit_ is None:
-        return False, "This PI has no transition spirals to remove."
+        return False, tr("This vertex has no transition curves to remove.")
 
     old_spiral_len = pid.spiral_len
     pid.spiral_len = 0.0
@@ -4783,8 +4787,8 @@ def remove_spirals(model: "PIAlignment", k: int) -> tuple[bool, str]:
         pid.spiral_len = old_spiral_len
         if result is None:
             rebuild_from_pi_model(model)
-        return False, f"Could not remove the transition spirals at PI {k}."
-    return True, f"Removed transition spirals at PI {k}."
+        return False, tr("Could not remove the transition curves at vertex {0}.", k)
+    return True, tr("Removed transition curves at vertex {0}.", k)
 
 
 def merge_intermediate_line(model: "PIAlignment", pi_a: int, pi_b: int
@@ -4806,18 +4810,18 @@ def merge_intermediate_line(model: "PIAlignment", pi_a: int, pi_b: int
     pids = {p.index: p for p in model.pis}
     a, b = pids.get(pi_a), pids.get(pi_b)
     if a is None or b is None:
-        return False, "PI not found in the model."
+        return False, tr("Vertex not found in the model.")
     if a.omitted or b.omitted:
-        return False, "One of the PIs is omitted."
+        return False, tr("One of the vertices is omitted.")
 
     za = _pi_zone_info(model, pi_a)
     zb = _pi_zone_info(model, pi_b)
     if za is None or zb is None:
-        return False, "Both PIs must currently carry a curve."
+        return False, tr("Both vertices must currently carry a curve.")
     arc_a, _, exit_a, delta_a = za
     arc_b, entry_b, _, delta_b = zb
     if exit_a is None or entry_b is None:
-        return False, "Both curves need transition spirals before merging."
+        return False, tr("Both curves need transition curves before merging.")
 
     R_a, R_b = float(arc_a["radius"]), float(arc_b["radius"])
     L_a, L_b = float(exit_a["length"]), float(entry_b["length"])
@@ -4828,10 +4832,10 @@ def merge_intermediate_line(model: "PIAlignment", pi_a: int, pi_b: int
     gap = 0.0
     for e in model.elements[i_exit + 1:i_entry]:
         if e["type"] != "Line":
-            return False, "Elements other than a straight sit between the curves."
+            return False, tr("Elements other than a straight sit between the curves.")
         gap += float(e["length"])
     if gap < 1e-6:
-        return False, "The curves are already joined."
+        return False, tr("The curves are already joined.")
 
     # Fixed PI-to-PI distance along the common tangent
     D = gap + _spiral_tangent_length(L_a, R_a, delta_a) \
@@ -4852,17 +4856,19 @@ def merge_intermediate_line(model: "PIAlignment", pi_a: int, pi_b: int
             break
         dL -= f / deriv
         if dL < 0:
-            return False, "No prolongation closes the gap (negative solution)."
+            return False, tr("No prolongation closes the gap (negative solution).")
 
     L_a_new, L_b_new = L_a + dL, L_b + dL
 
     # Guards: each curve must keep a positive arc angle
     if delta_a - L_a_new / R_a < 0.02:
-        return False, (f"Curve at PI {pi_a} is too short: prolonging its "
-                       f"spirals to {L_a_new:.1f} m would consume the arc.")
+        return False, (tr("Curve at vertex {0} is too short: prolonging its "
+                          "transition curves to {1:.1f} m would use up the circular curve.",
+                          pi_a, L_a_new))
     if delta_b - L_b_new / R_b < 0.02:
-        return False, (f"Curve at PI {pi_b} is too short: prolonging its "
-                       f"spirals to {L_b_new:.1f} m would consume the arc.")
+        return False, (tr("Curve at vertex {0} is too short: prolonging its "
+                          "transition curves to {1:.1f} m would use up the circular curve.",
+                          pi_b, L_b_new))
 
     # Apply with rollback: the rebuild's own T_max guards may clamp the
     # lengths (outer tangents too short) — detect and roll back.
@@ -4902,9 +4908,10 @@ def merge_intermediate_line(model: "PIAlignment", pi_a: int, pi_b: int
         a.merge_partner = -1
         if span_snap is None:
             rebuild_from_pi_model(model)
-        return False, ("Merging failed: the outer tangents are too short for "
-                       "the prolonged spirals (rolled back).")
-    return True, f"Merged: spirals prolonged to {L_a_new:.1f} m / {L_b_new:.1f} m."
+        return False, (tr("Merging failed: the outer straights are too short for "
+                          "the prolonged transition curves (rolled back)."))
+    return True, tr("Merged: transition curves prolonged to {0:.1f} m / {1:.1f} m.",
+                    L_a_new, L_b_new)
 
 
 # ---------------------------------------------------------------------------
@@ -5052,11 +5059,11 @@ def _merge_pi_range_singular_aux(model: "PIAlignment", k_from: int,
     """
     m = len(model.V)
     if not (1 <= k_from <= k_to <= m - 2) or k_from == k_to:
-        return False, "PI range out of bounds."
+        return False, tr("Vertex range out of bounds.")
 
     fit = _fit_run_circle(model, k_from, k_to)
     if fit is None:
-        return False, "Could not fit a radius to this range's OSM points."
+        return False, tr("Could not fit a radius to this range's OSM points.")
     cx, cy, R = fit
     center = np.array([cx, cy])
 
@@ -5075,7 +5082,7 @@ def _merge_pi_range_singular_aux(model: "PIAlignment", k_from: int,
     for i in range(n):
         v = _line_intersect(tpts[i], headings[i], tpts[i + 1], headings[i + 1])
         if v is None:
-            return False, "Auxiliary-PI construction degenerated (near-parallel legs)."
+            return False, tr("Auxiliary-vertex construction degenerated (near-parallel legs).")
         new_V.append(v)
 
     old_V, old_idx, old_pis = model.V.copy(), list(model.idx), model.pis
@@ -5115,12 +5122,12 @@ def _merge_pi_range_singular_aux(model: "PIAlignment", k_from: int,
             restore_span_snapshot(model, span_snap)
         else:
             rebuild_from_pi_model(model)
-        return False, (f"The auxiliary-PI curve could not be constructed "
-                       f"({n_arcs}/{n} arcs fit).")
-    return True, (f"PIs {k_from}–{k_to} replaced by two curves sharing one "
-                  f"radius via an auxiliary PI (δ={math.degrees(total_turn):+.1f}°, "
-                  f"R≈{R:.0f} m) — the total turn is too close to 180° for "
-                  "a single PI.")
+        return False, (tr("The auxiliary-vertex curve could not be constructed "
+                          "({0}/{1} curves fit).", n_arcs, n))
+    return True, (tr("Vertices {0}–{1} replaced by two curves sharing one "
+                     "radius via an auxiliary vertex (δ={2:+.1f}°, "
+                     "R≈{3:.0f} m) — the total turn is too close to 180° for "
+                     "a single vertex.", k_from, k_to, math.degrees(total_turn), R))
 
 
 def merge_range_ambiguity(model: "PIAlignment", k_from: int, k_to: int
@@ -5173,9 +5180,9 @@ def merge_pi_range(model: "PIAlignment", k_from: int, k_to: int,
     """
     m = len(model.V)
     if not (1 <= k_from <= k_to <= m - 2):
-        return False, "PI range out of bounds."
+        return False, tr("Vertex range out of bounds.")
     if k_from == k_to:
-        return False, "Select a range spanning at least two PIs."
+        return False, tr("Select a range spanning at least two vertices.")
 
     if prefer is not None:
         total = prefer
@@ -5186,8 +5193,8 @@ def merge_pi_range(model: "PIAlignment", k_from: int, k_to: int,
                            # own outer-tangent-intersection (wrapped) reading
 
     if total is not None and abs(math.degrees(total)) > _MERGE_MAX_TOTAL_DEG:
-        return False, (f"Total deflection {math.degrees(total):.0f}° is not "
-                       "a plausible single transition.")
+        return False, (tr("Total deflection {0:.0f}° is not "
+                          "a plausible single transition.", math.degrees(total)))
     return _merge_pi_range_single(model, k_from, k_to, total_turn=total)
 
 
@@ -5213,9 +5220,9 @@ def _merge_pi_range_single(model: "PIAlignment", k_from: int, k_to: int,
     """
     m = len(model.V)
     if not (1 <= k_from <= k_to <= m - 2):
-        return False, "PI range out of bounds."
+        return False, tr("Vertex range out of bounds.")
     if k_from == k_to:
-        return False, "Select a range spanning at least two PIs."
+        return False, tr("Select a range spanning at least two vertices.")
 
     A  = model.V[k_from - 1]   # start of incoming tangent
     P1 = model.V[k_from]       # first PI
@@ -5227,8 +5234,8 @@ def _merge_pi_range_single(model: "PIAlignment", k_from: int, k_to: int,
     delta   = _wrap_pi(phi_out - phi_in)
     sin_d   = math.sin(delta)
     if abs(sin_d) < 1e-9:
-        return False, ("The outer tangents are parallel — no single curve "
-                       "can connect them.")
+        return False, (tr("The outer straights are parallel — no single curve "
+                          "can connect them."))
 
     # Intersection: P1 + t·û_in = P2 − s·û_out  (t ahead of P1, s behind P2).
     # This is the unique intersection of the two tangent LINES — it does not
@@ -5247,12 +5254,12 @@ def _merge_pi_range_single(model: "PIAlignment", k_from: int, k_to: int,
         ok, msg = _merge_pi_range_singular_aux(model, k_from, k_to, turn)
         if ok:
             return True, msg
-        return False, (f"Total turn {math.degrees(turn):+.1f}° is too close "
-                       "to 180° — the boundary tangents are nearly parallel "
-                       "and never meet at a finite curve.")
+        return False, (tr("Total turn {0:+.1f}° is too close "
+                          "to 180° — the boundary tangents are nearly parallel "
+                          "and never meet at a finite curve.", math.degrees(turn)))
     if abs(math.degrees(turn)) > _MERGE_MAX_TOTAL_DEG:
-        return False, (f"Total turn {math.degrees(turn):.0f}° is not a "
-                       "plausible single transition.")
+        return False, (tr("Total turn {0:.0f}° is not a "
+                          "plausible single transition.", math.degrees(turn)))
 
     # For a minor arc (|turn| <= 180 deg) the crossing point must be ahead
     # of P1 and before P2 — the ordinary, intuitive configuration. Past
@@ -5262,15 +5269,15 @@ def _merge_pi_range_single(model: "PIAlignment", k_from: int, k_to: int,
     # configuration, not a failure.
     if abs(turn) <= math.pi:
         if t <= 0 or s <= 0:
-            return False, ("The tangents do not intersect ahead of the "
-                           "selected range — these PIs cannot be replaced "
-                           "by one curve (check the total deflection).")
+            return False, (tr("The tangents do not intersect ahead of the "
+                              "selected range — these vertices cannot be replaced "
+                              "by one curve (check the total deflection)."))
     else:
         if t >= 0 or s >= 0:
-            return False, ("The tangents intersect on the wrong side for a "
-                           "reflex/major-arc curve here — this range's "
-                           "total turn is not achievable as a single curve "
-                           "with the available boundary tangents.")
+            return False, (tr("The tangents intersect on the wrong side for a "
+                              "reflex/major-arc curve here — this range's "
+                              "total turn is not achievable as a single curve "
+                              "with the available boundary tangents."))
     PI_new = P1 + t * np.array([math.cos(phi_in), math.sin(phi_in)])
 
     # Snapshot for rollback (indices get remapped in place below)
@@ -5316,10 +5323,10 @@ def _merge_pi_range_single(model: "PIAlignment", k_from: int, k_to: int,
             restore_span_snapshot(model, span_snap)   # splice-back, no rebuild
         else:
             rebuild_from_pi_model(model)
-        return False, ("The merged curve could not be constructed (no room "
-                       "for a tangent-fitting radius) — rolled back.")
-    return True, (f"PIs {k_from}–{k_to} replaced by a single curve "
-                  f"(δ={math.degrees(turn):+.1f}°).")
+        return False, (tr("The merged curve could not be constructed (no room "
+                          "for a tangent-fitting radius) — rolled back."))
+    return True, (tr("Vertices {0}–{1} replaced by a single curve "
+                     "(δ={2:+.1f}°).", k_from, k_to, math.degrees(turn)))
 
 
 def undo_merge(model: "PIAlignment", pi_a: int) -> tuple[bool, str]:
@@ -5327,7 +5334,7 @@ def undo_merge(model: "PIAlignment", pi_a: int) -> tuple[bool, str]:
     pids = {p.index: p for p in model.pis}
     a = pids.get(pi_a)
     if a is None or not a.merged_with_next:
-        return False, "This PI has no merge to undo."
+        return False, tr("This vertex has no merge to undo.")
     b = pids.get(a.merge_partner)
     k_hi = a.merge_partner if (b is not None
                                and a.merge_partner > pi_a) else pi_a
@@ -5340,7 +5347,7 @@ def undo_merge(model: "PIAlignment", pi_a: int) -> tuple[bool, str]:
         b.premerge_spiral_len = -1.0
         b.merged_with_prev = False
     rebuild_pi_span(model, pi_a, k_hi)
-    return True, "Merge undone."
+    return True, tr("Merge undone.")
 
 
 # ---------------------------------------------------------------------------
@@ -5430,12 +5437,12 @@ def _defect_reason(model: "PIAlignment", k_lo: int, k_hi: int,
         p = model.pis[j - 1]
         if (not p.omitted and j not in built
                 and abs(_polygon_deflection(model.V, j)) >= _PI_EPS_ANG):
-            return (f"the curve at PI {j} no longer fits between its "
-                    "tangents (C1 would break)")
+            return (tr("the curve at vertex {0} no longer fits between its "
+                       "tangents, there would be a kink", j))
     els = model.elements
     a = els[at].get("element_id", "?") if at < len(els) else "?"
     b = els[at + 1].get("element_id", "?") if at + 1 < len(els) else "?"
-    return f"C1 would break between {a} and {b} ({deg:.2f}°)"
+    return tr("there would be a kink between {0} and {1} ({2:.2f}°)", a, b, deg)
 
 
 def _guarded_polygon_edit(model: "PIAlignment", mutate, k_lo: int, k_hi: int,
@@ -5523,22 +5530,22 @@ def insert_pi(model: "PIAlignment", j_ref: int) -> tuple[bool, str]:
     m = len(model.V)
     idx = model.idx
     if not (0 <= j_ref < len(model.xy_ref)):
-        return False, "Point index out of bounds."
+        return False, tr("Point index out of bounds.")
     if j_ref <= idx[0] or j_ref >= idx[-1]:
-        return False, "Pick a point strictly between the alignment's endpoints."
+        return False, tr("Pick a point strictly between the alignment's endpoints.")
 
     # Locate the leg V[k] .. V[k+1] whose OSM range contains j_ref.
     k = bisect.bisect_right(idx, j_ref) - 1
     k = max(0, min(k, m - 2))
     if idx[k] == j_ref or idx[k + 1] == j_ref:
-        return False, "That point already is a PI."
+        return False, tr("That point already is a vertex.")
 
     reason = _guarded_polygon_edit(
         model, lambda: _insert_vertex(model, k, model.xy_ref[j_ref], j_ref),
         k + 1, k + 1, k_shift=1)
     if reason is not None:
-        return False, f"No PI inserted: {reason}."
-    return True, f"PI {k + 1} inserted."
+        return False, tr("No vertex inserted: {0}.", reason)
+    return True, tr("Vertex {0} inserted.", k + 1)
 
 
 def add_pi(model: "PIAlignment", leg: int, xy_proj) -> tuple[bool, str]:
@@ -5555,7 +5562,7 @@ def add_pi(model: "PIAlignment", leg: int, xy_proj) -> tuple[bool, str]:
     """
     m = len(model.V)
     if not (0 <= leg <= m - 2):
-        return False, "Leg index out of bounds."
+        return False, tr("Leg index out of bounds.")
     xy = np.asarray(xy_proj, dtype=float)
     lo, hi = model.idx[leg], model.idx[leg + 1]
     j = nearest_xy_ref_index(model, xy)
@@ -5565,8 +5572,8 @@ def add_pi(model: "PIAlignment", leg: int, xy_proj) -> tuple[bool, str]:
         model, lambda: _insert_vertex(model, leg, xy, j),
         leg + 1, leg + 1, k_shift=1)
     if reason is not None:
-        return False, f"No PI added: {reason}."
-    return True, f"PI {leg + 1} added."
+        return False, tr("No vertex added: {0}.", reason)
+    return True, tr("Vertex {0} added.", leg + 1)
 
 
 def move_pi(model: "PIAlignment", k: int, xy_proj, *,
@@ -5593,7 +5600,7 @@ def move_pi(model: "PIAlignment", k: int, xy_proj, *,
     """
     m = len(model.V)
     if not (1 <= k <= m - 2):
-        return False, "PI index out of bounds."
+        return False, tr("Vertex index out of bounds.")
     xy = np.asarray(xy_proj, dtype=float)
 
     def _mutate():
@@ -5609,8 +5616,8 @@ def move_pi(model: "PIAlignment", k: int, xy_proj, *,
 
     reason = _guarded_polygon_edit(model, _mutate, k, k)
     if reason is not None:
-        return False, f"PI {k} can't go there: {reason}."
-    return True, f"PI {k} moved."
+        return False, tr("Vertex {0} can't go there: {1}.", k, reason)
+    return True, tr("Vertex {0} moved.", k)
 
 
 def delete_pi(model: "PIAlignment", k: int) -> tuple[bool, str]:
@@ -5624,9 +5631,9 @@ def delete_pi(model: "PIAlignment", k: int) -> tuple[bool, str]:
     """
     m = len(model.V)
     if not (1 <= k <= m - 2):
-        return False, "PI index out of bounds."
+        return False, tr("Vertex index out of bounds.")
     if m <= 3:
-        return False, "Cannot delete the only remaining PI."
+        return False, tr("Cannot delete the only remaining vertex.")
 
     def _mutate():
         model.V = np.vstack([model.V[:k], model.V[k + 1:]])
@@ -5643,8 +5650,8 @@ def delete_pi(model: "PIAlignment", k: int) -> tuple[bool, str]:
 
     reason = _guarded_polygon_edit(model, _mutate, k, k - 1, k_shift=-1)
     if reason is not None:
-        return False, f"PI {k} can't be deleted: {reason}."
-    return True, f"PI {k} deleted."
+        return False, tr("Vertex {0} can't be deleted: {1}.", k, reason)
+    return True, tr("Vertex {0} deleted.", k)
 
 
 def trim_alignment(model: "PIAlignment", j_start: int, j_end: int
@@ -5661,12 +5668,12 @@ def trim_alignment(model: "PIAlignment", j_start: int, j_end: int
 
     n = len(model.xy_ref)
     if not (0 <= j_start < j_end < n):
-        return False, "Invalid trim range."
+        return False, tr("Invalid trim range.")
 
     keep = [k for k in range(len(model.V))
             if j_start <= model.idx[k] <= j_end]
     if len(keep) < 2:
-        return False, "Trim range too small — no vertices remain."
+        return False, tr("Trim range too small — no vertices remain.")
 
     old_V, old_idx, old_pis = model.V, model.idx, model.pis
     old_xy, old_chain = model.xy_ref, model.chainages_ref
@@ -5697,9 +5704,9 @@ def trim_alignment(model: "PIAlignment", j_start: int, j_end: int
         model.xy_ref, model.chainages_ref = old_xy, old_chain
         model.V, model.idx, model.pis = old_V, old_idx, old_pis
         rebuild_from_pi_model(model)
-        return False, "Trim produced an empty alignment — rolled back."
-    return True, (f"Trimmed to {len(new_xy_ref)} OSM points "
-                  f"(was {n}); {len(new_pis)} PIs remain.")
+        return False, tr("Trim produced an empty alignment — rolled back.")
+    return True, (tr("Trimmed to {0} OSM points "
+                     "(was {1}); {2} vertices remain.", len(new_xy_ref), n, len(new_pis)))
 
 
 # ---------------------------------------------------------------------------
@@ -5826,7 +5833,7 @@ def find_consolidation_groups(
         arcs = [e for e in trial.elements
                 if e.get("type") == "Arc" and e.get("_pi") == k_from]
         if not arcs:
-            rec["reason"] = "Merged curve could not be constructed."
+            rec["reason"] = tr("Merged curve could not be constructed.")
             out.append(rec)
             continue
         rec["radius_after"] = round(float(arcs[0]["radius"]), 1)
@@ -5838,10 +5845,10 @@ def find_consolidation_groups(
         rec["max_dev"] = round(dev, 3)
         if dev <= max_dev_m:
             rec["ok"] = True
-            rec["reason"] = "within tolerance"
+            rec["reason"] = tr("within tolerance")
         else:
-            rec["reason"] = (f"merged curve deviates {dev:.2f} m "
-                             f"(limit {max_dev_m:.2f} m)")
+            rec["reason"] = (tr("merged curve deviates {0:.2f} m "
+                                "(limit {1:.2f} m)", dev, max_dev_m))
         out.append(rec)
     return out
 
@@ -5866,7 +5873,7 @@ def apply_consolidation(model: "PIAlignment", groups: list[dict],
     applied = 0
     for n_done, g in enumerate(todo, start=1):
         ok, msg = merge_pi_range(model, g["k_from"], g["k_to"])
-        msgs.append(f"PIs {g['k_from']}–{g['k_to']}: {msg}")
+        msgs.append(tr("Vertices {0}–{1}: {2}", g['k_from'], g['k_to'], msg))
         if ok:
             applied += 1
         if progress_cb:
@@ -5910,7 +5917,7 @@ def auto_consolidate(model: "PIAlignment", max_straight_m: float = 30.0,
             break
         total_applied += n
         for m in msgs:
-            model.log.append(f"Auto-consolidate: {m}")
+            model.log.append(tr("Auto-consolidate: {0}", m))
     return total_applied
 
 
@@ -6023,7 +6030,7 @@ def batch_extend_spirals(model: "PIAlignment", target_length: float, *,
         if current_L >= target_length - 1e-6:
             result.skipped += 1
             result.notes.append(
-                (k, "skipped", f"already at/above {target_length:.0f} m"))
+                (k, "skipped", tr("already at/above {0:.0f} m", target_length)))
             if progress_cb:
                 progress_cb(n_done, total)
             continue
@@ -6044,7 +6051,7 @@ def batch_extend_spirals(model: "PIAlignment", target_length: float, *,
                 restore_span_snapshot(model, snap)
                 result.skipped += 1
                 result.notes.append(
-                    (k, "skipped", f"no radius ≥ {floor:.0f} m fits here"))
+                    (k, "skipped", tr("no radius ≥ {0:.0f} m fits here", floor)))
                 if progress_cb:
                     progress_cb(n_done, total)
                 continue
@@ -6070,7 +6077,7 @@ def batch_extend_spirals(model: "PIAlignment", target_length: float, *,
             # pointless mutation from a batch pass.
             restore_span_snapshot(model, snap)
             result.skipped += 1
-            result.notes.append((k, "skipped", "no feasible spiral length here"))
+            result.notes.append((k, "skipped", tr("no feasible transition length here")))
             if progress_cb:
                 progress_cb(n_done, total)
             continue
@@ -6081,11 +6088,11 @@ def batch_extend_spirals(model: "PIAlignment", target_length: float, *,
         if length_clamped or radius_clamped:
             reasons = []
             if length_clamped:
-                reasons.append(f"spiral length limited to {applied_L:.0f} m")
+                reasons.append(tr("transition length limited to {0:.0f} m", applied_L))
             if radius_clamped:
-                reasons.append(f"radius limited to {applied_R:.0f} m")
+                reasons.append(tr("radius limited to {0:.0f} m", applied_R))
             result.clamped += 1
-            result.notes.append((k, "clamped", "; ".join(reasons) + " (tangent room)"))
+            result.notes.append((k, "clamped", "; ".join(reasons) + tr(" (tangent room)")))
         else:
             result.lengthened += 1
             result.notes.append(

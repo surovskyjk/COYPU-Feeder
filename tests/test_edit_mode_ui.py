@@ -188,6 +188,7 @@ class _FakeApp:
         self._elements = list(model.elements)
         self.map_widget = MagicMock()
         self.log_panel = MagicMock()
+        self.message_bar = MagicMock()
         self.element_table = MagicMock()
         self.changed = []
         self.overlay = []
@@ -298,7 +299,7 @@ class TestAddGesture:
         fake.map_widget.shift_pi_locks.assert_called_once_with(2, 1, unlock=2)
         fake.element_table.select_pi_curve.assert_called_once_with(2)
         assert len(fake._edit_history._undo) == 1
-        assert fake._edit_history.peek_undo_label() == "add PI 2"
+        assert fake._edit_history.peek_undo_label() == "add vertex 2"
         assert not C._c1_junction_report(model.elements)
 
     def test_release_without_live_preview(self):
@@ -344,7 +345,7 @@ class TestEditHistoryCancel:
         model = build_model(RUN3)
         before = _exact_state(model)
         hist = EditHistory()
-        hist.push(model, "add PI 2")
+        hist.push(model, "add vertex 2")
         assert C.add_pi(model, 1, _offset_point(model, 1, 25.0))[0]
         assert hist.cancel_last(model)
         assert _exact_state(model) == before

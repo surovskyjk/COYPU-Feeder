@@ -7,14 +7,15 @@ profile and a cant block, and — when the station list of Step 6 is not empty �
 CSV** next to it. Nothing in this step changes the alignment; you can go back, edit and export
 again as often as you like.
 
-![Step 9 after a successful export: output coordinate system S-JTSK, the progress bar at 100 % and the exported alignment on the map](../img/09-export-done.png)
+If the alignment has changed since the terrain was sampled, a message says that the file would
+carry the old heights. Sample the terrain again first.
 
-*Step 9 after a successful export of the example line (basemap: ČÚZK Ortofoto).*
+![The step Export after a successful export in S-JTSK](../img/09-export-done.png)
 
 ## Output coordinate system
 
 The application computes the whole alignment in metres in a UTM zone chosen automatically from
-the position of the track (the *working system*). In the **Output Coordinate System** box you
+the position of the track (the *working system*). In the **Coordinate system** box you
 choose the system the file is written in; all coordinates are transformed when the file is
 written.
 
@@ -40,19 +41,19 @@ The presets:
 For Czech data, COYPU works with **S-JTSK / Krovak East North (EPSG:5514)**.
 
 > **Lengths and chainages depend on the output system.** When the file is written in a projected
-> system other than the working system, every length, radius and spiral parameter, and therefore
+> system other than the working system, every length, radius and transition curve parameter, and therefore
 > every chainage in `<CoordGeom>` and `<Cant>`, is measured in the output system's map projection.
 > The chainages of the vertical profile and of the stations CSV stay those of the working system.
 > The two therefore differ slightly, and the difference grows with the length of the line. If they
 > must match exactly, export with **Auto UTM (from track centroid)**.
 >
 > **WGS 84 changes only the coordinates.** With **WGS 84 (EPSG:4326)** the coordinates are
-> latitude and longitude in decimal degrees; every length, radius, spiral parameter and chainage
+> latitude and longitude in decimal degrees; every length, radius, transition curve parameter and chainage
 > stays in metres, exactly as computed in the working system, so it matches the vertical profile
 > and the stations CSV. `<Units>` states both: `linearUnit="meter"` and
 > `latLongAngularUnit="decimal degrees"`.
 >
-> **Do not use WGS 84 for COYPU.** COYPU draws arcs and spirals directly in the file's
+> **Do not use WGS 84 for COYPU.** COYPU draws circular curves and transition curves directly in the file's
 > coordinates, with the file's lengths and radii, so it needs a projected system in metres such
 > as S-JTSK.
 
@@ -63,20 +64,20 @@ For Czech data, COYPU works with **S-JTSK / Krovak East North (EPSG:5514)**.
 3. Click **Browse…**. In the dialog **Save LandXML file** choose a folder and a file name and click
    **Save**. The path appears in the field next to the button (its placeholder reads *Choose
    output file…*).
-4. Optionally click **👁 Preview LandXML** to look at the file before it is written (see below).
-5. Click **▶ Start Export**. The progress bar and the line under it show the stage:
+4. Optionally click **Preview…** to look at the file before it is written (see below).
+5. Click **Export**. The progress bar and the line under it show the stage:
    - *Reconstructing geometry (1/1): …*
-   - *Using confirmed vertical profile (1/1): …* — or, if no terrain was sampled in Step 8,
+   - *Using confirmed vertical alignment (1/1): …* — or, if no terrain was sampled in Step 8,
      *Querying DEM elevation (1/1): …* together with *Chainage: … / … m*
    - *Reprojecting to EPSG:…*
    - *Building LandXML…*
    - *Writing file…*
    - *Wrote N station(s) to ….csv* (only when there are stations)
-6. Wait for **Export complete!**. The status bar repeats the result with the EPSG code and the
+6. Wait for **Export finished.** The status bar repeats the result with the EPSG code and the
    path of the file.
 
-While the export runs, **▶ Start Export** and **← Back to Vertical Profile** are disabled. If something
-goes wrong, a dialog **Export failed** shows the reason (see
+While the export runs, **Export** and **Back** are disabled. If something
+goes wrong, a red message above the map shows the reason (see
 [Troubleshooting](12-troubleshooting.md)).
 
 ## What is written
@@ -93,7 +94,7 @@ projected once more onto the exported alignment.
 **The vertical profile.** The export writes the profile of Step 8 as it is — the PVIs and, if
 switched on, the parabolic vertical curves (`<ParaCurve>`). The terrain is not queried again.
 Only when no terrain was sampled in Step 8 does the export sample it itself: along the original
-OSM track (not the fitted alignment), with **Elevation sample interval:**, **Vertical curve
+OSM track (not the fitted alignment), with **Sample interval:**, **Vertical curve
 length:** and **Elevation source:** from Step 3, and with a simpler fit that has no gradient limit.
 This takes several minutes on a long line. Sample and confirm the profile in Step 8 instead —
 see [chapter 8](08-vertical-profile.md).
@@ -109,16 +110,15 @@ in Step 3 is ČÚZK DMR 5G — the ČÚZK credit.
 
 ## Previewing the LandXML
 
-**👁 Preview LandXML** builds the file in memory, in the output system you chose, and shows it in
+**Preview…** builds the file in memory, in the output system you chose, and shows it in
 a read-only window titled **LandXML preview — EPSG:…**. Nothing is written to disk.
 
 ![The LandXML preview window: the Project description, units, the coordinate system EPSG:5514 and the first Line, Spiral and Curve elements](../img/09-landxml-preview.png)
 
-*Part of the preview of the example line in S-JTSK (EPSG:5514), without positive coordinates.*
+*Preview of line 092 in S-JTSK (EPSG:5514), without positive coordinates.*
 
 The note at the top of the window says whether the vertical `<Profile>` is included. If no
-profile exists yet, it says *No vertical &lt;Profile&gt; yet — confirm one in the Vertical
-Profile step, or it is sampled from the DEM during the export itself.*
+profile exists yet, it says *There is no vertical alignment yet. Confirm one in the step Vertical alignment, otherwise it is measured during the export.*
 
 ## After the export
 
@@ -127,18 +127,14 @@ element colours (see the map legend); hover an element to see its parameters. Tw
 
 | Button | What it does |
 |---|---|
-| **📍 Zoom to exported line** | zooms the map to the exported alignment |
-| **🔄 Export Another Railway** | clears the current project and returns to Step 1 |
+| **Show exported line** | zooms the map to the exported alignment |
+| **Export another railway** | clears the current project and returns to Step 1 |
 
-> **Save before you start over.** **🔄 Export Another Railway** clears the tracks, the alignment,
+> **Save before you start over.** **Export another railway** clears the tracks, the alignment,
 > the stations and the profile at once, without asking whether you want to save. Save the project
-> first with **File ▸ Save project** (Ctrl+S) if you want to keep it.
+> first with **Project ▸ Save** (Ctrl+S) if you want to keep it.
 
-The note above the buttons still describes the overlays as a red solid line and a cyan dashed
-line; in version 1.3.0 the map uses the colours of the legend instead.
-
-**← Back to Vertical Profile** goes back one step, to **Step 8 — Vertical Profile**. To edit the alignment,
-click **5 Refine & Consolidate** in the sidebar. After an edit, Step 9 is refreshed from the new
+**Back** goes back one step, to **Vertical alignment**. To edit the alignment, click **Edit alignment** in the workflow. After an edit, Step 9 is refreshed from the new
 geometry the next time you open it; export again to update the files.
 
 The export settings (output system, file name) are not stored in the project file — choose them
@@ -146,4 +142,4 @@ again after reopening a project.
 
 ---
 
-[← Previous: Vertical profile](08-vertical-profile.md) · [Contents](index.md) · [Next: Projects and settings →](10-projects-and-settings.md)
+[← Previous: Vertical alignment](08-vertical-profile.md) · [Contents](index.md) · [Next: Projects and settings →](10-projects-and-settings.md)

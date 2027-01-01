@@ -10,7 +10,7 @@ overflow chevron or (for a plain QHBoxLayout) content simply clipping.
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt, QTimer
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QScrollArea, QToolButton, QWidget,
 )
@@ -22,6 +22,8 @@ class ScrollableRow(QScrollArea):
     single-row bar, so any wheel tick over it (Shift-held or not) pans
     horizontally instead of doing nothing."""
 
+    follow_height = False
+
     def wheelEvent(self, event):
         delta = event.angleDelta().y() or event.angleDelta().x()
         if delta:
@@ -30,6 +32,26 @@ class ScrollableRow(QScrollArea):
             event.accept()
         else:
             super().wheelEvent(event)
+
+    def eventFilter(self, watched, event):
+        """The content keeps its natural size. That size changes with the
+        style sheet, which arrives only after the row has been built."""
+        if watched is self.widget() and event.type() in (
+                QEvent.Type.LayoutRequest, QEvent.Type.StyleChange,
+                QEvent.Type.Polish, QEvent.Type.Show):
+            # The layout takes the new hints only after this event
+            QTimer.singleShot(0, self, self._fit_content)
+        return super().eventFilter(watched, event)
+
+    def _fit_content(self):
+        content = self.widget()
+        if content is None:
+            return
+        hint = content.sizeHint()
+        if hint != content.size():
+            content.resize(hint)
+        if self.follow_height and hint.height() != self.height():
+            self.setFixedHeight(hint.height())
 
 
 def mount_horizontal_scroll(content: QWidget, parent=None,
@@ -63,6 +85,8 @@ def mount_horizontal_scroll(content: QWidget, parent=None,
     scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
     scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
     scroll.setFrameShape(QFrame.Shape.NoFrame)
+    scroll.follow_height = fixed_height is None
+    content.installEventFilter(scroll)
     if fixed_height is None:
         fixed_height = content.sizeHint().height()
     scroll.setFixedHeight(fixed_height)

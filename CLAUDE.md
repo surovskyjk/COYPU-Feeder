@@ -30,9 +30,9 @@ Desktop PySide6 app converting OSM railway polylines into C1-continuous LandXML 
 - **Polygon edits keep the chain on the tangent polygon and C1, or are refused.** `move_pi` / `add_pi` / `insert_pi` / `delete_pi` all go through `_guarded_polygon_edit`: it checks the spliced window with `_junction_defect` and, when a curve no longer fits between its tangents (it gets dropped, leaving a kink), rolls back *exactly* — V, idx, the PI list and indices, every `PIData` field, elements/stubs/stats/log — and returns `(False, reason)`. `_c1_junction_report` reads a Line's heading from `direction_rad`, so it cannot see a connector running backwards; `_junction_defect` also checks the Line's own bearing. After changing `V`, call `_refresh_pi_geometry` on the affected PIs (it keeps `xy`, `deflection` and `merged_turn` in sync).
 - `PIData.merged_turn` (set by every merge, auto-consolidation included) only **picks the branch** (minor vs reflex) in `_build_zone_range`; the magnitude always comes from the polygon (`_turn_on_branch`). Building a stale stored turn (after a drag next to a merged PI) used to exit the curve off its leg — the C1 breaks found in saved projects; such files now heal on load.
 - **Omitted PIs are skipped by the construction** (the "effective polygon", `_next_active`): the previous curve exits towards the next non-omitted vertex, so omit keeps C1 (it used to leave a kink the size of the omitted deflection). `rebuild_pi_span` therefore starts at the last non-omitted zone before the edit, not just `k_lo - 1`.
-- Curve-run consolidation (`find_consolidation_groups` / `apply_consolidation`, in `Step5Design`'s collapsible "Consolidate curve runs" section) trials merges on a `_light_copy` (NOT `deepcopy` — shares `xy_ref`/`chainages_ref` by reference, copies only what a trial merge mutates), then applies accepted groups **back-to-front** so PI indices stay valid. Automatic consolidation also runs during candidate generation (`auto_consolidate`, gated by the `auto_consolidate` setting) — most runs are already merged by the time Step 5 opens.
+- Curve-run consolidation (`find_consolidation_groups` / `apply_consolidation`, in `Step5Design`'s "Curve runs" window, `runs_window`) trials merges on a `_light_copy` (NOT `deepcopy` — shares `xy_ref`/`chainages_ref` by reference, copies only what a trial merge mutates), then applies accepted groups **back-to-front** so PI indices stay valid. Automatic consolidation also runs during candidate generation (`auto_consolidate`, gated by the `auto_consolidate` setting) — most runs are already merged by the time Step 5 opens.
 
-`gui/app.py` (`App`) is the **single owner** of the working `_pi_model`/`_elements`. Steps never keep their own copy: `Step5Design` (Refine & Consolidate — manual editing AND curve-run consolidation live in one step/one widget) binds the shared element-table dock to the same model object (so undo/restore must mutate the model in place, not replace it). Navigation is free, not gated: `_step_reasons()` computes prerequisites, edits mark downstream steps (Stations/Cross-section/Export) stale via `_mark_stale()`, and stale steps re-prepare from current geometry on entry. Step indices use the symbolic constants `S_FIND..S_EXPORT` — never bare integers.
+`gui/app.py` (`App`) is the **single owner** of the working `_pi_model`/`_elements`. Steps never keep their own copy: `Step5Design` (Edit alignment: it holds the element table and owns the windows for curve runs and transition curves) binds the element table to the same model object (so undo/restore must mutate the model in place, not replace it). Navigation is free, not gated: `_step_reasons()` computes prerequisites, edits mark downstream steps (Stations/Cross-section/Export) stale via `_mark_stale()`, and stale steps re-prepare from current geometry on entry. Step indices use the symbolic constants `S_FIND..S_EXPORT` — never bare integers.
 
 Note the step *file names* do not match the 9-step UI numbering (`step6_stations.py`, `step6_crosssection.py`, `step8_vertical.py`, `step7_export.py` are UI steps 6–9; `step5_design.py` is UI step 5, hosting the old Refine+Consolidate widgets merged into one); the stack order in `app.py` is authoritative. `.coypuf` files persist the current step index (`project_io.py`); files older than format 1.3 carry it under the pre-merge 9-step numbering, and files older than 2.0 under the 8-step numbering that predates the Vertical Profile step — `_migrate_step` chains both remappings, and its clamp constant `_MAX_STEP` must stay equal to `N_STEPS - 1` (asserted in `tests/test_step_migration.py`).
 
@@ -47,7 +47,17 @@ Note the step *file names* do not match the 9-step UI numbering (`step6_stations
 - `z_raw` carries `NaN` for DEM misses all the way into `.coypuf` (round-trips as the literal `nan` through `_pnt_list`/`_parse_pnt_list`); `rebuild_profile` bridges the gaps. Never bake a substitute 0 m into the stored samples.
 - The profile ↔ map hover link uses `chainage_lookup` (the same sampler, so the same station axis), cached in `App` and keyed on the `_elements` list object; it is armed only in `S_VERTICAL` (`_sync_profile_link`). `ProfileCanvas.set_cursor_station` (map → profile) never emits `hover_changed`, so the two directions cannot echo.
 
-The bottom row under the map is one `QStackedWidget` slot (`_detail_stack`) showing the element table, the Step 6 station table or the profile canvas — `_bottom_page(idx)` decides. Build it through `_make_bottom_splitter`: `setChildrenCollapsible(False)` must precede the first `setSizes`, or a pane given 0 px is flagged collapsed for good (how the profile used to start hidden).
+### Main screen
+
+`App._build_layout`: ribbon on top, then the workflow, the map (station table and log under it when open) and the step panel side by side, then `_strip_stack` over the full width, then the status bar.
+
+- Commands are `QAction`s in `App._cmd`, made once by `_command(...)`. The ribbon (`_RIBBON`), the command field and the map menu all show the same actions, and `_refresh_commands` is the only place that turns them on and off.
+- `_strip_page(idx)` decides what the strip shows: the profile canvas in `S_VERTICAL`, else `LineStrip` once there are elements. The strip only draws `model.last_stats`, it never measures.
+- The cursor joins map, table and strip through `_on_chainage_picked` / `_move_cursor_to`. `LineStrip.set_cursor` never emits, so they cannot echo.
+- `_step_results()` gives the sign and the result line of every workflow step; `_outdated` marks results older than the alignment.
+- A step panel is built with `step_form(...)` and `step_footer(...)` from `steps/_widgets.py`: the form scrolls, the footer with Back and the one filled button does not. Windows end with `window_buttons(...)`, and a question is asked with `ask(...)` / `choose(...)` from `gui/window.py`, never with Yes and No.
+- A window opens only for a decision. Everything else is `tell(widget, level, text, key, action)` from `gui/states.py`, a message above the work: what happened, where, what to do next. A hint (no key) leaves with the next step or edit, a failure has its own key and stays until `settle(widget, key)`. An empty list says why with `EmptyNote`.
+- Forms share one width (`_form_width`), so the map keeps its size between steps; only the element table is wider and draggable. Build splitters through `_make_splitter`: `setChildrenCollapsible(False)` must precede the first `setSizes`, or a pane given 0 px stays collapsed for good.
 
 ### Stations mirror COYPU's stop records
 
@@ -71,6 +81,21 @@ A merge click on a 1,700-element line went from 171 s to 0.6 s, then to 15 ms on
 - The Leaflet map (`gui/static/map.html`, loaded in QWebEngineView) uses shared `L.canvas()` renderers (`preferCanvas: true` on the map itself), lazily-created glow polylines that are removed (not just hidden) once unselected, and JSON.parse for payloads over ~50 KB instead of a JS literal.
 
 When touching geometry code, prove behavior preservation: fingerprint every element (length/radius/station/coords rounded to 9 decimals) before and after, plus max_dev/mean_dev/rmse/C1/endpoint metrics — bit-identical output is the expectation, not "close". Deviation stats (`compute_deviation_stats`/`metrics_from_stats`) carry `mean_deviation` alongside `max_deviation`/`rmse` — any new dict built from these keys (trial copies, snapshots, empty-case fallbacks) must include it too, or a downstream `**metrics` unpack into `CandidateAlignment` will raise.
+
+### Look
+
+- `src/coypu_ui/` is an unchanged copy of the COYPU UI manual (version in its README). Never edit it or retype its values; replace the whole copy instead.
+- `gui/design_look.py` is the only reader of that copy. Colours come from `theme.current_tokens()`, icons from `gui/icons.py`, line and point colours from `gui/palette.py`. `tests/test_shared_look.py` guards this.
+- The map page and its legend follow the ground of the tiles (`palette.map_tokens()`), not the app theme. `map.html` holds no colours of its own.
+- Shown numbers and chainages go through `gui/number_format.py`, number fields are its `DecimalSpinBox`. Files and exports never do. Words follow `docs/language.md` of the manual: straight, circular curve, transition curve, chainage, vertical alignment. The model keeps its own names (`Line`, `Arc`, `Spiral`); `palette.kind_name()` translates them.
+- `docs/look/README.md` holds the approved main screen, the list of commands and the gaps found in the manual.
+
+### Languages
+
+- Every text people read goes through `tr("English text {0}", value)` from `src/i18n.py`. The English text is the key, the German one is in `src/translations/de.json`. `tests/test_i18n.py` fails when one is missing, left over or holds other values.
+- Never pass an f-string to `tr`, and use `nf.count(n, "track", "tracks")` for a number with its noun. Texts of `map.html` go through its own `T("…")`; the app hands it the table.
+- Constants of a module are translated when it is imported, so `main.py` sets the language before it imports the GUI, and a change needs a restart.
+- Texts written into LandXML, CSV and `.coypuf` are never translated. Terms to check with a German speaker: `docs/look/german-terms.md`.
 
 ### Data sources
 

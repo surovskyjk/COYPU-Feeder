@@ -88,7 +88,7 @@ class TestLivePreviewGesture:
         spin.setValue(spin.value() * 0.8)   # one tick
         new_value = spin.value()   # QDoubleSpinBox rounds to its `decimals`
 
-        assert calls == [("push", "radius/spiral change")]
+        assert calls == [("push", "change of radius or transition length")]
         assert table._preview_pending == (pi_index, "radius", new_value)
         assert not rebuilt_calls   # preview tick must NOT trigger the full path
 
@@ -111,7 +111,7 @@ class TestLivePreviewGesture:
             spin.setValue(base * f)
             table._apply_preview_tick()
 
-        assert calls == [("push", "radius/spiral change")], (
+        assert calls == [("push", "change of radius or transition length")], (
             "a multi-tick gesture on the SAME cell must push exactly one "
             "history entry, not one per tick")
 
@@ -124,13 +124,13 @@ class TestLivePreviewGesture:
         new_value = spin.value() * 0.8
         spin.setValue(new_value)
         table._apply_preview_tick()
-        assert calls == [("push", "radius/spiral change")]
+        assert calls == [("push", "change of radius or transition length")]
 
         rebuilt_calls = []
         table.rebuilt.connect(lambda *a: rebuilt_calls.append(a))
         table._apply_pending()   # simulate the debounce firing (the full commit)
 
-        assert calls == [("push", "radius/spiral change")], (
+        assert calls == [("push", "change of radius or transition length")], (
             "the debounced commit must not push a SECOND history entry for "
             "a gesture that already pushed one at its first tick")
         assert len(rebuilt_calls) == 1
@@ -154,7 +154,7 @@ class TestLivePreviewGesture:
         assert calls == []   # no early push — only _apply_pending pushes
 
         table._apply_pending()
-        assert calls == [("push", "radius/spiral change")]
+        assert calls == [("push", "change of radius or transition length")]
 
     def test_spiral_length_column_also_gets_live_preview(self):
         model = _make_model()

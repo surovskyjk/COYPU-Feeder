@@ -24,6 +24,7 @@ from lxml import etree
 
 import app_meta as meta
 from geometry.stationing import DEFAULT_SP_THRESHOLD
+from i18n import tr
 
 FILE_VERSION = "2.1"   # 1.1 added PI/@chainNext (legacy, read-only now);
                         # 1.2 adds PI/@mergedTurn (single-PI reflex merges);
@@ -302,7 +303,7 @@ def load_project(filepath: str) -> dict:
     tree = etree.parse(filepath)
     root = tree.getroot()
     if root.tag != "CoypuProject":
-        raise ValueError("Not a COYPU Feeder project file.")
+        raise ValueError(tr("Not a COYPU Feeder project file."))
 
     file_version = root.get("version", "1.0")
     proj = root.find("Project")
@@ -312,9 +313,10 @@ def load_project(filepath: str) -> dict:
     version_warning = None
     if _parse_version(file_version) > _parse_version(FILE_VERSION):
         version_warning = (
-            f"This project was written by a newer build (format "
-            f"{file_version}; this one writes {FILE_VERSION}). It will open, "
-            "but any data this version does not understand is lost on save.")
+            tr("This project was written by a newer build (format "
+               "{0}; this one writes {1}). It will open, "
+               "but any data this version does not understand is lost on save.",
+               file_version, FILE_VERSION))
     raw_step = int(proj.get("step", "0")) if proj is not None else 0
     state: dict = {
         "project_name": proj.get("name", "Railway Alignment") if proj is not None else "",
@@ -341,12 +343,12 @@ def load_project(filepath: str) -> dict:
 
     # Tracks
     tracks: list = []
-    tr = root.find("Tracks")
+    tracks_el = root.find("Tracks")
     sel: list = []
-    if tr is not None:
-        if tr.get("selected"):
-            sel = [int(x) for x in tr.get("selected").split()]
-        for e in tr.findall("Track"):
+    if tracks_el is not None:
+        if tracks_el.get("selected"):
+            sel = [int(x) for x in tracks_el.get("selected").split()]
+        for e in tracks_el.findall("Track"):
             t = Track()
             t.name = e.get("name", "")
             if e.get("wayIds"):

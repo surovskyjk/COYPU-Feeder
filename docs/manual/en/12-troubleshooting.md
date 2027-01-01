@@ -4,8 +4,7 @@
 
 Most problems come from the online services the application depends on: the Overpass servers
 (OpenStreetMap data), the ČÚZK and OpenTopoData terrain services and the map tile servers. The
-messages below are quoted as the application shows them. Detailed messages (per server, or a
-technical traceback) are also written to the **Log**.
+messages below are quoted as the application shows them. A message stands above the map. Details, for example the answer of each server, are in its tooltip and in the log (**View ▸ Log**).
 
 ## OpenStreetMap and the Overpass servers
 
@@ -41,7 +40,7 @@ Messages from the OSM API:
 
 | Message | What to do |
 |---|---|
-| *The requested OSM relation was not found. Please check the relation ID.* | check the number in **By relation ID:** |
+| *The requested OSM relation was not found. Please check the relation ID.* | check the number in **Or by the ID of the OSM relation** |
 | *The OpenStreetMap server is busy (HTTP …). Please try again in a minute or two.* | wait and try again |
 | *The OpenStreetMap server refused the request (HTTP …).* | try again later |
 | *Could not reach the OpenStreetMap servers. Please check your internet connection.* / *Could not connect to the OpenStreetMap servers. Please check your internet connection.* | check your connection |
@@ -50,26 +49,23 @@ Messages from the OSM API:
 
 Where the messages appear:
 
-- **Step 1 searches** — a dialog **Search error**.
-- **Loading a line** — a dialog **Fetch error**: *Could not load relation N.* followed by the
-  reason.
-- **In View** tab — the status line under the button: *Search failed: …*
-- **🔄 Update list** (Czech Railways) — *Update failed: … — keeping the current snapshot (N
+- **Searches in step 1**: *The search failed.* and the reason, with **Try again**.
+- **Loading a line**: *Relation … could not be loaded.* and the reason.
+- **Update list** (Czech Railways) — *Update failed: … — keeping the current snapshot (N
   lines).* The list you had stays usable.
-- **⚡ Auto-detect** (Step 6) — *⚠ Auto-detect failed: …*; hover the message for the details per
-  server.
-- **🏛 Municipality & population** (Step 6) — *⚠ Municipality lookup failed: …*
+- **Auto-detect** (Step 6) — *The search for stations failed.* and the reason.
+- **Municipality and population** (Step 6) — *The search for municipalities failed.* and the reason.
 
 ## Finding and loading a line
 
 | Message | Cause | What to do |
 |---|---|---|
-| *⚠ View too large (… km). Zoom in to ≤ 20 km and try again.* | the **In View** search works only for a map view of at most about 20 × 20 km | zoom in and click the search again |
-| **Invalid ID** — *Please enter a numeric OSM relation ID.* | the relation ID field contains something other than digits | type only the number |
-| **No tracks found** — *The relation was fetched but no continuous track could be extracted.* | the relation has no ways, or its ways are not connected | choose another relation, or fix the data in OpenStreetMap |
-| **Parse error** — *Failed to parse track data: …* | the downloaded data could not be read | try again; if it persists, try another relation |
-| **No tracks** — *Please select at least one track.* | **Next → Configure** in Step 2 without a selected track | select a track in the list |
-| **Cannot merge** — *These tracks' endpoints are more than 50 m apart — they don't look like one continuous line.* | **🔗 Merge selected** with tracks that do not continue each other | select only tracks that follow each other |
+| *View too large (… km). Zoom in to ≤ 20 km and try again.* | the **In view** search works only for a map view of at most about 20 × 20 km | zoom in and click the search again |
+| *The ID of an OSM relation is a whole number …* | the relation ID field contains something other than digits | type only the number |
+| *This relation holds no continuous track.* | the relation has no ways, or its ways are not connected | choose another relation, or fix the data in OpenStreetMap |
+| *The tracks of this line could not be read.* | the downloaded data could not be read | try again; if it persists, try another relation |
+| *No track is selected.* | **Use selected tracks** in step 2 without a selected track | select a track in the list |
+| *These tracks cannot be joined. Their ends are more than 50 m apart …* | **Join tracks** with tracks that do not continue each other | select only tracks that follow each other |
 
 **A line looks outdated.** Search results are cached for 1 hour and line geometry for 24 hours.
 To get the current OpenStreetMap data sooner, close the application and delete the folder
@@ -87,30 +83,28 @@ To get the current OpenStreetMap data sooner, close the application and delete t
   again.
 - **The profile is a flat line at 0 m.** No point got any elevation — neither ČÚZK nor
   OpenTopoData could be reached. Check your connection and sample again.
-- ***Sampling failed: …*** — the sampling stopped with an error; the log has the details.
-- ***⚠ The alignment changed after sampling — re-sample terrain for an exact profile.*** You
-  edited the alignment after sampling; click **Sample terrain** again.
-- **Cross-section analysis** (Step 7) shows *Error: …* in its status line when it fails.
+- ***The terrain could not be sampled.*** The sampling stopped with an error, the message says why.
+- ***Out of date: …*** You edited the alignment after sampling. Click **Sample again**.
+- **Cross-section analysis** (Step 7) says *The cross-sections could not be measured.* and the reason when it fails.
 
 ## Editing the alignment
 
 An edit that would leave a kink in the alignment or move it off its tangent polygon is refused,
-and everything stays as it was. The log, or a dialog such as **Cannot delete PI**, **Cannot merge
-PI range**, **Cannot trim**, **Cannot merge spirals** or **Cannot split here**, gives the reason.
-When you drag a PI in **Edit mode** to a position where a curve no longer fits, its ring turns red
-and the PI jumps back to its last valid position when you release it. See [chapter 6](06-refine-and-consolidate.md).
+and everything stays as it was. A message above the map gives the reason.
+When you drag a vertex in **Edit mode** to a position where a curve no longer fits, its ring turns red
+and the vertex goes back to its last valid position when you release it. See [chapter 6](06-refine-and-consolidate.md).
 
-**Editing feels slow on a very long line.** Turn off **View ▸ Live preview while editing**; the
+**Editing feels slow on a very long line.** Turn off **View ▸ Live preview**; the
 map is then redrawn when you finish an edit instead of continuously.
 
 ## Export
 
 | Message | Cause | What to do |
 |---|---|---|
-| **No file** — *Please choose an output file first.* | no file name | click **Browse…** |
-| **Invalid EPSG** — *Custom EPSG must be a number.* | **Custom EPSG:** contains something other than digits | type only the number, or clear the field to use **Preset:** |
-| **No data** — *No tracks to export.* / *No alignment to preview.* | there is no alignment yet | select a candidate in Step 4 first |
-| **Export failed** / **Preview failed** | an error while building or writing the file, for example an EPSG code that does not exist or a folder you cannot write to | read the first line of the message; choose another code or folder |
+| *There is no file to write to. Choose its name first.* | no file name | click **Browse…** |
+| *“…” is not an EPSG code. …* | **Custom EPSG:** contains something other than digits | type only the number, or clear the field to use **Preset:** |
+| *There is nothing to export.* / *There is no alignment to preview.* | there is no alignment yet | select a candidate in Step 4 first |
+| *The export to … failed.* / *The preview could not be made.* | an error while building or writing the file, for example an EPSG code that does not exist or a folder you cannot write to | read the first line of the message; choose another code or folder |
 
 **COYPU draws the alignment wrongly from a WGS 84 file.** With **WGS 84 (EPSG:4326)** the
 coordinates are degrees while lengths and radii stay in metres; COYPU needs both in the same unit.
@@ -127,25 +121,25 @@ export samples it itself. Sample and confirm the profile in Step 8 instead.
 
 | Message | Cause | What to do |
 |---|---|---|
-| **Open failed** — *Not a COYPU Feeder project file.* | the file is not a `.coypuf` project | open the project file, not an exported LandXML |
-| **Open failed** with another text | the file is damaged or incomplete | use a backup copy |
-| **Not found** — *File no longer exists: …* | an entry of **Recent projects** points to a moved or deleted file | open the file from its new place with **File ▸ Open project…** |
-| **Save failed** | the file cannot be written (read-only folder, file opened elsewhere) | save to another folder with **File ▸ Save project as…** |
-| **Nothing to save** — *Load a railway first.* | an empty project | load a line first |
-| log: *⚠ This project has no alignment elements to display …* | the project has no alignment model | open Step 4 — Candidates and select a level again |
-| log: *⚠ This project was written by a newer build …* | the file comes from a newer version | update COYPU Feeder; saving in the older version loses the data it does not know |
+| *… could not be opened. Not a COYPU Feeder project file.* | the file is not a `.coypuf` project | open the project file, not an exported LandXML |
+| *… could not be opened.* with another reason | the file is damaged or incomplete | use a backup copy |
+| *The project was not opened, … does not exist any more.* | an entry of **Recent** points to a moved or deleted file | open the file from its new place with **Project ▸ Open…** |
+| *The project was not saved to …* | the file cannot be written (read-only folder, file opened elsewhere) | save to another folder with **Project ▸ Save as…** |
+| *There is nothing to save yet. Load a line first.* | an empty project | load a line first |
+| log: *This project has no alignment elements to display …* | the project has no alignment model | open the step Candidates and select a level again |
+| log: *This project was written by a newer build …* | the file comes from a newer version | update COYPU Feeder; saving in the older version loses the data it does not know |
 
 ## The map
 
 - **The map background stays empty.** The tile server of the chosen basemap cannot be reached.
-  Choose another basemap in **Map:**. The alignment and the tracks are drawn without a basemap,
+  Choose another basemap in **Base map**. The alignment and the tracks are drawn without a basemap,
   too.
 - **CARTO Voyager / CARTO Dark Matter are greyed out.** They need a CARTO API key — see
   [chapter 10](10-projects-and-settings.md#the-carto-basemap-key).
 - ***The CARTO key could not be saved securely (credential vault unavailable) — it applies to this
   session only.*** Windows Credential Manager could not be used; the key works until you close the
   application.
-- **The land register overlay shows nothing.** It is drawn only when you zoom in close.
+- **The cadastre shows nothing.** It is drawn only when you zoom in close.
 
 ## Frequently asked questions
 
@@ -165,7 +159,7 @@ No. COYPU Feeder opens only its own `.coypuf` projects. Keep the project file if
 change the alignment later.
 
 **Can I change the alignment after exporting?**
-Yes. Go back to **5 Refine & Consolidate**, edit, and export again. Stations are snapped to the
+Yes. Go back to **Edit alignment**, edit, and export again. Stations are snapped to the
 new geometry automatically; re-sample the terrain in Step 8.
 
 **Where are my settings and the CARTO key?**

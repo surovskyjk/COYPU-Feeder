@@ -3,45 +3,74 @@
 <head>
 <meta charset="utf-8"/>
 <style>
-  /* Theme colours are pushed from Python (MapWidget._push_page_theme) so
-     gui/theme_manager.py stays the single source of truth. The values here
-     are the dark defaults that apply until that first call lands. */
-  :root {
-    --bg:     #1a1a1a;
-    --panel:  rgba(30,30,30,0.92);
-    --fg:     #f0f0f0;
-    --border: #555555;
-    --accent: #ffd54f;
-    --ok:     #43a047;
-    --muted:  #757575;
-    --link:   #1e88e5;
-    --warn:   #d68f2e;
-    --bad:    #d64545;
-  }
+  /* Every colour and size is pushed from Python before the first draw call
+     (MapWidget._push_page_theme), none is written here. */
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 400;
+               src: url("fonts/IBMPlexSans-Regular.ttf"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 600;
+               src: url("fonts/IBMPlexSans-SemiBold.ttf"); }
   html, body, #map { width:100%; height:100%; margin:0; padding:0; background:var(--bg); }
   .aln-tip {
     background: var(--panel);
     color: var(--fg);
     border: 1px solid var(--border);
-    border-radius: 4px;
-    font-family: "Segoe UI", "Helvetica Neue", sans-serif;
-    font-size: 11px;
+    border-radius: 3px;
+    font-family: var(--font);
+    font-size: var(--note);
     padding: 6px 8px;
     line-height: 1.4;
   }
   .aln-tip b { color: var(--accent); }
   .aln-tip span { color: var(--muted); }
 
-  .legend-box { padding: 8px 10px; line-height: 1.6; }
+  .legend-box { max-width: calc(100vw - 20px); box-sizing: border-box; padding: 4px 10px; line-height: 1.6; display: flex; flex-wrap: wrap;
+                column-gap: 16px; }
   .legend-row { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
   .legend-swatch {
-    display: inline-block; width: 16px; height: 3px; border-radius: 1.5px;
+    display: inline-block; width: 16px; height: 3px;
     flex: 0 0 auto;
   }
   .legend-swatch-dashed {
     background: none; height: 0; border-top: 3px dashed; width: 16px;
   }
-  .legend-label { color: var(--fg); font-size: 11px; }
+  .legend-swatch-diamond {
+    background: var(--panel); width: 7px; height: 7px; border: 2px solid;
+    transform: rotate(45deg); margin: 0 3px;
+  }
+  /* Controls on the map: buttons of the manual in the colours of its ground */
+  .map-tools { display: flex; gap: 6px; }
+  .map-tools button {
+    display: flex; align-items: center; gap: 6px; height: 30px; min-width: 30px;
+    padding: 0 6px; box-sizing: border-box; cursor: pointer;
+    background: var(--panel); color: var(--fg); border: 1px solid var(--border);
+    border-radius: 3px; font-family: var(--font); font-size: var(--label);
+  }
+  .map-tools button:hover { background: var(--hover); }
+  .map-tools button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .map-tools svg { width: 18px; height: 18px; display: block; }
+  .map-north { color: var(--fg); font-family: var(--font); font-size: var(--note);
+               font-weight: 600; text-align: center; line-height: 1.1;
+               text-shadow: 0 0 3px var(--panel), 0 0 3px var(--panel); }
+  .map-north svg { width: 14px; height: 20px; display: block; margin: 0 auto; }
+  .leaflet-control-scale-line {
+    background: var(--panel); color: var(--fg); border-color: var(--fg);
+    font-family: var(--font); font-size: var(--note); text-shadow: none;
+  }
+  .leaflet-container .leaflet-control-attribution {
+    background: var(--panel); color: var(--muted); font-family: var(--font);
+  }
+  .leaflet-container .leaflet-control-attribution a { color: var(--accent); }
+  .leaflet-tooltip.st-name {
+    background: none; border: none; box-shadow: none; padding: 0 4px;
+    color: var(--fg); font-family: var(--font); font-size: var(--note);
+    text-shadow: 0 0 2px var(--panel), 0 0 2px var(--panel), 0 0 3px var(--panel),
+                 0 0 3px var(--panel);
+  }
+  .leaflet-tooltip.st-name::before { display: none; }
+  .worst-sign svg { width: 20px; height: 20px; display: block; color: var(--warn);
+                    filter: drop-shadow(0 0 1px var(--panel)); }
+
+  .legend-label { color: var(--fg); font-size: var(--note); }
 
   /* PI edit-mode markers (Part H): hover "bounce" invites interaction;
      locked PIs must be unlocked (click the lock badge) before they can be
@@ -59,12 +88,12 @@
   .pi-drag-icon .pi-badge {
     position: absolute; width: 11px; height: 11px; border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
-    font-size: 8px; line-height: 1; cursor: pointer;
-    border: 1px solid rgba(0,0,0,0.4); box-shadow: 0 0 2px rgba(0,0,0,0.6);
+    cursor: pointer; border: 1px solid var(--border);
   }
-  .pi-drag-icon .pi-lock-badge    { right: -2px; bottom: -2px; background: var(--muted); color: #fff; }
-  .pi-drag-icon .pi-lock-badge.unlocked { background: var(--ok); }
-  .pi-drag-icon .pi-restore-badge { right: -2px; top: -2px; background: var(--link); color: #fff; }
+  .pi-drag-icon .pi-lock-badge    { right: -2px; bottom: -2px; background: var(--panel); color: var(--fg); }
+  .pi-drag-icon .pi-lock-badge.unlocked { background: var(--fill); color: var(--on-fill); }
+  .pi-drag-icon .pi-restore-badge { right: -2px; top: -2px; background: var(--fill); color: var(--on-fill); }
+  .pi-drag-icon .pi-badge svg { width: 8px; height: 8px; display: block; }
 
   /* "Add a PI" handle at every tangent-polygon leg's midpoint (Edit mode):
      small and faint until hovered, so the PIs themselves stay the focus. */
@@ -101,7 +130,7 @@
    per-pane canvas renderer instead of one SVG DOM node per polyline —
    tracks, candidates, the OSM reference and stations used to be SVG. */
 var map = L.map('map', {
-  zoomControl: true, fadeAnimation: false, markerZoomAnimation: true,
+  zoomControl: false, fadeAnimation: false, markerZoomAnimation: true,
   preferCanvas: true,
 }).setView([50.05, 14.42], 7);
 
@@ -131,6 +160,14 @@ map.getPane('cursorPane').style.pointerEvents  = 'none';
    blink/pop). 2.0 keeps a couple of extra viewports' worth rendered so that
    edge is essentially never on screen, at the cost of a larger offscreen
    canvas — negligible next to the per-element draw cost this already pays. */
+// Whole zoom steps can leave a line at half the size its pane allows, so the
+// view of the whole line may stop at a half step. The wheel and the + and −
+// controls stay on whole steps, where the tiles are sharp.
+function _flyToWhole(bounds, options) {
+  map.options.zoomSnap = 0.5;
+  try { map.flyToBounds(bounds, options); }
+  finally { map.options.zoomSnap = 1; }
+}
 var _alnRenderer  = L.canvas({ pane: 'alignmentPane',     padding: 2.0 });
 var _glowRenderer = L.canvas({ pane: 'alignmentGlowPane', padding: 2.0 });
 var _csRenderer   = L.canvas({ pane: 'crossSectionPane',  padding: 2.0 });
@@ -149,6 +186,72 @@ var _csRenderer   = L.canvas({ pane: 'crossSectionPane',  padding: 2.0 });
 var _piRenderer      = L.svg({ pane: 'piPane' });
 var _stationRenderer = L.svg({ pane: 'stationPane' });
 var _cursorRenderer  = L.svg({ pane: 'cursorPane' });
+
+/* ── Controls ───────────────────────────────────────────────────
+   The icons are files of the shared look, fetched once from the local server.
+   They are inlined, so they take the colour of the text around them. */
+function _icon(host, name) {
+  fetch('icons/' + name + '.svg').then(function(r) { return r.ok ? r.text() : ''; })
+    .then(function(svg) { host.innerHTML = svg; });
+}
+
+function _toolButton(row, name, title, label, onClick) {
+  var b = L.DomUtil.create('button', '', row);
+  b.type = 'button';
+  b.title = title;
+  b.setAttribute('aria-label', title);
+  _icon(L.DomUtil.create('span', '', b), name);
+  if (label) L.DomUtil.create('span', '', b).textContent = label;
+  L.DomEvent.on(b, 'click', function() { onClick(b); });
+  return b;
+}
+
+function showWholeLine() {
+  if (alignmentLayers.length) flyToAlignment(); else flyToTracks();
+}
+
+var MapTools = L.Control.extend({
+  options: {position: 'topleft'},
+  onAdd: function() {
+    var row = L.DomUtil.create('div', 'map-tools leaflet-control');
+    _toolButton(row, 'add', T('Zoom in'), '', function() { map.zoomIn(); });
+    _toolButton(row, 'remove', T('Zoom out'), '', function() { map.zoomOut(); });
+    _toolButton(row, 'fit', T('Show the whole line'), '', showWholeLine);
+    _toolButton(row, 'layers', T('Choose the map under the line'), T('Base map'), function(b) {
+      var box = b.getBoundingClientRect();
+      if (backend && backend.on_base_map_menu) backend.on_base_map_menu(box.left, box.bottom + 2);
+    });
+    L.DomEvent.disableClickPropagation(row);
+    L.DomEvent.disableScrollPropagation(row);
+    return row;
+  }
+});
+new MapTools().addTo(map);
+
+var North = L.Control.extend({
+  options: {position: 'topright'},
+  onAdd: function() {
+    var box = L.DomUtil.create('div', 'map-north');
+    box.title = T('North');
+    box.innerHTML = '<svg viewBox="0 0 14 20"><path fill="currentColor" ' +
+                    'd="M7 0l6 19-6-4-6 4z"/></svg>N';
+    return box;
+  }
+});
+new North().addTo(map);
+L.control.scale({position: 'bottomleft', imperial: false, maxWidth: 120}).addTo(map);
+map.attributionControl.setPrefix(false);
+
+/* A vertex of the tangent polygon is a diamond, a station a circle, so the two
+   are told apart without colours. Drawn by the SVG renderer like the circle. */
+var DiamondMarker = L.CircleMarker.extend({
+  _updatePath: function() {
+    var p = this._point, r = this._radius;
+    this._renderer._setPath(this, this._empty() ? 'M0 0' :
+      'M' + p.x + ' ' + (p.y - r) + 'l' + r + ' ' + r + 'l' + (-r) + ' ' + r +
+      'l' + (-r) + ' ' + (-r) + 'z');
+  }
+});
 
 var baseLayer       = null;
 var railOverlay     = null;
@@ -254,14 +357,16 @@ function showTracks(tracks, fit) {
   if (fit === undefined) fit = true;
   trackLayers.forEach(function(l) { map.removeLayer(l); });
   trackLayers = [];
+  _highlightedTrack = -1;
   var all = [];
   tracks.forEach(function(t) {
-    var color   = t.color || MAP_COLORS.trackFallback;
+    var form = _trackForm(t.slot);
     var latlngs = t.nodes.map(function(n) { return [n[0], n[1]]; });
     if (!latlngs.length) return;
     all = all.concat(latlngs);
-    var pl = L.polyline(latlngs, {color:color, weight:4, opacity:0.9, pane:'tracksPane'});
-    pl._baseColor = color;
+    var pl = L.polyline(latlngs, {color:form.color, weight:form.weight, opacity:0.9,
+                                 dashArray:form.dash || null, pane:'tracksPane'});
+    pl._slot = t.slot;
     pl.addTo(map);
     trackLayers.push(pl);
   });
@@ -269,10 +374,16 @@ function showTracks(tracks, fit) {
     try { map.fitBounds(L.latLngBounds(all), {padding:[20,20], maxZoom:14}); } catch(e){}
 }
 
+function _trackForm(slot) {
+  if (!TRACK_FORMS.length) return {color: MAP_COLORS.trackFallback, weight: 4, dash: ''};
+  return TRACK_FORMS[(slot || 0) % TRACK_FORMS.length];
+}
+
 function highlightTrack(idx) {
+  _highlightedTrack = idx;
   trackLayers.forEach(function(l, i) {
-    var base = l._baseColor || MAP_COLORS.trackFallback;
-    if (idx < 0)       l.setStyle({color:base,    weight:4, opacity:0.9});
+    var form = _trackForm(l._slot), base = form.color;
+    if (idx < 0)       l.setStyle({color:base, weight:form.weight, opacity:0.9});
     else if (i===idx) { l.setStyle({color:MAP_COLORS.trackHighlight, weight:7, opacity:1.0}); l.bringToFront(); }
     else               l.setStyle({color:base,    weight:2, opacity:0.25});
   });
@@ -364,23 +475,41 @@ function showAlignment(alns, style) {
  * Each element drawn as a separate coloured polyline with a sticky HTML
  * tooltip listing its parameters.
  */
-/* Line / Spiral / Arc identity, pushed from gui/palette.py via
-   setElementColors() before the first draw (MapWidget._on_map_ready). */
-var ELEMENT_COLOR = {};
-function setElementColors(colors) {
-  if (colors) { ELEMENT_COLOR = colors; }
+/* Colours and forms of everything drawn on the tiles. They are decided in
+   gui/palette.py and pushed by MapWidget._push_draw_colours() before the first
+   draw, then again after a switch of the theme, the accent or the base map. */
+var ELEMENT_FORMS = {};    // type → {color, weight}
+var MAP_COLORS    = {};
+var TRACK_FORMS   = [];    // slot → {color, weight, dash}
+var LEVEL_FORMS   = {};    // algo_id → {color, weight, dash}
+var _highlightedTrack = -1;
+
+function setDrawColors(elements, colors, tracks, levels) {
+  ELEMENT_FORMS = elements; MAP_COLORS = colors;
+  TRACK_FORMS = tracks; LEVEL_FORMS = levels;
+  _recolour();
 }
 
-/* Every other colour the page draws with, also owned by gui/palette.py and
-   pushed by MapWidget._push_page_theme() before the first draw. */
-var MAP_COLORS = {};
-function setMapColors(colors) {
-  if (!colors) { return; }
-  for (var key in colors) {
-    if (Object.prototype.hasOwnProperty.call(colors, key)) {
-      MAP_COLORS[key] = colors[key];
-    }
-  }
+/* Give what is already on the map its new colours without drawing it again. */
+function _recolour() {
+  trackLayers.forEach(function(l) { l.setStyle({dashArray: _trackForm(l._slot).dash || null}); });
+  highlightTrack(_highlightedTrack);
+  alignEntries.forEach(function(e) {
+    if (e.seg.color) return;                    // coloured by deviation
+    var form = ELEMENT_FORMS[e.seg.type];
+    if (!form || e.col === form.color) return;
+    e.col = form.color;
+    e.main.setStyle({color: e.col});
+    if (e.glow) e.glow.setStyle({color: e.col});
+  });
+  Object.keys(candIndex).forEach(function(algo) {
+    var form = LEVEL_FORMS[algo];
+    if (form) candIndex[algo][1].setStyle({color: form.color});
+  });
+  if (_lastPIPayload && _ghostDragging === null) showPIOverlay(_lastPIPayload);
+  stationLayers.forEach(function(l) {
+    l.setStyle({color: MAP_COLORS.stationBorder, fillColor: MAP_COLORS.stationFill});
+  });
 }
 
 /* Apply a {name: cssColor} map onto the :root custom properties above. */
@@ -394,7 +523,7 @@ function setPageTheme(theme) {
   }
 }
 
-/* ── Map legend (bottom-left) ────────────────────────────────────
+/* ── Map legend (bottom right) ────────────────────────────────────
    Entries come from gui/palette.py's LEGEND_ENTRIES, pushed alongside the
    colours themselves so the swatches can never drift out of sync with what
    is actually drawn (Line/Arc/Spiral hues + the OSM-reference dash style). */
@@ -405,7 +534,10 @@ var _legendVisible = true;
 function _buildLegendHtml(entries) {
   var rows = (entries || []).map(function(e) {
     var swatch;
-    if (e.dashed) {
+    if (e.shape === 'diamond') {
+      swatch = '<span class="legend-swatch legend-swatch-diamond" ' +
+               'style="border-color:' + e.color + ';"></span>';
+    } else if (e.dashed) {
       swatch = '<span class="legend-swatch legend-swatch-dashed" ' +
                'style="border-top-color:' + e.color + ';"></span>';
     } else {
@@ -423,7 +555,7 @@ function setLegend(entries, visible) {
   if (_legendControl) { map.removeControl(_legendControl); _legendControl = null; }
   if (!_legendVisible || !_legendEntries.length) { return; }
   var Legend = L.Control.extend({
-    options: { position: 'bottomleft' },
+    options: { position: 'bottomright' },
     onAdd: function() {
       var div = L.DomUtil.create('div');
       div.innerHTML = _buildLegendHtml(_legendEntries);
@@ -435,58 +567,53 @@ function setLegend(entries, visible) {
   _legendControl.addTo(map);
 }
 
-function _fmtTooltip(seg) {
-  var p = seg.params || {};
-  var deg = function(rad) { return (rad * 180.0 / Math.PI).toFixed(2); };
-  var num = function(v, n) { if (v === undefined || v === null) return "—"; return Number(v).toFixed(n === undefined ? 2 : n); };
-  var staEnd = (p.sta_start || 0) + (p.length || 0);
+/* Numbers as in gui/number_format.py: 1,650.25, a real minus, a dash when unknown. */
+function _num(v, n) {
+  if (v === undefined || v === null || !isFinite(v)) return "–";
+  n = (n === undefined) ? 2 : n;
+  var text = Number(v).toLocaleString(window.LOCALE || 'en-GB', {minimumFractionDigits: n, maximumFractionDigits: n});
+  if (/^-[0.,]*$/.test(text)) text = text.slice(1);
+  // The shared look groups thousands by a narrow space in German
+  if (window.LOCALE === 'de-DE') text = text.replace(/\./g, '\u202f');
+  return text.replace("-", "−");
+}
+// Words of the page. MapWidget puts the translations into window.TEXTS before
+// the page runs, a word without one stays English.
+function T(text) { return (window.TEXTS || {})[text] || text; }
+var _KIND_NAMES = {Line: T("Straight"), Arc: T("Circular curve"), Spiral: T("Transition curve")};
+function _kindName(kind) { return _KIND_NAMES[kind] || kind; }
+function _rotation(rot) { return {cw: T("right"), ccw: T("left")}[rot] || "–"; }
+
+function _fmtElement(seg, p) {
+  var staStart = p.sta_start || 0;
+  var deg = function(rad) { return _num(rad * 180.0 / Math.PI); };
+  var radius = function(r) { return (r === undefined || r === null) ? "∞" : _num(r) + " m"; };
+  var rows = [T("Chainage") + ": km " + _num(staStart / 1000, 3) + "–" + _num((staStart + (p.length || 0)) / 1000, 3),
+              T("Length") + ": " + _num(p.length) + " m"];
   if (seg.type === "Line") {
-    return "<b>Line</b><br>" +
-           "Length: "      + num(p.length)         + " m<br>" +
-           "Station: "     + num(p.sta_start)      + " → " + num(staEnd) + " m<br>" +
-           "Direction: "   + (p.direction_rad !== undefined ? deg(p.direction_rad) + "°" : "—");
+    if (p.direction_rad !== undefined) rows.push(T("Direction") + ": " + deg(p.direction_rad) + "°");
   } else if (seg.type === "Arc") {
-    var defl = (p._deflection !== undefined) ? deg(p._deflection) : (p.deflection_deg !== undefined ? num(p.deflection_deg) : "—");
-    return "<b>Arc</b><br>" +
-           "Length: "      + num(p.length)         + " m<br>" +
-           "Radius: "      + num(p.radius)         + " m<br>" +
-           "Deflection: "  + defl                  + "°<br>" +
-           "Rotation: "    + (p.rot || "—")        + "<br>" +
-           "Station: "     + num(p.sta_start)      + " → " + num(staEnd) + " m";
+    rows.push(T("Radius") + ": " + _num(p.radius) + " m");
+    if (p._deflection !== undefined && p._deflection !== null) rows.push(T("Angle") + ": " + deg(p._deflection) + "°");
+    else if (p.deflection_deg !== undefined) rows.push(T("Angle") + ": " + _num(p.deflection_deg) + "°");
+    rows.push(T("Turns") + ": " + _rotation(p.rot));
   } else if (seg.type === "Spiral") {
-    var rs = (p.radius_start === null || p.radius_start === undefined) ? "∞" : num(p.radius_start) + " m";
-    var re = (p.radius_end   === null || p.radius_end   === undefined) ? "∞" : num(p.radius_end)   + " m";
-    return "<b>Spiral (clothoid)</b><br>" +
-           "Length: "      + num(p.length)         + " m<br>" +
-           "Parameter A: " + num(p.clothoid_A)     + " m<br>" +
-           "Radius: "      + rs + " → " + re        + "<br>" +
-           "Rotation: "    + (p.rot || "—")        + "<br>" +
-           "Station: "     + num(p.sta_start)      + " → " + num(staEnd) + " m";
+    rows.push(T("Parameter A") + ": " + _num(p.clothoid_A) + " m",
+              T("Radius") + ": " + radius(p.radius_start) + " " + T("to") + " " + radius(p.radius_end),
+              T("Turns") + ": " + _rotation(p.rot));
   }
-  return "<b>" + seg.type + "</b>";
+  return rows.join("<br>");
+}
+
+function _fmtTooltip(seg) {
+  return "<b>" + _kindName(seg.type) + "</b><br>" + _fmtElement(seg, seg.params || {});
 }
 
 function _fmtStatsPopup(seg) {
   var p = seg.params || {};
-  var num = function(v, n) { if (v === undefined || v === null) return "—"; return Number(v).toFixed(n === undefined ? 2 : n); };
-  var eid = p.element_id || "?";
-  var staEnd = (p.sta_start || 0) + (p.length || 0);
-  var html = "<b>" + eid + " · " + seg.type + "</b><br>" +
-             "Length: "  + num(p.length)  + " m<br>" +
-             "Station: " + num((p.sta_start||0)/1000, 3) + " → " + num(staEnd/1000, 3) + " km<br>";
-  if (seg.type === "Arc") {
-    html += "Radius: " + num(p.radius) + " m<br>";
-    if (p._deflection !== undefined && p._deflection !== null)
-      html += "Deflection: " + num(p._deflection * 180 / Math.PI) + "°<br>";
-  }
-  if (seg.type === "Spiral") {
-    var rs = (p.radius_start === null || p.radius_start === undefined) ? "∞" : num(p.radius_start, 0);
-    var re = (p.radius_end   === null || p.radius_end   === undefined) ? "∞" : num(p.radius_end, 0);
-    html += "A: " + num(p.clothoid_A) + " m · R: " + rs + " → " + re + "<br>";
-  }
-  html += "<span style='color:var(--muted)'>Deviation vs OSM — max: " + num(p._max_dev) +
-          " m · mean: " + num(p._mean_dev) + " m</span>";
-  return html;
+  return "<b>" + (p.element_id || "?") + " · " + _kindName(seg.type) + "</b><br>" + _fmtElement(seg, p) +
+         "<br><span style='color:var(--muted)'>" + T("Deviation from the OSM track: largest") + " " + _num(p._max_dev) +
+         " m, " + T("mean") + " " + _num(p._mean_dev) + " m</span>";
 }
 
 function _clearHover() {
@@ -521,7 +648,7 @@ function _emphasize(entry, on, weight) {
     glow.setStyle({opacity: selected ? 0.6 : 0.5});
     if (selected) { try { glow.bringToFront(); } catch(e){} }
   } else {
-    entry.main.setStyle({weight: 4, opacity: 0.95});
+    entry.main.setStyle({weight: entry.weight, opacity: 0.95});
     /* Remove (don't just hide) the glow: an invisible glow polyline still
        sits in the canvas draw list, and hovering across hundreds of
        elements used to accumulate them for the rest of the session. */
@@ -550,13 +677,14 @@ function _addSegmentLayer(seg) {
   /* seg.color (Req 9b: deviation heatmap mode) overrides the type-based
      colour when Python sends one — hover/click/highlight are unaffected,
      they all key off entry.eid, never colour. */
-  var col = seg.color || ELEMENT_COLOR[seg.type] || MAP_COLORS.elementFallback;
+  var form = ELEMENT_FORMS[seg.type] || {color: MAP_COLORS.elementFallback, weight: 4};
+  var col = seg.color || form.color;
   /* Coloured main element (canvas-rendered: far cheaper for many paths) */
   var pl = L.polyline(pts, {
-    color: col, weight: 4, opacity: 0.95,
+    color: col, weight: form.weight, opacity: 0.95,
     pane: 'alignmentPane', renderer: _alnRenderer
   }).addTo(map);
-  var entry = {main: pl, glow: null, pts: pts, col: col, selected: false,
+  var entry = {main: pl, glow: null, pts: pts, col: col, weight: form.weight, selected: false,
                seg: seg, eid: (seg.params || {}).element_id || null};
   pl.bindTooltip(function(){ return _fmtTooltip(entry.seg); },
                  {sticky: true, direction: 'top', className: 'aln-tip'});
@@ -618,7 +746,7 @@ function showAlignmentSegmented(segments, fitView) {
   _rebuildSegIndex();
   _recomputeHighlighted();
   if (all.length && fitView)
-    try { map.flyToBounds(L.latLngBounds(all), {padding:[30,30], duration:0.8}); } catch(e){}
+    try { _flyToWhole(L.latLngBounds(all), {padding:[50,60], duration:0.8}); } catch(e){}
 }
 
 function _segGeomEqual(entry, seg) {
@@ -809,16 +937,22 @@ var _ghostDragging = null;
    plain non-edit-mode look), a lock/unlock badge (click to toggle — this is
    what actually gates dragging), and — only while unlocked — a restore
    badge that snaps the PI back to the fitted-alignment baseline. */
+var _BADGE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+                 'stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">';
+var _LOCK_SVG    = _BADGE_SVG + '<path d="M5 11h14v10H5z"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+var _UNLOCK_SVG  = _BADGE_SVG + '<path d="M5 11h14v10H5z"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>';
+var _RESTORE_SVG = _BADGE_SVG + '<path d="M5 9h9a5.5 5.5 0 0 1 0 11H8"/><path d="M9 4L4 9l5 5"/></svg>';
+
 function _piDragIcon(omitted, locked) {
   var border = omitted ? MAP_COLORS.piOmitted : MAP_COLORS.piBorder;
   var fill   = omitted ? 'transparent' : MAP_COLORS.piFill;
   var html = '<div class="pi-dot" style="border:2px solid ' + border +
              ';background:' + fill + ';cursor:' + (locked ? 'default' : 'grab') + ';"></div>' +
              '<div class="pi-badge pi-lock-badge' + (locked ? '' : ' unlocked') +
-             '" title="' + (locked ? 'Locked — click to unlock' : 'Unlocked — click to lock') +
-             '">' + (locked ? '🔒' : '🔓') + '</div>';
+             '" title="' + (locked ? T('Locked, click to unlock') : T('Unlocked, click to lock')) +
+             '">' + (locked ? _LOCK_SVG : _UNLOCK_SVG) + '</div>';
   if (!locked) {
-    html += '<div class="pi-badge pi-restore-badge" title="Restore to fitted position">↺</div>';
+    html += '<div class="pi-badge pi-restore-badge" title="' + T('Restore to fitted position') + '">' + _RESTORE_SVG + '</div>';
   }
   return L.divIcon({ className: 'pi-drag-icon', html: html,
                      iconSize: [22, 22], iconAnchor: [11, 11] });
@@ -826,10 +960,10 @@ function _piDragIcon(omitted, locked) {
 
 function _piTip(pi, locked) {
   var d = (pi.defl_deg === undefined || pi.defl_deg === null)
-          ? "" : " · δ=" + Number(pi.defl_deg).toFixed(1) + "°";
-  var tip = "PI " + pi.id + d + (pi.omitted ? " (omitted)" : "");
+          ? "" : " · " + T("angle") + " " + _num(pi.defl_deg, 1) + "°";
+  var tip = T("Vertex (PI)") + " " + pi.id + d + (pi.omitted ? " (" + T("omitted") + ")" : "");
   if (!_piEditMode) return tip;
-  return tip + (locked ? " — click the lock to unlock" : " — drag to move");
+  return tip + (locked ? ", " + T("click the lock to unlock") : ", " + T("drag to move"));
 }
 
 /* (Re)bind the lock/restore badge click handlers on a marker's CURRENT DOM
@@ -955,7 +1089,7 @@ function _addGhost(leg, latlon) {
     if (backend && backend.on_pi_added)
       backend.on_pi_added(g._ghostLeg, ll.lat, ll.lng);
   });
-  g.bindTooltip('Drag to add a PI on this tangent',
+  g.bindTooltip(T('Drag to add a vertex on this straight'),
                 {direction: 'top', className: 'aln-tip'});
   piLayers.push(g);
 }
@@ -1053,8 +1187,8 @@ function showPIOverlay(payload) {
       piLayers.push(mk);
       return;
     }
-    mk = L.circleMarker(pi.latlon, {
-      radius: 5, color: omitted ? MAP_COLORS.piOmitted : MAP_COLORS.piBorder, weight: 2,
+    mk = new DiamondMarker(pi.latlon, {
+      radius: 6, color: omitted ? MAP_COLORS.piOmitted : MAP_COLORS.piBorder, weight: 2,
       fillColor: omitted ? 'transparent' : MAP_COLORS.piFill,
       fillOpacity: omitted ? 0.0 : 0.9, pane: 'piPane', renderer: _piRenderer,
     }).addTo(map);
@@ -1125,6 +1259,7 @@ function updatePITangents(tangents, polygon) {
 }
 
 function clearPIOverlay() {
+  showWorstPoint(null);
   _removePILayers();
   _ghostDragging = null;
   _lastPIPayload = null;
@@ -1142,20 +1277,79 @@ function setPIEditMode(on) {
 }
 
 /* ── Station markers + click-to-place mode ─────────────────────── */
+/* Names stand on the map while there are few enough of them to be read. */
+var MAX_STATION_NAMES = 30;
+
 function showStations(stations) {
   clearStations();
+  var named = (stations || []).length <= MAX_STATION_NAMES;
   (stations || []).forEach(function(s) {
     var mk = L.circleMarker(s.latlon, {
       radius: 7, color: MAP_COLORS.stationBorder, weight: 2,
       fillColor: MAP_COLORS.stationFill, fillOpacity: 0.95, pane: 'stationPane',
       renderer: _stationRenderer,
     }).addTo(map);
-    mk.bindTooltip("🚉 " + (s.name || "?") +
-                   " · km " + Number(s.km || 0).toFixed(3),
-                   {direction: 'top', permanent: false, className: 'aln-tip'});
+    if (named) {
+      mk.bindTooltip(s.name || "?", {direction: 'top', permanent: true, offset: [0, -4],
+                                     className: 'st-name'});
+    } else {
+      mk.bindTooltip((s.name || "?") + " · km " + _num(s.km || 0, 3),
+                     {direction: 'top', className: 'aln-tip'});
+    }
+    mk._named = named;
     stationLayers.push(mk);
   });
+  _placeStationNames();
 }
+
+/* ── The place farthest from the OSM track, when over the limit ── */
+var _worstMarker = null;
+function showWorstPoint(latlon, text) {
+  if (_worstMarker) { map.removeLayer(_worstMarker); _worstMarker = null; }
+  if (!latlon) return;
+  _worstMarker = L.marker(latlon, {
+    pane: 'stationPane', keyboard: false,
+    icon: L.divIcon({className: 'worst-sign', iconSize: [20, 20], iconAnchor: [-6, 24]})
+  }).addTo(map);
+  _icon(_worstMarker.getElement(), 'signs/warning');
+  var tip = document.createElement('span');
+  tip.textContent = text || '';
+  _worstMarker.bindTooltip(tip, {direction: 'top', offset: [16, -22], className: 'aln-tip'});
+}
+
+/* Put each name on the side where it covers neither another name nor a station.
+   A name with no such side is left out until the map is zoomed in. */
+function _placeStationNames() {
+  var frame = map.getContainer().getBoundingClientRect(), taken = [];
+  stationLayers.forEach(function(mk) {
+    var p = map.latLngToContainerPoint(mk.getLatLng());
+    taken.push({left: frame.left + p.x - 7, right: frame.left + p.x + 7,
+                top: frame.top + p.y - 7, bottom: frame.top + p.y + 7});
+  });
+  function free(box) {
+    return box.left >= frame.left && box.right <= frame.right &&
+      !taken.some(function(o) {
+        return box.left < o.right && box.right > o.left &&
+               box.top < o.bottom && box.bottom > o.top;
+      });
+  }
+  var sides = [['top', [0, -6]], ['bottom', [0, 6]], ['right', [8, 0]], ['left', [-8, 0]]];
+  stationLayers.forEach(function(mk) {
+    var tip = mk._named && mk.getTooltip(), el = tip && tip.getElement();
+    if (!el) return;
+    var placed = sides.some(function(side) {
+      tip.options.direction = side[0];
+      tip.options.offset = L.point(side[1]);
+      tip.update();
+      var box = el.getBoundingClientRect();
+      if (!free(box)) return false;
+      taken.push(box);
+      return true;
+    });
+    el.style.visibility = placed ? '' : 'hidden';
+  });
+}
+map.on('zoomend moveend', _placeStationNames);
 
 function clearStations() {
   stationLayers.forEach(function(l){ try{ map.removeLayer(l); }catch(e){} });
@@ -1190,8 +1384,8 @@ function setTrackCursor(lat, lon) {
   if (_trackCursor === null) {
     _trackCursor = L.circleMarker([lat, lon], {
       radius: 7, weight: 3, interactive: false,
-      color: MAP_COLORS.profileCursor || '#2f6fb5',
-      fillColor: MAP_COLORS.profileCursorFill || '#ffffff', fillOpacity: 1.0,
+      color: MAP_COLORS.profileCursor,
+      fillColor: MAP_COLORS.profileCursorFill, fillOpacity: 1.0,
       pane: 'cursorPane', renderer: _cursorRenderer
     }).addTo(map);
   } else {
@@ -1294,7 +1488,7 @@ function emphasizeCandidate(algoId) {
     var pair = candIndex[k];
     if (!pair) return;
     pair[0].setStyle({opacity: 0.15});
-    pair[1].setStyle({weight: 4, opacity: algoId ? 0.35 : 0.9});
+    pair[1].setStyle({weight: (LEVEL_FORMS[k] || {weight: 4}).weight, opacity: algoId ? 0.35 : 0.9});
   });
   if (algoId && candIndex[algoId]) {
     var sel = candIndex[algoId];
@@ -1308,7 +1502,7 @@ function flyToAlignment() {
   var all = [];
   alignmentLayers.forEach(function(l){ try{ all=all.concat(l.getLatLngs()); }catch(e){} });
   if (all.length)
-    try { map.flyToBounds(L.latLngBounds(all), {padding:[30,30], duration:0.8}); } catch(e){}
+    try { _flyToWhole(L.latLngBounds(all), {padding:[50,60], duration:0.8}); } catch(e){}
 }
 
 function clearAlignment() {
@@ -1326,14 +1520,17 @@ function showCandidates(candidates) {
   candidates.forEach(function(c) {
     var latlngs = c.nodes.map(function(n){ return [n[0], n[1]]; });
     if (latlngs.length < 2) return;
+    var form = LEVEL_FORMS[c.algo] ||
+               {color: c.color || MAP_COLORS.elementFallback, weight: 4, dash: ''};
     /* Glow */
     var glow = L.polyline(latlngs, {color:MAP_COLORS.glow, weight:10, opacity:0.15,
                           pane:'candidatesPane'}).addTo(map);
     candidateLayers.push(glow);
     /* Main line */
     var pl = L.polyline(latlngs, {
-      color:   c.color || MAP_COLORS.elementFallback,
-      weight:  4,
+      color:   form.color,
+      weight:  form.weight,
+      dashArray: form.dash || null,
       opacity: 0.9,
       pane:    'candidatesPane'
     }).addTo(map);
