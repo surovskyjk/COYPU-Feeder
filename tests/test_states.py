@@ -11,7 +11,11 @@ SRC = Path(__file__).resolve().parents[1] / "src"
 sys.path.insert(0, str(SRC))
 
 import pytest
-from PySide6.QtWidgets import QApplication, QListWidget, QTableWidget, QWidget
+import shiboken6
+from PySide6.QtCore import QCoreApplication, QEvent
+from PySide6.QtWidgets import (
+    QApplication, QListWidget, QPushButton, QTableWidget, QWidget,
+)
 
 from gui import theme
 from gui.app import S_CROSSSEC, S_EXPORT, S_VERTICAL, App
@@ -73,6 +77,18 @@ def test_the_action_may_replace_its_own_message(host):
     assert calls == [1] and host.message_bar.row("x") is None
 
 
+def test_a_deleted_message_does_not_take_its_window_along(qapp):
+    """The action often calls a method of the window. Deleting the message
+    released the last hold on it, and the window deleted the message again."""
+    window = QWidget()
+    window.message_bar = MessageBar(window)
+    tell(window, "error", "Failed.", key="x",
+         action=("Try again", lambda: settle(window, "x")))
+    window.message_bar.row("x").action.click()
+    del window
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
 def test_without_a_main_window_nothing_happens(qapp):
     alone = QWidget()
     tell(alone, "warning", "x")
@@ -80,8 +96,9 @@ def test_without_a_main_window_nothing_happens(qapp):
 
 
 def test_an_empty_list_says_why(qapp):
-    for view, fill in ((QListWidget(), lambda v: v.addItem("a")),
-                       (QTableWidget(0, 1), lambda v: v.setRowCount(1))):
+    for make, fill in ((QListWidget, lambda v: v.addItem("a")),
+                       (lambda: QTableWidget(0, 1), lambda v: v.setRowCount(1))):
+        view = make()
         note = EmptyNote(view, "Nothing yet.")
         assert note.isVisibleTo(view)
         fill(view)
@@ -89,6 +106,11 @@ def test_an_empty_list_says_why(qapp):
         view.setRowHidden(0, True)
         note.say("Nothing matches.")
         assert note.isVisibleTo(view) and note.text() == "Nothing matches."
+        # The list goes with its last name, not when Python tidies up later
+        gone = []
+        view.destroyed.connect(lambda: gone.append(1))
+        del view, note
+        assert gone
 
 
 # ---------------------------------------------------------------------------
@@ -167,6 +189,19 @@ def find(host):
     host.step = Step1Find()
     host.step.setParent(host)
     return host.step
+
+
+def test_the_button_ignores_a_list_that_is_gone(qapp, capsys):
+    from gui.steps.step1_find import _needs_a_line
+    button, lines = QPushButton(), QListWidget()
+    _needs_a_line(button, lines)
+    lines.addItem("092")
+    lines.setCurrentRow(0)
+    assert button.isEnabled()
+    lines.clear()
+    assert not button.isEnabled()
+    shiboken6.delete(lines)
+    assert "already deleted" not in capsys.readouterr().err
 
 
 def test_a_failed_fetch_offers_another_try(host, find, monkeypatch):

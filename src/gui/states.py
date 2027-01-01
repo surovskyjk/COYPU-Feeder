@@ -75,19 +75,39 @@ class MessageRow(QFrame):
             self.label.setToolTip(text)
         row.addWidget(self.label, 1)
 
+        # Kept here and not in the connections: what the buttons call may be the
+        # last to hold the window, and that must not go while this row is being
+        # deleted, or it deletes the row once more.
+        self._call = None
+        self.on_close = None
         self.action = None
         if action is not None:
-            name, call = action
+            name, self._call = action
             self.action = QPushButton(name)
             self.action.setAutoDefault(False)
-            self.action.clicked.connect(lambda: call())
+            self.action.clicked.connect(self._act)
             row.addWidget(self.action)
         self.close_button = QToolButton()
         self.close_button.setAutoRaise(True)
         self.close_button.setToolTip(tr("Close the message"))
         self.close_button.setAccessibleName(tr("Close the message"))
+        self.close_button.clicked.connect(self._close)
         row.addWidget(self.close_button)
         self.retheme()
+
+    def _act(self):
+        if self._call is not None:
+            self._call()
+
+    def _close(self):
+        if self.on_close is not None:
+            self.on_close()
+
+    def drop(self):
+        """Out of sight now, deleted when Qt gets to it."""
+        self._call = self.on_close = None
+        self.hide()
+        self.deleteLater()
 
     def retheme(self):
         name, colour, _ = LEVELS[self.level]
@@ -111,7 +131,7 @@ class MessageBar(QWidget):
     def tell(self, level: str, text: str, key: str = HINT, action: tuple | None = None):
         self._drop(key)
         row = MessageRow(level, text, action)
-        row.close_button.clicked.connect(lambda: self.settle(key))
+        row.on_close = lambda: self.settle(key)
         self._rows[key] = row
         self._layout.addWidget(row)
         self.setVisible(True)
@@ -137,8 +157,7 @@ class MessageBar(QWidget):
         row = self._rows.pop(key, None)
         if row is not None:
             self._layout.removeWidget(row)
-            row.hide()
-            row.deleteLater()
+            row.drop()
 
     def retheme(self):
         for row in self._rows.values():
@@ -175,7 +194,8 @@ class EmptyNote(QLabel):
 
     def __init__(self, view: QAbstractItemView, text: str):
         super().__init__(text, view.viewport())
-        self._view = view
+        # Not kept in Python: the two would hold each other, and the list would
+        # be deleted at some later moment, in the middle of other work.
         self.setProperty("role", "note")
         self.setWordWrap(True)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -191,9 +211,10 @@ class EmptyNote(QLabel):
         self.refresh()
 
     def refresh(self, *_):
-        model = self._view.model()
+        view = self.parentWidget().parentWidget()
+        model = view.model()
         rows = model.rowCount() if model is not None else 0
-        hidden = getattr(self._view, "isRowHidden", None)
+        hidden = getattr(view, "isRowHidden", None)
         self.setVisible(not any(hidden is None or not hidden(r) for r in range(rows)))
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
