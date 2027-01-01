@@ -1,6 +1,6 @@
 # COYPU Feeder in the shared look: overview and proposals
 
-Source: [COYPU_UI](https://github.com/surovskyjk/COYPU_UI), manual 1.0.0 (commit `287e103`). Nothing here changes the app. No layout is built until one proposal is approved.
+Source: [COYPU_UI](https://github.com/surovskyjk/COYPU_UI), manual 1.0.0 (commit `287e103`). This is the plan from before the redesign. Jakub chose proposal B on 2026-12-31 and it is built (#5 to #12, #14). Section 5 is the list for the design project.
 
 ## 1. Feeder today
 
@@ -111,7 +111,7 @@ These things are in the manual, but Feeder cannot do them today:
 10. **Font with fixed width** for the LandXML preview.
 11. **Movable panes.** People can drag the edges today. The manual knows only fixed places.
 12. **State "refused".** The manual has no state for an edit that is not possible. Feeder shows it as a warning.
-13. **Old heights in an export.** The manual says an out of date result cannot be exported. Feeder exports it with a message until Jakub decides.
+13. **Old heights in an export.** The manual says an out of date result cannot be exported. Feeder exports it with a message: Jakub decided on 2027-01-01 that it only warns.
 14. **Vertex, curve run, joining curves, kink, PVI, cut and fill** are not in the table of terms, in any language. The German words chosen here are in `docs/look/german-terms.md` (step 4f).
 15. **Wide ribbon.** In German the ribbon is wider than 1280 px. Feeder scrolls it as Speed does, the manual gives no rule.
 
