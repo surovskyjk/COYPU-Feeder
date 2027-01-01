@@ -14,6 +14,7 @@ Three tabs:
 
 from __future__ import annotations
 
+from shiboken6 import isValid
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
     QRadioButton, QButtonGroup, QListWidget, QListWidgetItem, QTabWidget,
@@ -38,6 +39,9 @@ CZ_RAILWAYS_RELATION = 2332889
 def _needs_a_line(button: QPushButton, lines: QListWidget):
     """The button waits until a line is selected and says so."""
     def refresh():
+        # The model resets itself once more while the list is being deleted
+        if not isValid(lines) or not isValid(button):
+            return
         chosen = lines.currentItem() is not None
         button.setEnabled(chosen)
         button.setToolTip("" if chosen else "Select a line in the list first")
