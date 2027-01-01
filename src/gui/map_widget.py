@@ -14,16 +14,20 @@ from __future__ import annotations
 import functools
 import http.server
 import json
+import posixpath
 import os
+import re
 import socket
 import threading
 from collections import deque
+from pathlib import Path
 from urllib.parse import quote
 
+from i18n import tr
 from PySide6.QtCore import QObject, Signal, Slot, QUrl, QTimer, Qt
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWebEngineCore import QWebEnginePage
+from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineScript
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout,
     QComboBox, QCheckBox, QSizePolicy, QSlider,
@@ -38,6 +42,7 @@ import basemap_key
 # "carto": True marks the basemaps.cartocdn.com layers — CARTO requires the
 # user's API key (`?key=`) on every tile and watermarks keyless ones, so
 # those entries are greyed out until a key is set (Settings ▸ Preferences).
+# "dark": True marks tiles dark enough to need the light set of line colours.
 TILE_PROVIDERS = [
     {
         "label":  "OpenStreetMap",
@@ -49,6 +54,7 @@ TILE_PROVIDERS = [
     {
         "label":  "CARTO Dark Matter",
         "url":    "https://{s}.basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png",
+        "dark":   True,
         "subs":   "abcd",
         "attr":   "© <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> © <a href='https://carto.com/attributions'>CARTO</a>",
         "maxZoom": 20,
@@ -73,12 +79,14 @@ TILE_PROVIDERS = [
         "label":  "Esri Satellite",
         "url":    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
         "subs":   "",
+        "dark":   True,
         "attr":   "Tiles © Esri — Source: Esri, DigitalGlobe, GeoEye, Earthstar Geographics",
         "maxZoom": 19,
     },
     {
         "label":  "ČÚZK Ortofoto (CZ)",
         "url":    "https://ags.cuzk.gov.cz/arcgis1/rest/services/ORTOFOTO_WM/MapServer/tile/{z}/{y}/{x}",
+        "dark":   True,
         "subs":   "",
         "attr":   "<a href='https://cuzk.gov.cz/Predpisy/Podminky-poskytovani-prostor-dat-a-sitovych-sluzeb/Podminky-poskytovani-sitovych-sluzeb-CUZK.aspx'>ČÚZK – on-line</a>",
         "maxZoom": 20,
@@ -95,8 +103,7 @@ TILE_PROVIDERS = [
 # Default provider index
 _DEFAULT_PROVIDER = 0   # OpenStreetMap
 
-_CARTO_NEEDS_KEY_TIP = ("Needs a CARTO API key — add one in "
-                        "Settings ▸ Preferences ▸ Map basemap.")
+_CARTO_NEEDS_KEY_TIP = (tr("Needs a CARTO API key. Add one in Settings, Preferences, Base map."))
 
 
 def tile_url(provider: dict, carto_key: str = "") -> str:
@@ -108,8 +115,18 @@ def tile_url(provider: dict, carto_key: str = "") -> str:
         url = f"{url}{sep}key={quote(carto_key, safe='')}"
     return url
 
-# Track colours (COYPU's categorical series palette)
-from gui.palette import TRACK_COLORS   # noqa: E402,F401
+from gui import design_look, palette   # noqa: E402
+from gui import number_format as nf    # noqa: E402
+
+_PAGE_WORD = re.compile(r"""\bT\((["'])(.+?)\1\)""")
+
+
+def page_texts() -> dict[str, str]:
+    """The words of map.html, marked there with T(...), in the language."""
+    page = Path(__file__).with_name("static") / "map.html"
+    return {word: tr(word) for _, word
+            in _PAGE_WORD.findall(page.read_text(encoding="utf-8"))}
+
 
 
 # ---------------------------------------------------------------------------
@@ -117,7 +134,15 @@ from gui.palette import TRACK_COLORS   # noqa: E402,F401
 # ---------------------------------------------------------------------------
 
 class _SilentHandler(http.server.SimpleHTTPRequestHandler):
-    """SimpleHTTPRequestHandler that suppresses access log output."""
+    """SimpleHTTPRequestHandler that suppresses access log output and serves
+    the font and the icons of the shared look beside the page's own files."""
+    def translate_path(self, path):
+        for folder in ("fonts", "icons"):
+            if path.startswith(f"/{folder}/"):
+                # normpath of an absolute path cannot climb above its root
+                return f"{design_look.manualRoot()}{posixpath.normpath(path)}"
+        return super().translate_path(path)
+
     def log_message(self, fmt, *args):
         pass
 
@@ -154,7 +179,7 @@ class DebugPage(QWebEnginePage):
         message = basemap_key.redactKey(message)
         print(f"[MapJS {names.get(level,'LOG')}] {message}  (line {line_number})")
         if level == ERROR:
-            self.js_error.emit(f"Map JS error: {message}")
+            self.js_error.emit(tr("Map error: {0}", message))
 
 
 # ---------------------------------------------------------------------------
@@ -174,6 +199,7 @@ class MapBridge(QObject):
     pi_add_preview     = Signal(int, float, float)  # polygon leg, lat, lon — ghost drag, throttled
     pi_added           = Signal(int, float, float)  # polygon leg, lat, lon — ghost released
     alignment_hovered  = Signal(float)              # station under the mouse, -1 = off
+    base_map_menu      = Signal(float, float)       # corner of the Base map button, px
 
     @Slot(float, float, float, float)
     def on_bounds_ready(self, s, w, n, e):
@@ -219,6 +245,10 @@ class MapBridge(QObject):
     def on_pi_added(self, leg, lat, lon):
         self.pi_added.emit(leg, lat, lon)
 
+    @Slot(float, float)
+    def on_base_map_menu(self, x, y):
+        self.base_map_menu.emit(x, y)
+
     @Slot(float)
     def on_alignment_hover(self, station):
         self.alignment_hovered.emit(station)
@@ -245,17 +275,19 @@ class MapWidget(QWidget):
     # Vertical-profile link: the station under the mouse while it is near
     # the alignment, -1 once it leaves (see set_profile_link).
     alignment_hovered   = Signal(float)
+    # The Base map button on the map, the menu opens at this point of the widget
+    base_map_menu_requested = Signal(float, float)
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        from gui.theme import is_dark_active, current_tokens
+        from gui.theme import is_dark_active
         self._dark = is_dark_active()
-        self._tokens = current_tokens()
         self._map_ready  = False
         self._js_queue: deque[str] = deque()
         self._last_highlight_ids: list | None = None
         self._js_aln_count: int | None = None
         self._legend_visible = True
+        self._legend_mode = "type"
         # Profile-hover dot: the newest requested position, flushed once per
         # frame (None clears the dot).
         self._cursor_pending: tuple[float, float] | None = None
@@ -273,15 +305,14 @@ class MapWidget(QWidget):
 
         # ── Map settings widgets ─────────────────────────────────────
         # Owned by MapWidget (it wires their signals and reads them back
-        # in _apply_current_provider/set_theme), but laid out on the main
-        # window's toolbar instead of a dedicated row here (Part J) — App
-        # reaches into self.map_widget._provider_combo/_rail_chk when
-        # building the toolbar, once this widget exists.
-        self._provider_combo = QComboBox()
+        # in _apply_current_provider/set_theme) and never shown: the ribbon
+        # and the Base map menu of App switch them.
+        self._provider_combo = QComboBox(self)
+        self._provider_combo.hide()
         for p in TILE_PROVIDERS:
             self._provider_combo.addItem(p["label"])
         self._provider_combo.setCurrentIndex(_DEFAULT_PROVIDER)
-        self._provider_combo.setToolTip("Choose base map tile provider")
+        self._provider_combo.setToolTip(tr("Choose base map tile provider"))
         self._provider_combo.currentIndexChanged.connect(self._on_provider_changed)
         # `activated` only fires for USER selections (not programmatic
         # setCurrentIndex) — once the user picks a provider, theme switches
@@ -291,26 +322,28 @@ class MapWidget(QWidget):
         self._provider_combo.setFixedWidth(160)
         self._apply_carto_availability()
 
-        self._rail_chk = QCheckBox("🚂 Railway overlay")
+        self._rail_chk = QCheckBox(tr("Railway overlay"), self)
+        self._rail_chk.hide()
         self._rail_chk.setChecked(True)
-        self._rail_chk.setToolTip("Show OpenRailwayMap overlay on top of base tiles")
+        self._rail_chk.setToolTip(tr("Show OpenRailwayMap overlay on top of base tiles"))
         self._rail_chk.toggled.connect(self._on_rail_overlay_toggled)
 
-        self._cadastre_chk = QCheckBox("🗺️ Land register overlay")
+        self._cadastre_chk = QCheckBox(tr("Land register overlay"), self)
+        self._cadastre_chk.hide()
         self._cadastre_chk.setChecked(False)
         self._cadastre_chk.setToolTip(
-            "Cadastral parcel/building outlines — © ČÚZK – on-line.\n"
-            "For orientation only; not a legally binding land-register extract.\n"
-            "Only renders when zoomed in close (parcels don't draw at low zoom)."
+            tr("Cadastral parcel/building outlines — © ČÚZK – on-line.\n"
+               "For orientation only; not a legally binding land-register extract.\n"
+               "Only renders when zoomed in close (parcels don't draw at low zoom).")
         )
         self._cadastre_chk.toggled.connect(self._on_cadastre_overlay_toggled)
 
         self._cadastre_opacity_slider = QSlider(Qt.Orientation.Horizontal)
         self._cadastre_opacity_slider.setRange(0, 100)
         self._cadastre_opacity_slider.setValue(60)
-        self._cadastre_opacity_slider.setFixedWidth(80)
+        self._cadastre_opacity_slider.setMinimumWidth(140)
         self._cadastre_opacity_slider.setEnabled(False)
-        self._cadastre_opacity_slider.setToolTip("Land register overlay opacity")
+        self._cadastre_opacity_slider.setToolTip(tr("Land register overlay opacity"))
         self._cadastre_opacity_slider.valueChanged.connect(self._on_cadastre_opacity_changed)
 
         # ── Web view ──────────────────────────────────────────────────
@@ -340,6 +373,7 @@ class MapWidget(QWidget):
         self._bridge.pi_add_preview.connect(self.pi_add_preview)
         self._bridge.pi_added.connect(self.pi_added)
         self._bridge.alignment_hovered.connect(self.alignment_hovered)
+        self._bridge.base_map_menu.connect(self.base_map_menu_requested)
 
         # Serve gui/static/ (which contains map.html) over a local HTTP
         # server. Using http://127.0.0.1 as origin removes ALL cross-origin
@@ -347,6 +381,15 @@ class MapWidget(QWidget):
         # here (an earlier embedded-HTML write-out silently reverted every
         # map feature on each launch).
         static_dir = os.path.join(os.path.dirname(__file__), "static")
+
+        # The words of the page have to be there before it runs
+        words = QWebEngineScript()
+        words.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation)
+        words.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld)
+        words.setSourceCode(
+            f"window.TEXTS = {json.dumps(page_texts())};"
+            f"window.LOCALE = {json.dumps(nf.qtLocaleName().replace('_', '-'))};")
+        self._view.page().scripts().insert(words)
 
         self._server_port = _start_static_server(static_dir)
         self._view.setUrl(QUrl(f"http://127.0.0.1:{self._server_port}/map.html"))
@@ -421,6 +464,9 @@ class MapWidget(QWidget):
 
     def _push_provider(self, idx: int):
         p = TILE_PROVIDERS[idx]
+        # Another ground may need the other set of line colours.
+        palette.set_map_ground(bool(p.get("dark")))
+        self._push_page_theme()
         self._run_js(
             f"setTileProvider({json.dumps(tile_url(p, self._carto_key))}, "
             f"{json.dumps(p['subs'])}, {json.dumps(p['attr'])}, {p['maxZoom']})"
@@ -439,6 +485,19 @@ class MapWidget(QWidget):
 
     def _on_provider_activated(self, idx: int):
         self._user_provider_choice = True
+
+    def choose_provider(self, idx: int):
+        """The user picked a base map (menu of the ribbon or of the map)."""
+        self._user_provider_choice = True
+        self._provider_combo.setCurrentIndex(idx)
+
+    def current_provider(self) -> int:
+        return self._provider_combo.currentIndex()
+
+    def provider_state(self, idx: int) -> tuple[bool, str]:
+        """(can it be chosen, why not)"""
+        item = self._provider_combo.model().item(idx)
+        return item.isEnabled(), item.toolTip()
 
     def _apply_carto_availability(self):
         """Grey out the CARTO entries while there is no key (keyless CARTO
@@ -493,49 +552,63 @@ class MapWidget(QWidget):
         Basemap tiles are left to the provider, exactly as COYPU does in
         map_viewer.applyTheme - only the page's own chrome is themed.
         """
-        from gui.theme import current_tokens, is_dark_active
-        self._tokens = tokens or current_tokens()
+        from gui.theme import is_dark_active
         self.set_theme(is_dark_active() if isDark is None else bool(isDark))
         self._push_page_theme()
 
     def _push_page_theme(self):
-        """Hand the page its colour variables and the element palette."""
-        from gui.theme import current_tokens
-        from gui.palette import (ELEMENT_COLORS, MAP_COLORS, LEGEND_ENTRIES,
-                                 DEVIATION_RAMP_STOPS)
-        t = getattr(self, "_tokens", None) or current_tokens()
-        panel = "rgba(43,43,43,0.94)" if self._dark else "rgba(255,255,255,0.94)"
+        """Hand the page the colours of its own chrome: the ground behind the
+        tiles, the legend and the tooltips. They belong to the tiles as well,
+        so a line in the legend looks exactly as it does on the map."""
+        t = palette.map_tokens()
+        font = t["font"]
         theme = {
-            "bg":     t["base"],
-            "panel":  panel,
-            "fg":     t["text"],
-            "border": t["border"],
-            "accent": t["highlight"],
-            "ok":     t["accentDone"],
-            "muted":  t["disabledText"],
-            "link":   t["highlight"],
-            # Edit-mode drag feedback rings — the deviation ramp's own
-            # amber / red, so "squeezed" and "breaks" read the same way
-            # everywhere on the map.
-            "warn":   DEVIATION_RAMP_STOPS[1][1],
-            "bad":    DEVIATION_RAMP_STOPS[-1][1],
+            "bg":      t["ground"],
+            "panel":   t["surface"],
+            "fg":      t["ink"],
+            "border":  t["lineStrong"],
+            "accent":  t["accent"],
+            "muted":   t["inkSoft"],
+            "fill":    t["fill"],
+            "on-fill": t["onFill"],
+            "hover":   t["hover"],
+            # Edit-mode drag feedback rings: "squeezed" and "breaks".
+            "warn":    t["warning"],
+            "bad":     t["error"],
+            "note":    f"{design_look.sizePx('note')}px",
+            "label":   f"{design_look.sizePx('label')}px",
+            "font":    ", ".join(f'"{name}"' for name in
+                                 (font["ui"], *font["fallback"][:-1]))
+                       + ", sans-serif",
         }
-        self._run_js(f"setElementColors({json.dumps(ELEMENT_COLORS)})")
-        self._run_js(f"setMapColors({json.dumps(MAP_COLORS)})")
         self._run_js(f"setPageTheme({json.dumps(theme)})")
-        self._run_js(f"setLegend({json.dumps(LEGEND_ENTRIES)}, "
+        self._push_draw_colours()
+
+    def _push_draw_colours(self):
+        """Colours of everything drawn on the tiles. The page recolours what
+        it already shows, so nothing has to be drawn again from here."""
+        self._run_js(f"setDrawColors({json.dumps(palette.element_forms())}, "
+                     f"{json.dumps(palette.map_colors())}, "
+                     f"{json.dumps(palette.track_forms())}, "
+                     f"{json.dumps(palette.level_forms())})")
+        self._push_legend()
+
+    def _push_legend(self):
+        entries = (palette.deviation_legend_entries()
+                   if self._legend_mode == "deviation"
+                   else palette.legend_entries())
+        self._run_js(f"setLegend({json.dumps(entries)}, "
                      f"{'true' if self._legend_visible else 'false'})")
 
     def set_legend_visible(self, visible: bool):
         self._legend_visible = bool(visible)
         self._run_js(f"setLegend(null, {'true' if visible else 'false'})")
 
-    def set_legend_entries(self, entries: list):
-        """Swap the legend's own entries (Req 9b: "Colour: deviation" mode
-        uses a green/amber/red ramp legend instead of Line/Arc/Spiral) —
-        keeps whatever visibility `set_legend_visible` last set."""
-        self._run_js(f"setLegend({json.dumps(entries)}, "
-                     f"{'true' if self._legend_visible else 'false'})")
+    def set_legend_mode(self, mode: str):
+        """Legend of the element types ("type") or of the deviation scale
+        ("deviation"). Keeps the visibility `set_legend_visible` last set."""
+        self._legend_mode = mode
+        self._push_legend()
 
     def set_theme(self, dark: bool):
         self._dark = dark
@@ -559,7 +632,7 @@ class MapWidget(QWidget):
         """fit=False keeps the current zoom/pan (in-place track edits)."""
         payload = [
             {"nodes": [[n[0], n[1]] for n in t.nodes],
-             "color": TRACK_COLORS[i % len(TRACK_COLORS)],
+             "slot":  i,          # the page looks its form up
              "name":  t.name}
             for i, t in enumerate(tracks)
         ]
@@ -583,10 +656,10 @@ class MapWidget(QWidget):
     def clear_tracks(self):
         """Remove the raw OSM track layer (`tracksPane`, drawn by
         `show_tracks`) — distinct from `clear_osm_reference`'s dashed
-        overlay. `TRACK_COLORS[0]` is opaque red and NOT governed by
+        overlay. It is opaque and NOT governed by
         `set_osm_reference_style`'s popover, so once editing has begun and
         the styled dashed reference (`show_osm_reference`) has taken over,
-        the raw track layer left behind reads as an uncontrollable red
+        the raw track layer left behind reads as an uncontrollable
         relict (Req: "remaining relicts... of the initial OSM polyline
         that does not change its colour")."""
         self._run_js_call("showTracks", [], False)
@@ -824,6 +897,12 @@ class MapWidget(QWidget):
 
     def clear_stations(self):
         self._run_js("clearStations()")
+
+    def show_worst_point(self, latlon, text: str = ""):
+        """A warning sign at the place farthest from the OSM track, None
+        takes it away."""
+        self._run_js_call("showWorstPoint",
+                          None if latlon is None else [float(v) for v in latlon], text)
 
     # ------------------------------------------------------------------
     # Vertical-profile hover link (Step 8)

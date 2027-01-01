@@ -1,169 +1,126 @@
-# 6 Úpravy a slučování — Refine & Consolidate (krok 5)
+# 6 Úpravy osy (krok 5)
 
 [← Obsah](index.md)
 
-V tomto kroku proloženou osu kontrolujete a upravujete. Každý prvek je uveden v tabulce
-**Alignment Elements** (Prvky osy) pod mapou, mapa ukazuje barevně odlišené prvky spolu
-s vrcholy tečnového polygonu (PI) a panel kroku vpravo obsahuje souhrn a dva nástroje pro celou
-osu.
+V tomto kroku osu kontrolujete a upravujete. Tabulka prvků stojí vedle mapy, pás dole ukazuje
+křivost a odchylku podél celé trati.
 
-![Krok 5 s obloukem A1 vybraným v tabulce a zvýrazněným v mapě](../img/06-refine.png)
+![Krok Edit alignment s kruhovým obloukem vybraným v tabulce, v mapě i v pásu](../img/06-refine.png)
 
-*Krok 5 s připravenou ukázkovou tratí; vybraný oblouk je v mapě zvýrazněn.*
-
-Všechny úpravy zachovávají osu na jejím tečnovém polygonu a se spojitou tečnou C1 (bez zlomů);
-úprava, která by to porušila, je odmítnuta a protokol uvede důvod. Každou úpravu lze vrátit
-tlačítkem **Undo** (Zpět, Ctrl+Z) a znovu provést tlačítkem **Redo** (Znovu, Ctrl+Y). **Restore
-default** (Obnovit výchozí) zahodí všechny zde provedené úpravy.
-
-## Panel kroku
-
-Záhlaví uvádí zvolenou úroveň, například **Refine & Consolidate: Level 3 — Lines + Spirals +
-Arcs**. Pod krátkým návodem je rámeček se souhrnem: **Elements** (Prvky), **Mean deviation**
-(Průměrná odchylka), **Max deviation** (Největší odchylka), **RMSE** a **C1 mismatch** (Nesoulad
-C1) aktuální osy. Pod ním jsou dva rozbalovací nástroje, **Consolidate curve runs** (Sloučit sledy
-oblouků) a **Batch extend spirals** (Hromadně prodloužit přechodnice), popsané na konci kapitoly,
-a úplně dole tlačítka **← Back** (Zpět) a **Accept →** (Přijmout).
+Každá úprava zachovává osu bez zlomů. Úprava, která by to porušila, je odmítnuta a zpráva uvede
+důvod. **Undo** (Zpět, Ctrl+Z) úpravu vrátí, **Redo** (Znovu, Ctrl+Y) ji zopakuje. **Alignment ▸
+Default alignment…** (Osa ▸ Výchozí osa) vrátí všechny úpravy a smaže i jejich historii.
 
 ## Tabulka prvků
 
-![Tabulka prvků: přímá, vstupní přechodnice, oblouk, výstupní přechodnice a tlačítka akcí](../img/06-element-table.png)
-
-Záhlaví tabulky ukazuje **Alignment Elements** s počtem prvků a tlačítka **Show alignment**
-(Zobrazit osu), **⟳ Sync** (Synchronizovat), **Merge PI range → single curve** (Sloučit rozsah PI →
-jeden oblouk), **✂ Trim start** (Oříznout začátek), **✂ Trim end** (Oříznout konec) a **Pick split
-point** (Zvolit bod rozdělení); pokud se všechna nevejdou, posuňte je malými šipkami na koncích.
-
 | Sloupec | Obsah |
 |---|---|
-| **ID** | ID prvku, například `L1` (přímá), `S1-in` / `S1-out` (vstupní / výstupní přechodnice oblouku 1), `A1` (oblouk) |
-| **Type** (Typ) | **Line** (přímá), **Spiral (entry)** (vstupní přechodnice), **Arc** (oblouk), **Spiral (exit)** (výstupní přechodnice) |
-| **Station [km]** (Staničení) | staničení začátku prvku |
-| **Length [m]** (Délka) | délka prvku |
-| **Radius [m]** (Poloměr) | poloměr oblouku (v řádcích Arc lze upravit); v řádcích přechodnic koncový poloměr |
-| **A [m]** | parametr klotoidy A přechodnice |
-| **Defl [°]** (Úhel) | středový úhel (úhel odbočení) oblouku (znaménko = směr odbočení) |
-| **Spiral L [m]** (Délka přechodnice) | délka přechodnice (v řádcích přechodnic lze upravit) |
-| **Actions** (Akce) | tlačítka pro daný řádek (viz níže) |
+| **Element** (Prvek) | pořadí od začátku trati a druh: přímá, levý nebo pravý oblouk, přechodnice |
+| **From [km]** (Od) | staničení začátku prvku |
+| **L [m]** | délka |
+| **R [m]** | poloměr kruhového oblouku, lze upravit |
+| **Lt [m]** | délka přechodnice, lze upravit |
+| **α [°]** | úhel, o který oblouk mění směr |
+| **Δ [m]** | největší vzdálenost od koleje z OSM |
+| **State** (Stav) | **To check** (Ke kontrole), když vzdálenost překročí mez z kroku 3 |
 
-Kliknutím na řádek zvýrazníte prvek v mapě; kliknutím na prvek v mapě vyberete jeho řádek.
-Ctrl+kliknutí vybere více řádků nebo prvků.
+Kliknutí vybere prvek v tabulce, v mapě i v pásu. Ctrl+kliknutí jich vybere více. Nápověda řádku
+ukazuje parametr A a číslo vrcholu.
+
+Nad tabulkou je pole pro hledání podle km, druhu nebo čísla a tři filtry: **All** (Vše), **Curves**
+(Oblouky) a **To check** (Ke kontrole).
 
 ### Změna poloměru nebo délky přechodnice
 
-1. Klikněte do pole **Radius [m]** v řádku Arc, nebo do pole **Spiral L [m]** v řádku přechodnice.
-2. Napište hodnotu nebo použijte šipky či kolečko myši.
+1. Vyberte řádek kruhového oblouku nebo přechodnice.
+2. Klikněte do pole ve sloupci **R [m]** nebo **Lt [m]**, napište hodnotu nebo použijte šipky.
 
-Oblouk se okamžitě přepočítá a mapa jej následuje (se zapnutým **View ▸ Live preview while
-editing** průběžně během změny hodnoty). Hodnoty jsou omezeny tím, co geometrie tečen dovolí.
+Mapa změnu ihned sleduje. Hodnota je omezena tím, co dovolí přímé vedle oblouku.
 
-### Akce v řádcích
+### Příkazy vybraného prvku
 
-V řádku **Arc** (oblouk):
+Pod tabulkou stojí příkazy, které mají pro vybraný prvek smysl.
 
-| Tlačítko | Účinek |
-|---|---|
-| **Omit PI** (Vynechat PI) | odstraní oblouk; jeho úhel převezmou sousední oblouky. Vrchol PI zůstane v tabulce (přeškrtnutý) a lze jej vrátit tlačítkem **Restore PI** (Obnovit PI). |
-| **Reset** (Výchozí) | vrátí poloměr a délku přechodnice na automaticky odhadnuté hodnoty |
-| **🗑 Delete** (Smazat) | po potvrzení vrchol PI skutečně odstraní — na rozdíl od Omit se sousedé napojí přímo a nelze jej obnovit (jen pomocí Undo) |
-| **− Spirals** / **+ Spirals** (− přechodnice / + přechodnice) | odstraní přechodnice oblouku (přímá–oblouk–přímá), nebo přidá symetrické přechodnice o délce přechodnice projektu |
-| **Undo merge** (Zrušit sloučení) | zobrazí se u oblouku vzniklého sloučením; sloučení vrátí |
+| Příkaz | Pro | Co dělá |
+|---|---|---|
+| **Omit** (Vynechat) | oblouk | oblouk vynechá, jeho úhel převezmou sousední oblouky. Vrchol se přesune na konec tabulky, odkud jej vrátí **Restore** (Vrátit). |
+| **Default values** (Výchozí hodnoty) | oblouk | vrátí poloměr a délku přechodnice na odhadnuté hodnoty |
+| **No transition curves**, **With transition curves** (Bez přechodnic, S přechodnicemi) | oblouk | odebere přechodnice, nebo je přidá na obou stranách ve výchozí délce |
+| **Delete…** (Smazat) | oblouk | po dotazu vrchol natrvalo odstraní. Vrátí jej jen Zpět. |
+| **Insert vertex** (Vložit vrchol) | přímá delší než 15 m | vloží doprostřed vrchol, pro skutečný oblouk, který první proložení vynechalo |
+| **Join curves** (Spojit oblouky) | přímá kratší než 30 m mezi dvěma přechodnicemi | odstraní přímou tím, že prodlouží přechodnice obou oblouků na obou stranách, takže oblouky zůstanou souměrné |
 
-V řádku **Line** (přímá):
+### Příkazy na pásu karet
 
-| Tlačítko | Účinek |
-|---|---|
-| **✂ Split here** (Rozdělit zde) | (přímé delší než 15 m) vloží doprostřed přímé nový vrchol PI — užitečné, když zjednodušení odstranilo skutečný oblouk |
-| **Merge spirals ↔** (Sloučit přechodnice) | (přímé kratší než 30 m mezi dvěma přechodnicemi) odstraní přímou prodloužením sousedních přechodnic; přechodnice na vzdálené straně obou oblouků se prodlouží stejně, takže oba oblouky zůstanou symetrické |
+- **Merge curves** (Sloučit oblouky) nahradí několik oblouků jedním. Vyberte první a poslední
+  přímou úseku a klikněte na příkaz. Obě přímé zůstanou, nový vrchol je jejich průsečík. Možné jsou
+  i změny směru o více než 180°. Lze-li oblouky číst jako změnu směru na jednu i na druhou stranu,
+  okno **Which turn did you mean?** (Kterou změnu směru máte na mysli?) ukáže obě i s odchylkou.
+- **Undo merge** (Zrušit sloučení) zruší sloučení vybraného oblouku.
+- **Insert vertex** (Vložit vrchol) vloží vrchol tam, kam kliknete v mapě. Zůstane zapnutý pro další
+  body, dalším stisknutím jej vypnete.
+- **Trim before** a **Trim after** (Oříznout před, Oříznout za) po dotazu vynechají vše před
+  vybraným prvkem nebo za ním.
 
-### Tlačítka v záhlaví
+## Režim úprav: posun vrcholů v mapě
 
-- **Merge PI range → single curve** (také **Merge selection** v panelu nástrojů): vyberte řádky
-  první a poslední tečny úseku, který zahrnuje dva nebo více oblouků (nebo na ně v mapě klikněte se
-  stisknutým Ctrl), a klikněte na tlačítko. Všechny vrcholy PI mezi nimi se nahradí **jedním**
-  obloukem — přechodnice–oblouk–přechodnice, nebo na úrovni 2 prostým obloukem. Obě krajní tečny
-  zůstanou zachovány; novým vrcholem PI je jejich průsečík. Jsou možné i změny směru o více než
-  180°. Když lze celkovou změnu směru vyložit dvojím způsobem, dialog **Which turn did you mean?**
-  (Kterou změnu směru jste mysleli?) nabídne obě varianty s jejich odchylkou.
-- **✂ Trim start** / **✂ Trim end**: zahodí vše před / za vybraným řádkem; osa pak začíná /
-  končí v tomto bodě.
-- **Pick split point**: dokud je zapnuto, každé kliknutí do mapy vloží v daném bodě vrchol PI
-  (přímá pod bodem se rozdělí). Dalším kliknutím na tlačítko režim ukončíte.
-- **Show alignment**: znovu vykreslí osu a značky PI (například po opětovném načtení mapy).
-- **⟳ Sync**: vynutí úplné obnovení tabulky, mapy a údajů.
+![Režim úprav: tečnový polygon se zamčenými vrcholy a úchyty na přímých](../img/06-edit-mode.png)
 
-## Režim úprav — tažení vrcholů PI v mapě
+Běžně jsou vrcholy zamčené a upravujete v tabulce. Chcete-li je posouvat ručně:
 
-![Režim úprav: značky PI se zámky podél oblouku; jeden vrchol PI odemčený s odznakem pro obnovení](../img/06-edit-mode.png)
+1. Klikněte na **Alignment ▸ Edit mode** (Osa ▸ Režim úprav). Tečnový polygon se zobrazí tenkou
+   čarou. Každý vrchol je zamčený a při najetí myši poskočí.
+2. Kliknutím na zámek vrchol odemkněte.
+3. Přetáhněte jej. Sousední oblouky se během tažení přepočítávají.
+4. Uvolněte myš. Celý posun je jeden krok pro Zpět.
 
-*Režim úprav, přiblíženo na jeden oblouk ukázkové trati.*
+- **Červený** kroužek znamená, že by se některý oblouk už nevešel. Po uvolnění myši se vrchol vrátí
+  na poslední platné místo a zpráva uvede důvod.
+- **Oranžový** kroužek znamená, že sousední oblouk je stísněný: poloměr je pod nejmenším poloměrem,
+  nebo není místo pro přechodnici. To je dovoleno.
+- Malá kruhová šipka u odemčeného vrcholu jej vrátí na proložené místo. Dalším kliknutím na zámek
+  vrchol zamknete.
+- **Nový vrchol** přidáte tažením malého úchytu uprostřed přímé.
+- Po opuštění režimu úprav se všechny vrcholy zase zamknou.
 
-Ve výchozím stavu je tečnový polygon uzamčen (všechny úpravy v tabulce přesto fungují). Chcete-li
-vrcholy PI posouvat ručně:
+## Sledy oblouků
 
-1. Klikněte v panelu nástrojů na **Edit mode** (Režim úprav). Tečnový polygon se vykreslí tenkou
-   tečkovanou čarou se značkou v každém vrcholu PI; každý vrchol PI je na začátku zamčený (🔒)
-   a při najetí myší poskočí.
-2. Kliknutím na odznak zámku vrchol PI odemkněte (🔓).
-3. Přetáhněte vrchol PI na novou polohu. Sousední oblouky se během tažení přepočítávají.
-4. Uvolněte tlačítko myši. Celé tažení je jeden krok pro vrácení a vybere se řádek posunutého
-   oblouku.
+![Okno Curve runs se sledy nalezenými na trati 092](../img/06-curve-runs.png)
 
-- **Červený** kroužek znamená, že poloha není povolena (oblouk by se už mezi své tečny nevešel);
-  po uvolnění se vrchol PI vrátí na poslední platnou polohu.
-- **Jantarový** kroužek znamená, že sousední oblouk byl stísněn (poloměr pod minimem, nebo není
-  místo pro přechodnici) — je to povoleno a zaznamenáno v protokolu.
-- Malý odznak **↺** odemčeného vrcholu PI jej vrátí na proloženou polohu. Dalším kliknutím na
-  odznak zámku se vrchol PI opět zamkne.
-- Chcete-li **přidat vrchol PI**, přetáhněte malý dutý úchyt uprostřed tečny; v místě, kam jej
-  pustíte, se proloží nový oblouk.
-- Opuštěním a opětovným zapnutím režimu úprav se všechny vrcholy PI znovu zamknou. Mapa se během
-  úprav nikdy sama neposune.
+První proložení někdy rozdělí jeden skutečný oblouk na několik oblouků stejného směru. Většina
+takových sledů je už sloučena, je-li v kroku 3 zapnuto **Merge curve runs**. Zbytek řeší toto okno.
 
-## Sloučení sledů oblouků (Consolidate curve runs)
+1. Klikněte na **Alignment ▸ Curve runs…** (Osa ▸ Sledy oblouků).
+2. Nastavte **Longest straight between:** (Nejdelší přímá mezi oblouky, 30 m; oblouky s delší přímou
+   zůstanou beze změny, 0 = jen oblouky, které se dotýkají) a **Largest deviation:** (Největší
+   odchylka od koleje z OSM, 2,00 m).
+3. Klikněte na **Find runs** (Najít sledy). Tabulka uvádí vrcholy, počet oblouků, poloměry před a po
+   a odchylku nového oblouku. Sledy v mezích jsou zaškrtnuté, ostatní jsou šedé a uvádějí důvod.
+4. Zrušte zaškrtnutí u sledů, které chcete ponechat.
+5. Klikněte na **Merge selected** (Sloučit vybrané). Výsledek je jeden krok pro Zpět.
 
-![Nástroje Consolidate curve runs a Batch extend spirals](../img/06-consolidate-batch.png)
+## Přechodnice
 
-Prokládání někdy rozdělí jeden skutečný oblouk na několik oblouků stejného směru. Sledy spojené
-krátkými přímými se slučují už během prokládání, je-li zapnuto **Auto-consolidate curve runs**
-(krok 3); tento nástroj řeší širší případy.
+![Okno Transition curves](../img/06-transition-curves.png)
 
-1. Kliknutím na **Consolidate curve runs** sekci rozbalte.
-2. Nastavte pravidla **Rules** (Pravidla): **Max intermediate straight:** (Největší mezilehlá
-   přímá; výchozí 30 m; oblouky oddělené delší přímou zůstanou beze změny, 0 = jen oblouky, které se
-   dotýkají) a **Max deviation from OSM:** (Největší odchylka od OSM; výchozí 2,00 m; sloučený
-   oblouk vzdálenější od koleje z OSM se odmítne).
-3. Klikněte na **🔍 Scan** (Vyhledat). Tabulka vypíše každý nalezený sled: **PIs** (vrcholy PI),
-   **Curves** (oblouky), **R before → after [m]** (R před → po), **Max dev [m]** (největší odchylka)
-   a **Status** (stav). Sledy v toleranci jsou zaškrtnuté; odmítnuté sledy jsou šedé a uvádějí důvod.
-   Výběr řádku zvýrazní sled v mapě.
-4. Zrušte zaškrtnutí u sledů, které chcete ponechat beze změny.
-5. Klikněte na **✅ Apply selected** (Použít vybrané). Výsledek je jeden krok pro vrácení.
+Prodlouží přechodnice celé osy všude, kde jim přímé vedle nich nechávají místo. Žádná přechodnice
+se nezkrátí.
 
-Vyhledání i použití běží na pozadí s ukazatelem průběhu a odhadem zbývajícího času.
-
-## Hromadné prodloužení přechodnic (Batch extend spirals)
-
-Prodlouží přechodnice všech vhodných oblouků k cílové délce, pokud jim sousední přímé a oblouky
-nechávají místo; přechodnice, která už cílovou délku má nebo ji přesahuje, se nikdy nezkrátí.
-
-1. Kliknutím na **Batch extend spirals** sekci rozbalte.
-2. Nastavte **Target spiral length:** (Cílová délka přechodnice; výchozí 60 m).
-3. Zvolte **Mode:** (Režim) — **Minimize deviation** (Minimalizovat odchylku; při nové délce
-   přechodnice také znovu proloží poloměr každého oblouku tak, aby co nejlépe sledoval kolej z OSM)
-   nebo **Keep radius** (Zachovat poloměr; mění jen délku přechodnice).
-4. Volitelně zaškrtněte **Override minimum radius** (Přepsat nejmenší poloměr) a nastavte
-   **Minimum radius:** (Nejmenší poloměr; výchozí 150 m) — dolní mez znovu proloženého poloměru
-   v režimu **Minimize deviation**.
-5. Klikněte na **▶ Extend spirals** (Prodloužit přechodnice). Po dokončení panel ohlásí, kolik
-   oblouků bylo prodlouženo, omezeno geometrií nebo přeskočeno. Celá dávka je jeden krok pro
-   vrácení.
+1. Klikněte na **Alignment ▸ Transition curves…** (Osa ▸ Přechodnice).
+2. Nastavte **Target transition length:** (Cílová délka přechodnice, 60 m).
+3. Zvolte **Mode:** (Způsob). **Minimise deviation** (Nejmenší odchylka) hledá také poloměr každého
+   oblouku, který nejlépe sleduje kolej z OSM. **Keep radius** (Zachovat poloměr) mění jen
+   přechodnice.
+4. Pokud potřebujete, zaškrtněte **Override minimum radius** (Vlastní nejmenší poloměr) a pro první
+   způsob nastavte **Minimum radius:** (Nejmenší poloměr).
+5. Klikněte na **Extend transition curves** (Prodloužit přechodnice). Okno pak uvede, kolik oblouků
+   bylo prodlouženo, omezeno nebo přeskočeno. Celá změna je jeden krok pro Zpět.
 
 ## Dokončení kroku
 
-Když je geometrie konečná, klikněte na **Accept →**. Do tohoto kroku se můžete kdykoli vrátit;
-následující kroky se samy obnoví z upravené osy.
+Klikněte na **Accept alignment** (Přijmout osu). Kdykoli se můžete vrátit, další kroky převezmou
+upravenou osu.
 
 ---
 
-[← Předchozí: Konfigurace a varianty osy](05-configure-and-candidates.md) · [Obsah](index.md) · [Další: Stanice a příčné řezy →](07-stations-and-cross-section.md)
+[← Předchozí: Hodnoty a varianty osy](05-configure-and-candidates.md) · [Obsah](index.md) · [Další: Stanice a příčné řezy →](07-stations-and-cross-section.md)

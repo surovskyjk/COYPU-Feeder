@@ -145,14 +145,14 @@ class TestRollbackOnRefusal:
         model = build_model(RUN3)
         before = _exact_state(model)
         ok, msg = C.add_pi(model, 2, _offset_point(model, 2, 30.0))
-        assert not ok and msg.startswith("No PI added")
+        assert not ok and msg.startswith("No vertex added")
         assert _exact_state(model) == before
 
     def test_insert_pi(self, always_refuse):
         model = build_model(RUN3)
         before = _exact_state(model)
         ok, msg = C.insert_pi(model, (model.idx[1] + model.idx[2]) // 2 + 3)
-        assert not ok and msg.startswith("No PI inserted")
+        assert not ok and msg.startswith("No vertex inserted")
         assert _exact_state(model) == before
 
     def test_delete_pi(self, always_refuse):

@@ -134,13 +134,12 @@ class TestColorModePreferenceRouting:
 
 class TestColorModeToggleHandler:
 
-    def test_on_color_mode_changed_persists_and_rerenders(self):
+    def test_setting_the_mode_persists_and_rerenders(self):
         from gui.app import App
         fake = MagicMock()
         fake._prefs = {}
         fake._elements = [{"type": "Line", "length": 10.0}]
-        fake._color_mode_combo.currentData.return_value = "deviation"
-        App._on_color_mode_changed(fake, 1)
+        App._set_color_mode(fake, "deviation")
         assert fake._prefs["map_color_mode"] == "deviation"
         fake._save_prefs.assert_called_once()
         fake._render_elements_on_map.assert_called_once_with(
@@ -151,6 +150,5 @@ class TestColorModeToggleHandler:
         fake = MagicMock()
         fake._prefs = {}
         fake._elements = []
-        fake._color_mode_combo.currentData.return_value = "type"
-        App._on_color_mode_changed(fake, 0)
+        App._set_color_mode(fake, "type")
         fake._render_elements_on_map.assert_not_called()

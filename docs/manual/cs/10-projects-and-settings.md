@@ -9,61 +9,56 @@ soběstačný: jeho otevření nevyžaduje připojení k síti, nic nestahuje a 
 
 ### Uložení
 
-1. Zvolte **File ▸ Save project** (Soubor ▸ Uložit projekt, Ctrl+S), nebo klikněte na ikonu
-   uložení v panelu nástrojů.
+1. Zvolte **Project ▸ Save** (Projekt ▸ Uložit, Ctrl+S).
 2. Poprvé se otevře dialog **Save COYPU Feeder project** (Uložit projekt COYPU Feeder). Nabízený
    název souboru je **Project name:** (Název projektu) z kroku 3, za nímž následuje `.coypuf`.
 3. Zvolte složku a klikněte na **Save** (Uložit). Napíšete-li název bez přípony, `.coypuf` se
    doplní.
 
-Další uložení jdou do stejného souboru bez dotazu. **File ▸ Save project as…** (Uložit projekt
-jako…, Ctrl+Shift+S) uloží kopii pod novým názvem; od té chvíle okno pracuje s novým souborem.
+Další uložení jdou do stejného souboru bez dotazu. **Project ▸ Save as…** (Uložit jako…, Ctrl+Shift+S) uloží kopii pod novým názvem; od té chvíle okno pracuje s novým souborem.
 
-Titulek okna ukazuje název souboru — před prvním uložením *Untitled project* (Projekt bez názvu) —
+Titulek okna a záhlaví ukazují název projektu — před prvním uložením *Untitled project* (Projekt bez názvu) —
 a za ním *— COYPU Feeder*. Hvězdička před názvem (například `*kolin_ledecko.coypuf`) znamená
-neuložené změny. Protokol každé uložení potvrdí zprávou *Project saved: …* (Projekt uložen).
+neuložené změny. Záznam každé uložení potvrdí zprávou *Project saved: …* (Projekt uložen).
 
-Dokud není načtena žádná trať, není co ukládat; aplikace pak ohlásí *Load a railway first.*
-(Nejprve načtěte trať.)
+Dokud není načtena žádná trať, není co ukládat; aplikace pak ohlásí *There is nothing to save yet. Load a line first.*
+(Zatím není co uložit. Nejprve načtěte trať.)
 
 ### Otevření
 
-1. Zvolte **File ▸ Open project…** (Soubor ▸ Otevřít projekt…, Ctrl+O), nebo klikněte na ikonu
-   složky v panelu nástrojů.
+1. Zvolte **Project ▸ Open…** (Projekt ▸ Otevřít…, Ctrl+O).
 2. V dialogu **Open COYPU Feeder project** (Otevřít projekt COYPU Feeder) vyberte soubor `.coypuf`
    a klikněte na **Open** (Otevřít).
 
 Aplikace obnoví koleje, osu, stanice i niveletu a otevře krok, ve kterém byl projekt uložen
-(krok 5, pokud tento krok není dostupný; krok 1, pokud projekt nemá osu). Protokol shrne, co bylo
-načteno: *Project opened: … — N track(s), N elements, N PIs, N station(s).* (Projekt otevřen: …
-— N kolejí, N prvků, N vrcholů PI, N stanic.)
+(krok 5, pokud tento krok není dostupný; krok 1, pokud projekt nemá osu). Záznam shrne, co bylo
+načteno: *Project opened: … — N track(s), N elements, N vertices, N station(s).* (Projekt otevřen: …
+— N kolejí, N prvků, N vrcholů, N stanic.)
 
-**File ▸ Recent projects** (Soubor ▸ Poslední projekty) obsahuje posledních osm projektů, které jste
+**Project ▸ Recent** (Projekt ▸ Poslední) obsahuje posledních osm projektů, které jste
 otevřeli nebo uložili; když je seznam prázdný, ukazuje *(none)* (žádné). Pokud byl soubor ze
-seznamu přesunut nebo smazán, dialog **Not found** (Nenalezeno) ohlásí *File no longer exists: …*
-(Soubor už neexistuje).
+seznamu přesunut nebo smazán, zpráva oznámí, že projekt nebyl otevřen, a nabídne **Open another…** (Otevřít jiný).
 
 ### Neuložené změny
 
-Má-li projekt neuložené změny, zeptají se nejprve příkazy **File ▸ New project** (Nový projekt),
-**File ▸ Open project…** a zavření okna: *This project has unsaved changes. Save before
-continuing?* (Projekt obsahuje neuložené změny. Uložit před pokračováním?)
+Má-li projekt neuložené změny, zeptají se nejprve příkazy **Project ▸ New** (Nový),
+**Project ▸ Open…** a zavření okna: *This project has changes that are not saved.* (Projekt obsahuje neuložené změny.)
 
 - **Save** (Uložit) projekt uloží (a zeptá se na název souboru, pokud jej projekt ještě nemá)
   a pokračuje.
-- **Discard** (Zahodit) pokračuje bez uložení.
+- **Do not save** (Neukládat) pokračuje bez uložení.
 - **Cancel** (Zrušit) se vrátí k projektu.
 
-> Dva příkazy se **neptají**: otevření souboru z **File ▸ Recent projects** a **🔄 Export Another
-> Railway** v kroku 9. Chcete-li změny zachovat, nejprve projekt uložte.
+> Dva příkazy se **neptají**: otevření souboru z **Project ▸ Recent** a **Export another
+> railway** v kroku 9. Chcete-li změny zachovat, nejprve projekt uložte.
 
 ### Co projekt obsahuje
 
 | Uloženo v projektu | Neukládá se |
 |---|---|
-| hodnoty kroku 3 — Configure | seznam prvků (při otevření se znovu sestaví z modelu vrcholů PI, přesně tak, jak jste jej opustili) |
+| hodnoty kroku 3 | seznam prvků (při otevření se znovu sestaví z modelu vrcholů PI, přesně tak, jak jste jej opustili) |
 | koleje z OSM (všechny uzly) a informace, které z nich jsou vybrané | historie Zpět/Znovu z kroku 5 |
-| upravitelný model vrcholů PI se všemi vašimi úpravami: poloměry, délky přechodnic, vynechané vrcholy PI, sloučení, posunuté a přidané vrcholy PI | výsledky analýzy příčných řezů (krok 7) |
+| upravitelný model vrcholů PI se všemi vašimi úpravami: poloměry, délky přechodnic, vynechané vrcholy, sloučení, posunuté a přidané vrcholy | výsledky analýzy příčných řezů (krok 7) |
 | stanice s obcí, počtem obyvatel, dobou pobytu, příznaky Os / Sp / Ex a ručními přepisy a nastavení pravidla Sp | nastavení exportu z kroku 9 (výstupní systém, název souboru) |
 | body odečtu terénu, nastavení vyhlazení a přímá propojení z kroku 8 (niveleta se při otevření přepočítá) | zvolená podkladová mapa a poloha mapy |
 | krok, ve kterém jste byli | |
@@ -74,26 +69,26 @@ Formát souboru popisuje kapitola [Formáty souborů](11-file-formats.md#soubor-
 
 - Projekty uložené starší verzí se v novější verzi otevřou; číslování kroků ve starších souborech
   se převede automaticky.
-- Projekt uložený *novější* verzí se také otevře, ale protokol upozorní: *This project was written
+- Projekt uložený *novější* verzí se také otevře, ale záznam upozorní: *This project was written
   by a newer build (format …; this one writes …). It will open, but any data this version does not
   understand is lost on save.* (Projekt zapsalo novější sestavení. Otevře se, ale data, kterým tato
   verze nerozumí, se při uložení ztratí.)
 
 ## Předvolby
 
-Zvolte **Settings ▸ Preferences…** (Nastavení ▸ Předvolby…). Otevře se dialog s titulkem
-**Settings** (Nastavení). Změny se projeví po kliknutí na **OK**; **Cancel** (Zrušit) je zahodí.
+Zvolte **Project ▸ Preferences…** (Projekt ▸ Předvolby…). Otevře se okno **Preferences** (Předvolby). Změny se projeví po kliknutí na **Save preferences**; **Cancel** (Zrušit) je zahodí.
 
-![Dialog Settings, horní část: Appearance a Map basemap s prázdným polem CARTO API key](../img/10-preferences-basemap.png)
+![Předvolby, horní část](../img/10-preferences-basemap.png)
 
 ### Appearance (Vzhled)
 
 | Ovládací prvek | Výchozí hodnota | Rozsah | Význam |
 |---|---|---|---|
-| **Theme:** (Motiv) | **Automatic (follow system)** (Automaticky podle systému) | nebo **Dark** (Tmavý), **Light** (Světlý) | barevný motiv okna; tutéž volbu nabízí **Settings ▸ Theme** |
+| **Theme:** (Motiv) | **Automatic (system)** (Automaticky podle systému) | nebo **Light** (Světlý), **Paper** (Papír), **Dark** (Tmavý), **High contrast** (Vysoký kontrast) | barevný motiv okna; tutéž volbu, s barvou zvýraznění a barvami grafů, nabízí **Appearance** na pásu karet |
+| **Language:** (Jazyk) | **English** | nebo **Deutsch** | jazyk rozhraní, platí od příštího spuštění. Exportované soubory jsou v obou jazycích stejné. |
 | **Font size:** (Velikost písma) | 9 pt | 8–18 pt | velikost písma celého uživatelského rozhraní |
 
-### Map basemap (Podkladová mapa)
+### Base map (Podkladová mapa)
 
 | Ovládací prvek | Význam |
 |---|---|
@@ -109,27 +104,26 @@ Windows.) Viz [Klíč k podkladové mapě CARTO](#klíč-k-podkladové-mapě-car
 
 | Ovládací prvek | Výchozí hodnota | Význam |
 |---|---|---|
-| **Show the log panel** (Zobrazit protokol) | zapnuto | totéž jako **View ▸ Show log panel** |
-| **Confirm before 'Start over'** (Potvrdit před „Začít znovu“) | zapnuto | ukládá se s ostatními předvolbami; ve verzi 1.3.0 jej žádný příkaz nepoužívá (**🔄 Export Another Railway** začne znovu bez dotazu) |
+| **Show the log under the map** (Zobrazit záznam pod mapou) | vypnuto | totéž jako **View ▸ Log** |
+| **Confirm before 'Start over'** (Potvrdit před „Začít znovu“) | zapnuto | ukládá se s ostatními předvolbami; zatím jej žádný příkaz nepoužívá (**Export another railway** začne znovu bez dotazu) |
 
-### Engineering defaults (new projects) (Inženýrské výchozí hodnoty pro nové projekty)
+### Default values of new projects (Výchozí hodnoty nových projektů)
 
-![Dialog Settings, dolní část: Behaviour a Engineering defaults (new projects) s výchozími hodnotami](../img/10-preferences-defaults.png)
+![Předvolby, dolní část: Behaviour a Default values of new projects](../img/10-preferences-defaults.png)
 
-Tyto hodnoty jsou výchozím bodem každého nového projektu. První tři předvyplňují pole kroku 3 —
-Configure, kde je pro jeden projekt můžete ještě změnit. Zbylých pět v kroku 3 pole nemá; předávají
+Tyto hodnoty jsou výchozím bodem každého nového projektu. První tři předvyplňují pole kroku 3, kde je pro jeden projekt můžete ještě změnit. Zbylých pět v kroku 3 pole nemá; předávají
 se přímo prokládání nového projektu.
 
 | Ovládací prvek | Výchozí hodnota | Rozsah | Význam |
 |---|---|---|---|
-| **Max deviation (PI tolerance):** (Největší odchylka, tolerance PI) | 1,00 m | 0,1–10 m | tolerance Douglas-Peuckerova algoritmu pro odvození tečnového polygonu |
+| **Largest deviation of the vertices:** (Největší odchylka vrcholů) | 1,00 m | 0,1–10 m | tolerance Douglas-Peuckerova algoritmu pro odvození tečnového polygonu |
 | **Minimum curve radius:** (Nejmenší poloměr oblouku) | 150 m | 50–10 000 m | dolní mez poloměru všech směrových oblouků |
-| **Spiral length:** (Délka přechodnice) | 20 m | 0–200 m | délka každé vstupní a výstupní přechodnice (klotoidy) |
-| **Auto-merge tangent gate:** (Mez pro automatické sloučení) | 60 m | 0–500 m | přímé kratší než tato hodnota mezi dvěma oblouky stejného směru se při prvním proložení projektu sloučí do jednoho vrcholu PI |
-| **Min. tangent (initial fit):** (Nejmenší mezipřímá při prvním proložení) | 30 m | 0–500 m | nejmenší délka přímé, pod kterou se dva oblouky stejného směru při prvním proložení variant sloučí |
-| **Min. line length:** (Nejmenší délka přímé) | 10 m | 0–200 m | nejkratší přímá (Line), která se ponechá jako samostatný prvek |
-| **Min. arc length:** (Nejmenší délka oblouku) | 10 m | 0–200 m | nejkratší směrový oblouk (Arc), který se ponechá jako samostatný prvek |
-| **Min. spiral length:** (Nejmenší délka přechodnice) | 10 m | 0–200 m | nejkratší přechodnice (Spiral), která se ponechá jako samostatný prvek |
+| **Transition length:** (Délka přechodnice) | 20 m | 0–200 m | délka každé vstupní a výstupní přechodnice (klotoidy) |
+| **Merge over straights up to:** (Sloučit přes přímé do délky) | 60 m | 0–500 m | přímé kratší než tato hodnota mezi dvěma oblouky stejného směru se při prvním proložení projektu sloučí do jednoho vrcholu |
+| **Shortest straight (first fit):** (Nejkratší přímá, první proložení) | 30 m | 0–500 m | nejmenší délka přímé, pod kterou se dva oblouky stejného směru při prvním proložení variant sloučí |
+| **Shortest straight:** (Nejkratší přímá) | 10 m | 0–200 m | nejkratší přímá, která se ponechá jako samostatný prvek |
+| **Shortest circular curve:** (Nejkratší kruhový oblouk) | 10 m | 0–200 m | nejkratší směrový oblouk, který se ponechá jako samostatný prvek |
+| **Shortest transition curve:** (Nejkratší přechodnice) | 10 m | 0–200 m | nejkratší přechodnice, která se ponechá jako samostatný prvek |
 
 > Krok 3 načítá tyto výchozí hodnoty při spuštění aplikace. Po jejich změně COYPU Feeder před
 > založením dalšího projektu restartujte. Existující projekty si ponechají hodnoty, se kterými byly
@@ -138,20 +132,18 @@ se přímo prokládání nového projektu.
 ## Klíč k podkladové mapě CARTO
 
 Podkladové mapy **CARTO Voyager** a **CARTO Dark Matter** vyžadují klíč API. Bez něj jsou v poli
-**Map:** šedé a jejich bublinová nápověda říká *Needs a CARTO API key — add one in Settings ▸
-Preferences ▸ Map basemap.* (Vyžaduje klíč API CARTO — přidejte jej v Settings ▸ Preferences ▸ Map
-basemap.) Všechny ostatní podkladové mapy fungují bez klíče.
+**Base map** šedé a jejich bublinová nápověda říká *Needs a CARTO API key. Add one in Settings, Preferences, Base map.* (Vyžaduje klíč API CARTO. Přidejte jej v předvolbách, v části Base map.) Všechny ostatní podkladové mapy fungují bez klíče.
 
 Zadání klíče:
 
-1. Opatřete si vlastní klíč — poznámka v dialogu odkazuje na registrační stránku CARTO a na stránku
+1. Opatřete si vlastní klíč — poznámka v okně odkazuje na registrační stránku CARTO a na stránku
    autora.
-2. Zvolte **Settings ▸ Preferences…**.
+2. Zvolte **Project ▸ Preferences…**.
 3. Vložte klíč do pole **CARTO API key:**.
-4. Klikněte na **OK**. Protokol ohlásí *CARTO API key saved.* (Klíč API CARTO uložen.) a položky
-   CARTO v poli **Map:** se zpřístupní.
+4. Klikněte na **Save preferences**. Záznam ohlásí *CARTO API key saved.* (Klíč API CARTO uložen.) a položky
+   CARTO v poli **Base map** se zpřístupní.
 
-Chcete-li klíč odstranit, vymažte pole a klikněte na **OK**.
+Chcete-li klíč odstranit, vymažte pole a klikněte na **Save preferences**.
 
 Jak se s klíčem zachází:
 
@@ -168,15 +160,14 @@ Jak se s klíčem zachází:
 - Při skriptovaném spouštění může klíč pocházet také z proměnné prostředí
   `COYPU_FEEDER_MAP_API_KEY` (nebo `COYPU_MAP_API_KEY` aplikace COYPU); použije se jen tehdy, když
   žádná z obou aplikací nemá klíč uložený.
-- Pokud úložiště přihlašovacích údajů nelze použít, protokol ohlásí *The CARTO key could not be
+- Pokud úložiště přihlašovacích údajů nelze použít, záznam ohlásí *The CARTO key could not be
   saved securely (credential vault unavailable) — it applies to this session only.* (Klíč CARTO
   nebylo možné bezpečně uložit — úložiště pověření není k dispozici; platí jen pro tuto relaci.)
 
 ## Další zapamatovaná nastavení
 
-Kromě dialogu si aplikace pamatuje stav položek nabídky **View** (protokol, ukazatele odchylek,
-legenda mapy, živý náhled, panel nástrojů), volbu **Colour: type / Colour: deviation**, vzhled
-referenční linie z OSM (**Original…**) a seznam posledních projektů. Ukládají se spolu
+Kromě tohoto okna si aplikace pamatuje, co jste zapnuli na kartě **View** (záznam, odchylky, legenda, živý náhled), volbu **Alignment colours**, vzhled
+referenční linie z OSM (**Original track**) a seznam posledních projektů. Ukládají se spolu
 s předvolbami pod klíčem registru `HKEY_CURRENT_USER\Software\COYPU\COYPU-Feeder` (viz
 [Instalace](01-installation.md#kde-se-ukládají-nastavení-a-data)).
 

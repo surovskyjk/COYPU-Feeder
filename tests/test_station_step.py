@@ -84,7 +84,7 @@ class TestRulesInTheStep:
         t = w._table
         assert [t.horizontalHeaderItem(i).text() for i in range(t.columnCount())] == COLS
         assert t.rowCount() == 4
-        assert t.item(1, COL_POP).text() == "5 000"
+        assert t.item(1, COL_POP).text() == "5,000"
         assert t.item(3, COL_POP).text() == ""
         assert t.item(1, COL_SP).checkState() == Qt.CheckState.Checked
         assert t.item(2, COL_SP).checkState() == Qt.CheckState.Unchecked
@@ -98,7 +98,7 @@ class TestRulesInTheStep:
         assert c.stop_sp and c.sp_manual
         assert edits == [1]
         cell = w._table.item(2, COL_SP)
-        assert cell.font().italic() and cell.text() == "✎"
+        assert cell.font().italic() and cell.text() == "*"
 
         w._threshold_spin.setValue(10_000)          # B (5 000) drops out of Sp
         assert [s.stop_sp for s in w.stations()] == [True, False, True, True]
@@ -181,15 +181,14 @@ class TestLookupResults:
         w.set_stations(_line()[:1])
         w._info_targets = w.stations()
         w._on_info_result([None], "Wikidata did not answer for 1 municipality")
-        assert w._status_lbl.text().startswith("⚠ Wikidata did not answer")
+        assert w._status_lbl.text().startswith("Wikidata did not answer")
 
     def test_a_failed_lookup_keeps_the_data(self):
         w = _step()
         w.set_stations(_line())
         w._info_targets = w.stations()
         w._on_info_failed("All Overpass servers are busy.\nhost: detail")
-        assert w._status_lbl.text() == (
-            "⚠ Municipality lookup failed: All Overpass servers are busy.")
+        assert w._status_lbl.text() == "The municipalities are not filled in."
         assert [s.population for s in w.stations()] == [500, 5000, 800, None]
 
 

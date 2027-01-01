@@ -18,6 +18,11 @@ datas = [
     (str(src_dir / "gui" / "static" / "map.html"),  "gui/static"),
     (str(src_dir / "gui" / "static" / "leaflet.js"), "gui/static"),
     (str(src_dir / "gui" / "static" / "leaflet.css"),"gui/static"),
+    # Values, font, icons and logo of the COYPU UI manual (gui/design_look.py)
+    *[(str(src_dir / "coypu_ui" / folder), f"coypu_ui/{folder}")
+      for folder in ("fonts", "icons", "logo", "qt")],
+    # Words of the interface (i18n.py)
+    (str(src_dir / "translations" / "de.json"),      "translations"),
     # Curated railway lines database
     (str(src_dir / "data" / "suggested_lines.py"),   "data"),
     # Offline snapshot of the Czech railway line list (relation 2332889)
@@ -58,6 +63,9 @@ hidden_imports = [
     "project_io",
     "data.cz_lines",
     "gui.app",
+    "coypu_ui",
+    "coypu_ui.coypu_tokens",
+    "gui.design_look",
     "gui.theme",
     "gui.theme_manager",
     "gui.icons",
@@ -66,11 +74,19 @@ hidden_imports = [
     "gui.branding",
     "gui.dialogs",
     "gui.log_panel",
+    "gui.number_format",
     "gui.element_table",
     "gui.edit_history",
     "gui.metrics_chip",
     "gui.progress_util",
     "gui.scroll_row",
+    "i18n",
+    "gui.states",
+    "gui.window",
+    "gui.ribbon",
+    "gui.command_field",
+    "gui.line_strip",
+    "gui.status_bar",
     "gui.map_widget",
     "gui.profile_canvas",
     "gui.step_sidebar",

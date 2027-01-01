@@ -3,83 +3,78 @@
 [← Contents](index.md)
 
 This chapter takes you through one complete session: from picking a Czech railway line to a
-LandXML file and a stations CSV that COYPU can read. Every step uses the default settings; the
-later chapters explain each screen in detail.
+LandXML file and a stations CSV that COYPU Speed can read. Every step uses the default settings;
+the later chapters explain each screen in detail.
 
 You need an internet connection (OpenStreetMap data and ČÚZK terrain).
 
-> The screenshots in this manual show a prepared example line ("Example line Alfa – Gama", three
-> stops Alfa, Beta, Gama) that was loaded into the application instead of a live OpenStreetMap
-> result, because the OpenStreetMap servers were not reachable when the pictures were taken. The
-> screens, buttons and results look the same for a real line.
+> The pictures in this manual show the real line 092 Neratovice – Kralupy nad Vltavou, loaded from
+> OpenStreetMap on 31 December 2026, with terrain from ČÚZK DMR 5G. Your numbers can differ a
+> little when somebody has edited the line since.
 
 ## A. Load a line
 
-1. Start `Coypu-Feeder.exe`. The window opens on **Step 1 — Find Railway**.
-2. In the panel on the right, click the **Czech Railways** tab. The list of Czech lines appears
-   at once (it ships with the application).
+1. Start `Coypu-Feeder.exe`. The window opens on the step **Find line**.
+2. In the panel on the right, click the tab **Czech lines**. The list appears at once, it comes
+   with the application.
 3. Type part of a line number, a name or a terminal station into **Filter:**, for example
-   `Kolín`.
-4. Click one line in the list, for example **[014] 014 – Kolín – Ledečko**.
-5. Click **Fetch selected**. The application downloads the line's geometry and opens
-   **Step 2 — Select Section**.
+   `Neratovice`.
+4. Click the line **[092] 092 – Neratovice – Kralupy nad Vltavou**.
+5. Click **Fetch selected**. The application downloads the geometry of the line and opens the step
+   **Select section**.
 
-![Czech Railways tab filtered by "Kolín"](../img/04-czech-railways.png)
+![Tab Czech lines, filtered by "Neratovice"](../img/04-czech-railways.png)
 
 ## B. Choose the track and the settings
 
-6. In **Select tracks to export:** keep exactly one track selected. If the line came as several
-   tracks that belong together, select them all and click **🔗 Merge selected** first — the
-   alignment is fitted to one track.
-7. Click **Next → Configure**.
-8. In **Project name:** type a name for the alignment, for example `Kolín – Ledečko`. Leave the
-   other values at their defaults.
-9. Click **Next → Candidates**.
+6. Keep exactly one track selected in the list. If the line came as several tracks that belong
+   together, select them all and click **Join tracks** in the ribbon first. The alignment is fitted
+   to one track.
+7. Click **Use selected tracks**.
+8. Type a name into **Project name:**, for example `Neratovice – Kralupy`. Leave the other values
+   as they are.
+9. Click **Calculate candidates**.
 
 ## C. Fit and check the alignment
 
-10. Wait until the three result cards in **Candidate Alignments** are filled
-    (*3/3 algorithms succeeded*).
-11. On the card **Level 3 — Lines + Spirals + Arcs**, click **Select This**.
-12. **Step 5 — Refine & Consolidate** opens with the element table under the map. Look at the
-    deviation figures in the status bar (Δmean, RMSE, Δmax, C1) — for a first run you can keep
+10. Wait until the panel says *3 of 3 levels are ready.*
+11. Under **Level 3 — With transition curves**, click **Select**.
+12. The step **Edit alignment** opens with the element table beside the map. Elements that lie
+    farther from the OSM track than the limit are marked **To check**. For a first run you can keep
     the alignment as it is.
-13. Click **Accept →**.
+13. Click **Accept alignment**.
 
-![Step 4 — the three candidate alignments of the example line](../img/05-candidates.png)
+![The three candidates of line 092](../img/05-candidates.png)
 
 ## D. Stations, terrain and export
 
-14. In **Step 6 — Stations**, click **⚡ Auto-detect**. The stations along the line appear in the
+14. In the step **Stations**, click **Auto-detect**. The stations along the line appear in the
     table under the map.
-15. Optionally click **🏛 Municipality & population** to fill in municipalities and inhabitants
-    (it decides which stops the semi-fast pattern Sp serves).
-16. Click **Next →**.
-17. In **Step 7 — Cross-Section**, click **Skip →** (the analysis is optional).
-18. In **Step 8 — Vertical Profile**, click **Sample terrain** and wait until the status reads
-    *Sampled … points*. The profile chart appears under the map.
-19. Check **Max gradient:** in the **Profile** box, then click **Apply / Confirm Profile →**.
-20. In **Step 9 — Export**, choose **Preset:** **S-JTSK / Krovak East North (EPSG:5514)** — the
-    Czech national coordinate system.
-21. Click **Browse…**, choose a folder and a file name (for example `kolin_ledecko.xml`) and
-    click **Save**.
-22. Click **▶ Start Export**. When the panel shows **Export complete!**, the folder contains
-    `kolin_ledecko.xml` (LandXML 1.2) and, because there are stations, `kolin_ledecko.csv`
-    (stops CSV).
+15. If you like, click **Municipality and population**. The number of inhabitants decides which
+    stops the semi-fast pattern Sp serves.
+16. Click **Confirm stations**.
+17. In the step **Cross-sections**, click **Skip**. The analysis is optional.
+18. In the step **Vertical alignment**, click **Sample terrain** and wait until the panel says
+    *Sampled … points.* The profile appears under the map.
+19. Check **Largest gradient:**, then click **Confirm profile**.
+20. In the step **Export**, choose **S-JTSK / Krovak East North (EPSG:5514)** in **Preset:**. It is
+    the Czech national coordinate system.
+21. Click **Browse…**, choose a folder and a file name, for example `092.xml`, and click **Save**.
+22. Click **Export**. When the panel says **Export finished.**, the folder contains `092.xml`
+    (LandXML 1.2) and, because there are stations, `092.csv` (the list of stops).
 
-![Step 9 after a successful export: the progress bar at 100 %, "Export complete!" and the exported alignment on the map](../img/09-export-done.png)
+![After the export: the alignment on the map and the finished step in the workflow](../img/09-export-done.png)
 
 ## E. Save your work
 
-23. Press **Ctrl+S** (**File ▸ Save project**), choose a folder and click **Save**. The project is
-    stored as a `.coypuf` file; you can reopen it later without a network connection and continue
+23. Press **Ctrl+S** (**Project ▸ Save**), choose a folder and click **Save**. The project is
+    stored as a `.coypuf` file. You can open it later without a network connection and go on
     editing.
 
-## F. Hand over to COYPU
+## F. Hand over to COYPU Speed
 
-The LandXML file carries the horizontal alignment, the confirmed vertical profile and a cant
-block with 0 mm placeholders. The CSV is COYPU's stops format; the Feeder's own hint says it is
-read by COYPU's **Stops ▸ Import CSV**.
+The LandXML file carries the horizontal alignment, the confirmed vertical alignment and a cant
+block with 0 mm placeholders. The CSV has the format of the list of stops in COYPU Speed.
 
 ---
 

@@ -10,9 +10,11 @@ import numpy as np
 
 from PySide6.QtCore import QThread, Signal
 
-from gui.palette import LEVEL_COLORS, MAP_COLORS
+from gui import number_format as nf
+from gui.palette import level_color
 
 import math
+from i18n import tr
 
 
 def _serialise_element_params(el: dict) -> dict:
@@ -156,7 +158,6 @@ class CandidateWorker(QThread):
     all_done          = Signal()
     failed            = Signal(str)
 
-    _ALGO_COLORS = LEVEL_COLORS
 
     def __init__(self, xy_list, chainages_list, settings: dict, parent=None):
         super().__init__(parent)
@@ -198,8 +199,7 @@ class CandidateWorker(QThread):
             sweep_n = int(self._settings.get("sweep_n", 3))
 
             for algo_id in algo_ids:
-                color = self._ALGO_COLORS.get(algo_id,
-                                              MAP_COLORS["elementFallback"])
+                color = level_color(algo_id)
 
                 # --- progress text callback (called from algorithm internals) ---
                 def _pcb(msg, _id=algo_id):
@@ -225,7 +225,7 @@ class CandidateWorker(QThread):
                         pass
 
                 try:
-                    _pcb("Starting…")
+                    _pcb(tr("Starting…"))
                     c = gen.run_one_with_sweep(
                         algo_id, n=sweep_n,
                         progress_cb=_pcb, preview_cb=_prev_cb,
@@ -302,9 +302,9 @@ class StationDetectWorker(QThread):
     failed         = Signal(str)
 
     FALLBACK_NOTE = (
-        "Overpass unavailable — used the stops mapped on the track itself; "
-        "stations mapped beside the track may be missing. "
-        "Try Auto-detect again later.")
+        tr("Overpass unavailable — used the stops mapped on the track itself; "
+           "stations mapped beside the track may be missing. "
+           "Try Auto-detect again later."))
 
     def __init__(self, elements: list, tracks: list, work_epsg: int,
                  max_dist_m: float = 100.0, fallback_stops: list | None = None,
@@ -329,7 +329,7 @@ class StationDetectWorker(QThread):
                 for lat, lon in t.nodes:
                     lats.append(lat); lons.append(lon)
             if not lats:
-                self.failed.emit("No track nodes available for the search box.")
+                self.failed.emit(tr("No track nodes available for the search box."))
                 return
             m = 0.01   # ≈ 1 km margin
             s, w, n, e = min(lats) - m, min(lons) - m, max(lats) + m, max(lons) + m
@@ -344,7 +344,7 @@ class StationDetectWorker(QThread):
                 raw = [r for r in self._fallback
                        if s <= r["lat"] <= n and w <= r["lon"] <= e]
                 note = self.FALLBACK_NOTE
-            self.status_update.emit(f"{len(raw)} candidate nodes — snapping to alignment…")
+            self.status_update.emit(tr("{0} candidate nodes — snapping to alignment…", len(raw)))
 
             stations = [
                 Station(name=r["name"], latlon=(r["lat"], r["lon"]), source="auto",
@@ -354,7 +354,7 @@ class StationDetectWorker(QThread):
             snap_stations(stations, self._elements, self._work_epsg)
             near = [s for s in stations if s.dist_m <= self._max_dist_m]
             unique = dedupe_by_name(near)
-            self.status_update.emit(f"{len(unique)} stations on this alignment.")
+            self.status_update.emit(tr("{0} stations on this alignment.", len(unique)))
             self.stations_ready.emit(unique, note)
         except Exception as exc:
             import traceback
@@ -417,9 +417,10 @@ class StationInfoWorker(QThread):
                 results.append({"municipality": m["name"], "population": pop,
                                 "population_year": year,
                                 "population_source": src})
-            note = (f"Wikidata did not answer for {failed} municipalit"
-                    f"{'y' if failed == 1 else 'ies'} — OSM population tags "
-                    "used there (may be outdated).") if failed else ""
+            note = (tr("Wikidata did not answer for "
+                       "{0} — OSM "
+                       "population tags used there (may be outdated).",
+                       nf.count(failed, 'municipality', 'municipalities'))) if failed else ""
             self.info_ready.emit(results, note)
         except Exception as exc:
             import traceback
@@ -538,7 +539,8 @@ class FinalExportWorker(QThread):
                               if idx < len(self._elements_list) else [])
 
             self.stage_changed.emit(
-                f"Reconstructing geometry ({idx + 1}/{len(self._tracks)}): {track.name}…"
+                tr("Reconstructing geometry ({0}/{1}): {2}…",
+                   idx + 1, len(self._tracks), track.name)
             )
 
             # Reconstruct dense display geometry in work_epsg (undistorted UTM)
@@ -579,9 +581,9 @@ class FinalExportWorker(QThread):
                         })
                 except Exception as exc:
                     self.segment_build_warning.emit(
-                        f"⚠ Map: per-element segment build failed for "
-                        f"{track.name} ({exc}) — the post-export map falls "
-                        "back to a plain merged view for this track.")
+                        tr("Map: per-element segment build failed for "
+                           "{0} ({1}) — the post-export map falls "
+                           "back to a plain merged view for this track.", track.name, exc))
 
             # ── Vertical profile ────────────────────────────────────────────
             # Confirmed in the Vertical Profile step? Then it was already
@@ -593,12 +595,13 @@ class FinalExportWorker(QThread):
                           if idx < len(self._vertical_list) else None)
             if v_elements:
                 self.stage_changed.emit(
-                    f"Using confirmed vertical profile "
-                    f"({idx + 1}/{len(self._tracks)}): {track.name}…"
+                    tr("Using confirmed vertical alignment "
+                       "({0}/{1}): {2}…", idx + 1, len(self._tracks), track.name)
                 )
             else:
                 self.stage_changed.emit(
-                    f"Querying DEM elevation ({idx + 1}/{len(self._tracks)}): {track.name}…"
+                    tr("Querying DEM elevation ({0}/{1}): {2}…",
+                       idx + 1, len(self._tracks), track.name)
                 )
                 xy_arr   = (self._xy_list[idx] if idx < len(self._xy_list)
                             else np.array([[0.0, 0.0]]))
@@ -621,7 +624,7 @@ class FinalExportWorker(QThread):
 
             # ── Reproject element coordinates to output CRS ──────────────────
             self.stage_changed.emit(
-                f"Reprojecting to EPSG:{output_epsg}…"
+                tr("Reprojecting to EPSG:{0}…", output_epsg)
             )
             h_elements_out = transform_elements(
                 h_elements_utm,
@@ -642,7 +645,7 @@ class FinalExportWorker(QThread):
         if per_element_segments:
             self.alignment_segments_ready.emit(per_element_segments)
 
-        self.stage_changed.emit("Building LandXML…")
+        self.stage_changed.emit(tr("Building LandXML…"))
         root = build_landxml(
             alignments,
             output_epsg=output_epsg,
@@ -651,7 +654,7 @@ class FinalExportWorker(QThread):
             elevation_source=elevation_source,
         )
 
-        self.stage_changed.emit("Writing file…")
+        self.stage_changed.emit(tr("Writing file…"))
         write_landxml(root, self._filepath)
 
         # ── Stations next to the LandXML, as COYPU's stops CSV ────────────
@@ -670,7 +673,8 @@ class FinalExportWorker(QThread):
                 pass   # keep previously computed chainages
             n = write_stations_csv(self._stations, csv_path)
             self.stage_changed.emit(
-                f"Wrote {n} station(s) to {os.path.basename(csv_path)}")
+                tr("Wrote {0} to {1}",
+                   nf.count(n, 'station', 'stations'), os.path.basename(csv_path)))
 
 
 # ---------------------------------------------------------------------------

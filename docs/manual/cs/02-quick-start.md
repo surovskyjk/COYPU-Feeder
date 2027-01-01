@@ -2,90 +2,84 @@
 
 [← Obsah](index.md)
 
-Tato kapitola vás provede jednou celou relací: od výběru české železniční trati až po soubor
-LandXML a CSV se stanicemi, které COYPU načte. Všechny kroky používají výchozí nastavení; další
-kapitoly popisují jednotlivé obrazovky podrobně.
+Tato kapitola vás provede jednou celou prací: od výběru české železniční trati až po soubor
+LandXML a CSV se stanicemi, které načte COYPU Speed. Všechny kroky používají výchozí hodnoty,
+další kapitoly popisují jednotlivé obrazovky podrobně.
 
 Potřebujete připojení k internetu (data OpenStreetMap a terén ČÚZK).
 
-> Snímky obrazovky v této příručce ukazují připravenou ukázkovou trať („Example line Alfa – Gama“,
-> tři zastávky Alfa, Beta, Gama), která byla do aplikace načtena místo živého výsledku
-> z OpenStreetMap, protože servery OpenStreetMap nebyly v době pořizování snímků dostupné.
-> Obrazovky, tlačítka i výsledky vypadají u skutečné trati stejně.
+> Obrázky v této příručce ukazují skutečnou trať 092 Neratovice – Kralupy nad Vltavou, načtenou
+> z OpenStreetMap 31. prosince 2026, s terénem ČÚZK DMR 5G. Vaše čísla se mohou trochu lišit, pokud
+> trať mezitím někdo upravil.
 
 ## A. Načtení trati
 
-1. Spusťte `Coypu-Feeder.exe`. Okno se otevře na kroku **Step 1 — Find Railway** (Krok 1 —
-   Vyhledání trati).
-2. V panelu vpravo klikněte na kartu **Czech Railways** (České železnice). Seznam českých tratí se
-   zobrazí okamžitě (je součástí aplikace).
-3. Do pole **Filter:** (Filtr) napište část čísla trati, názvu nebo koncové stanice, například
-   `Kolín`.
-4. Klikněte v seznamu na jednu trať, například **[014] 014 – Kolín – Ledečko**.
-5. Klikněte na **Fetch selected** (Načíst vybranou). Aplikace stáhne geometrii trati a otevře
-   **Step 2 — Select Section** (Krok 2 — Výběr úseku).
+1. Spusťte `Coypu-Feeder.exe`. Okno se otevře na kroku **Find line** (Najít trať).
+2. V panelu vpravo klikněte na kartu **Czech lines** (České tratě). Seznam se zobrazí okamžitě, je
+   součástí aplikace.
+3. Do pole **Filter:** napište část čísla trati, názvu nebo koncové stanice, například
+   `Neratovice`.
+4. Klikněte na trať **[092] 092 – Neratovice – Kralupy nad Vltavou**.
+5. Klikněte na **Fetch selected** (Načíst vybranou). Aplikace stáhne geometrii trati a otevře krok
+   **Select section** (Vybrat úsek).
 
-![Karta Czech Railways vyfiltrovaná podle „Kolín“](../img/04-czech-railways.png)
+![Karta Czech lines vyfiltrovaná podle „Neratovice“](../img/04-czech-railways.png)
 
-## B. Volba koleje a nastavení
+## B. Volba koleje a hodnot
 
-6. V seznamu **Select tracks to export:** (Vyberte koleje k exportu) ponechte vybranou právě
-   jednu kolej. Pokud trať přišla jako několik kolejí, které k sobě patří, vyberte je všechny
-   a nejprve klikněte na **🔗 Merge selected** (Sloučit vybrané) — osa se prokládá podle jedné
-   koleje.
-7. Klikněte na **Next → Configure** (Další → Konfigurace).
-8. Do pole **Project name:** (Název projektu) napište název osy, například `Kolín – Ledečko`.
-   Ostatní hodnoty ponechte výchozí.
-9. Klikněte na **Next → Candidates** (Další → Varianty).
+6. Ponechte v seznamu vybranou právě jednu kolej. Pokud trať přišla jako několik kolejí, které
+   k sobě patří, vyberte je všechny a nejprve klikněte na pásu karet na **Join tracks** (Spojit
+   koleje). Osa se prokládá jednou kolejí.
+7. Klikněte na **Use selected tracks** (Použít vybrané koleje).
+8. Do pole **Project name:** (Název projektu) napište název, například `Neratovice – Kralupy`.
+   Ostatní hodnoty ponechte.
+9. Klikněte na **Calculate candidates** (Spočítat varianty).
 
 ## C. Proložení a kontrola osy
 
-10. Počkejte, až se vyplní tři karty s výsledky v **Candidate Alignments** (Varianty osy)
-    (*3/3 algorithms succeeded* — 3/3 algoritmů uspělo).
-11. Na kartě **Level 3 — Lines + Spirals + Arcs** (Úroveň 3 — přímé + přechodnice + oblouky)
-    klikněte na **Select This** (Vybrat tuto).
-12. Otevře se **Step 5 — Refine & Consolidate** (Krok 5 — Úpravy a slučování) s tabulkou prvků pod
-    mapou. Prohlédněte si údaje o odchylkách ve stavovém řádku (Δmean, RMSE, Δmax, C1) — při prvním
+10. Počkejte, až panel ohlásí *3 of 3 levels are ready.* (Hotové jsou 3 úrovně ze 3.)
+11. U varianty **Level 3 — With transition curves** (Úroveň 3 — s přechodnicemi) klikněte na
+    **Select** (Vybrat).
+12. Otevře se krok **Edit alignment** (Upravit osu) s tabulkou prvků vedle mapy. Prvky, které leží
+    od koleje z OSM dál, než dovoluje mez, jsou označeny **To check** (Ke kontrole). Při prvním
     průchodu můžete osu ponechat tak, jak je.
-13. Klikněte na **Accept →** (Přijmout).
+13. Klikněte na **Accept alignment** (Přijmout osu).
 
-![Krok 4 — tři varianty osy ukázkové trati](../img/05-candidates.png)
+![Tři varianty osy trati 092](../img/05-candidates.png)
 
 ## D. Stanice, terén a export
 
-14. V kroku **Step 6 — Stations** (Krok 6 — Stanice) klikněte na **⚡ Auto-detect** (Automaticky
-    rozpoznat). Stanice podél trati se objeví v tabulce pod mapou.
-15. Volitelně klikněte na **🏛 Municipality & population** (Obec a počet obyvatel) a doplňte obce
-    a počty obyvatel (podle nich se určuje, ve kterých zastávkách staví spěšný vzor Sp).
-16. Klikněte na **Next →** (Další).
-17. V kroku **Step 7 — Cross-Section** (Krok 7 — Příčné řezy) klikněte na **Skip →** (Přeskočit);
-    analýza je volitelná.
-18. V kroku **Step 8 — Vertical Profile** (Krok 8 — Niveleta) klikněte na **Sample terrain**
-    (Odečíst terén) a počkejte, až stav ukáže *Sampled … points* (Odečteno … bodů). Pod mapou se
-    objeví graf podélného profilu.
-19. Zkontrolujte **Max gradient:** (Největší sklon) v rámečku **Profile** (Profil) a klikněte na
-    **Apply / Confirm Profile →** (Použít / Potvrdit profil).
-20. V kroku **Step 9 — Export** zvolte v poli **Preset:** (Předvolba) systém **S-JTSK / Krovak East
-    North (EPSG:5514)** — český národní souřadnicový systém.
-21. Klikněte na **Browse…** (Procházet), zvolte složku a název souboru (například
-    `kolin_ledecko.xml`) a klikněte na **Save** (Uložit).
-22. Klikněte na **▶ Start Export** (Spustit export). Jakmile panel ukáže **Export complete!**
-    (Export dokončen), složka obsahuje `kolin_ledecko.xml` (LandXML 1.2) a — protože existují
-    stanice — také `kolin_ledecko.csv` (CSV zastávek).
+14. V kroku **Stations** (Stanice) klikněte na **Auto-detect** (Najít automaticky). Stanice podél
+    trati se objeví v tabulce pod mapou.
+15. Pokud chcete, klikněte na **Municipality and population** (Obec a počet obyvatel). Podle počtu
+    obyvatel se určuje, kde zastavuje spěšný vzor Sp.
+16. Klikněte na **Confirm stations** (Potvrdit stanice).
+17. V kroku **Cross-sections** (Příčné řezy) klikněte na **Skip** (Přeskočit). Analýza je
+    volitelná.
+18. V kroku **Vertical alignment** (Niveleta) klikněte na **Sample terrain** (Odečíst terén)
+    a počkejte na hlášení *Sampled … points.* (Odečteno … bodů.) Pod mapou se objeví podélný
+    profil.
+19. Zkontrolujte **Largest gradient:** (Největší sklon) a klikněte na **Confirm profile**
+    (Potvrdit niveletu).
+20. V kroku **Export** zvolte v poli **Preset:** (Předvolba) systém **S-JTSK / Krovak East North
+    (EPSG:5514)**, český národní souřadnicový systém.
+21. Klikněte na **Browse…** (Procházet), zvolte složku a název souboru, například `092.xml`,
+    a klikněte na **Save** (Uložit).
+22. Klikněte na **Export**. Jakmile panel ohlásí **Export finished.** (Export je hotový.), složka
+    obsahuje `092.xml` (LandXML 1.2) a, protože existují stanice, také `092.csv` (seznam zastávek).
 
-![Krok 9 po úspěšném exportu: ukazatel průběhu na 100 %, „Export complete!“ a exportovaná osa v mapě](../img/09-export-done.png)
+![Po exportu: osa v mapě a hotový krok v postupu](../img/09-export-done.png)
 
 ## E. Uložení práce
 
-23. Stiskněte **Ctrl+S** (**File ▸ Save project** — Soubor ▸ Uložit projekt), zvolte složku
-    a klikněte na **Save**. Projekt se uloží jako soubor `.coypuf`; později jej můžete znovu otevřít
-    i bez připojení k síti a pokračovat v úpravách.
+23. Stiskněte **Ctrl+S** (**Project ▸ Save**, Projekt ▸ Uložit), zvolte složku a klikněte na
+    **Save**. Projekt se uloží jako soubor `.coypuf`. Později jej můžete otevřít i bez připojení
+    k síti a pokračovat v úpravách.
 
-## F. Předání do COYPU
+## F. Předání do COYPU Speed
 
-Soubor LandXML obsahuje směrové vedení, potvrzenou niveletu a blok převýšení s nulovými
-hodnotami 0 mm. CSV má formát zastávek COYPU; podle nápovědy samotného Feederu jej načte funkce
-COYPU **Stops ▸ Import CSV** (Zastávky ▸ Import CSV).
+Soubor LandXML obsahuje směrové vedení, potvrzenou niveletu a blok převýšení s hodnotami 0 mm. CSV
+má formát seznamu zastávek v COYPU Speed.
 
 ---
 
