@@ -30,6 +30,7 @@ SHARED_ICONS = {
     "export": "export",
     "import": "import",
     "save": "save",
+    "saveAs": "save-as",
     "help": "help",
     "search": "search",
     "layers": "layers",

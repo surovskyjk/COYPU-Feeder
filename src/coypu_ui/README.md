@@ -1,6 +1,6 @@
 # Values of the COYPU UI manual
 
-**Manual version 1.0.0**, commit `287e103` of [COYPU_UI](https://github.com/surovskyjk/COYPU_UI).
+**Manual version 1.0.0**, commit `5e8b120` of [COYPU_UI](https://github.com/surovskyjk/COYPU_UI).
 
 These files are copies. Do not edit them here: a change is made in COYPU_UI, then the files are copied again
 and the version above is updated. The application reads them only through

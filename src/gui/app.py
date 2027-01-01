@@ -338,7 +338,7 @@ class App(QMainWindow):
         self._rebuild_recent_menu()
         c("save", tr("Save"), "save", self._on_save_project,
           tr("Save the project to its .coypuf file."), "Ctrl+S")
-        c("save_as", tr("Save as…"), "copy", self._on_save_project_as,
+        c("save_as", tr("Save as…"), "saveAs", self._on_save_project_as,
           tr("Save the project to another file."), "Ctrl+Shift+S")
         c("preferences", tr("Preferences…"), "settings", self._open_settings,
           tr("Theme, text size, base map key and default values"))
