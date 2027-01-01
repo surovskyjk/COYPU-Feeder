@@ -9,11 +9,26 @@ them by the system, so the row is an ordinary layout.
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QRect, Qt
 from PySide6.QtWidgets import (
     QDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout,
 )
 from i18n import tr
+
+
+# What the system draws around a window, in the units of Qt: its borders and
+# title bar. They are not known before the window is shown.
+FRAME_WIDTH, FRAME_HEIGHT = 16, 40
+
+
+def first_window(screen: QRect, width: int, height: int) -> QRect:
+    """Place and size of the first window on a screen without its taskbar:
+    *width* × *height*, smaller where the screen is, in the middle. The place
+    is the one of the frame, as `QWidget.move` takes it."""
+    w = min(width, screen.width() - FRAME_WIDTH)
+    h = min(height, screen.height() - FRAME_HEIGHT)
+    return QRect(screen.x() + (screen.width() - FRAME_WIDTH - w) // 2,
+                 screen.y() + (screen.height() - FRAME_HEIGHT - h) // 2, w, h)
 
 
 def window_buttons(layout: QVBoxLayout, window: QDialog, main: QPushButton | None = None,

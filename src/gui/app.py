@@ -23,6 +23,7 @@ from gui import design_look, icons
 from gui import palette
 from gui.palette import osm_reference_default
 from gui.states import OUTDATED, MessageBar, reason
+from gui.window import first_window
 from gui.theme import (
     ACCENT_CHOICES, SERIES_CHOICES, THEME_CHOICES, theme_choice, theme_prefs,
 )
@@ -114,8 +115,10 @@ class App(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(tr("COYPU Feeder — OSM Railway to LandXML"))
-        self.resize(1340, 820)
-        self.setMinimumSize(1050, 680)
+        first = first_window(self.screen().availableGeometry(), 1340, 820)
+        self.setMinimumSize(min(1050, first.width()), min(680, first.height()))
+        self.resize(first.size())
+        self.move(first.topLeft())
 
         self._tracks: list          = []
         self._selected_tracks: list = []
