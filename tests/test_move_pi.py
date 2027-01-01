@@ -282,7 +282,7 @@ class TestMoveRefusal:
         before = _exact_state(model)
         ok, msg = C.move_pi(model, 5, _onto_next_pi(model, 5))
         assert not ok
-        assert "can't go there" in msg and "C1" in msg
+        assert "can't go there" in msg and "kink" in msg
         assert _exact_state(model) == before
 
     def test_model_stays_usable_after_a_refusal(self):

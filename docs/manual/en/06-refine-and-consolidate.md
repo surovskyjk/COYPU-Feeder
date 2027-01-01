@@ -1,161 +1,124 @@
-# 6 Refine & Consolidate (step 5)
+# 6 Editing the alignment (step 5)
 
 [← Contents](index.md)
 
-In this step you check and edit the fitted alignment. Every element is listed in the
-**Alignment Elements** table under the map, the map shows the elements in colour together with the
-Points of Intersection (PIs), and the step panel on the right holds the summary and two
-whole-alignment tools.
+In this step you check and edit the alignment. The element table stands beside the map, the strip
+below shows the curvature and the deviation along the whole line.
 
-![Step 5 with the arc A1 selected in the table and highlighted on the map](../img/06-refine.png)
+![The step Edit alignment with a circular curve selected in the table, on the map and in the strip](../img/06-refine.png)
 
-*Step 5 with the prepared example line; the selected arc is highlighted on the map.*
+Every edit keeps the alignment without kinks. An edit that would break this is refused, and a
+message says why. **Undo** (Ctrl+Z) takes an edit back, **Redo** (Ctrl+Y) repeats it.
+**Alignment ▸ Default alignment…** takes back all edits and also clears the undo history.
 
-All edits keep the alignment on its tangent polygon and C1-continuous (no kinks); an edit that
-would break this is refused and the log says why. Every edit can be undone with **Undo**
-(Ctrl+Z) and redone with **Redo** (Ctrl+Y). **Restore default** discards all edits made here.
-
-## The step panel
-
-The header names the chosen level, for example **Refine & Consolidate: Level 3 — Lines + Spirals
-+ Arcs**. Under the short instructions is a summary box: **Elements**, **Mean deviation**,
-**Max deviation**, **RMSE** and **C1 mismatch** of the current alignment. Below it are two
-collapsible tools, **Consolidate curve runs** and **Batch extend spirals** (described at the end of
-this chapter), and at the bottom **← Back** and **Accept →**.
-
-## The element table
-
-![The element table: Line, entry spiral, arc, exit spiral, with the action buttons](../img/06-element-table.png)
-
-The header row shows **Alignment Elements** with the element count and the buttons **Show
-alignment**, **⟳ Sync**, **Merge PI range → single curve**, **✂ Trim start**, **✂ Trim end** and
-**Pick split point** (use the small arrows at the ends to scroll if they do not all fit).
+## Element table
 
 | Column | Content |
 |---|---|
-| **ID** | element ID, for example `L1` (line), `S1-in` / `S1-out` (entry / exit spiral of curve 1), `A1` (arc) |
-| **Type** | **Line**, **Spiral (entry)**, **Arc**, **Spiral (exit)** |
-| **Station [km]** | chainage of the element start |
-| **Length [m]** | element length |
-| **Radius [m]** | arc radius (editable on Arc rows); the end radius on spiral rows |
-| **A [m]** | clothoid parameter A of a spiral |
-| **Defl [°]** | deflection angle of the curve (sign = direction of the turn) |
-| **Spiral L [m]** | spiral length (editable on spiral rows) |
-| **Actions** | buttons for the row (see below) |
+| **Element** | number from the start of the line and the kind: straight, left-hand or right-hand curve, transition curve |
+| **From [km]** | chainage where the element starts |
+| **L [m]** | length |
+| **R [m]** | radius of a circular curve, can be edited |
+| **Lt [m]** | length of a transition curve, can be edited |
+| **α [°]** | angle the curve turns by |
+| **Δ [m]** | largest distance from the OSM track |
+| **State** | **To check** when the distance is over the limit from step 3 |
 
-Click a row to highlight the element on the map; click an element on the map to select its row.
-Ctrl+click selects several rows or elements.
+A click selects an element in the table, on the map and in the strip. Ctrl+click selects more. The
+tooltip of a row shows the parameter A and the number of the vertex.
 
-### Changing a radius or a spiral length
+Above the table is a search field for km, kind or number, and three filters: **All**, **Curves**
+and **To check**.
 
-1. Click into the **Radius [m]** field of an Arc row, or the **Spiral L [m]** field of a spiral
-   row.
-2. Type a value or use the arrows / mouse wheel.
+### Changing a radius or a transition length
 
-The curve is rebuilt at once and the map follows (with **View ▸ Live preview while editing** on,
-continuously while you change the value). Values are limited to what the tangent geometry allows.
+1. Select the row of a circular curve or of a transition curve.
+2. Click into the field in the column **R [m]** or **Lt [m]**, type a value or use the arrows.
 
-### Row actions
+The map follows at once. The value is limited to what the straights beside the curve allow.
 
-On an **Arc** row:
+### Commands of the selected element
 
-| Button | Effect |
-|---|---|
-| **Omit PI** | removes the curve; the neighbouring curves absorb its deflection. The PI stays in the table (struck through) and can be brought back with **Restore PI**. |
-| **Reset** | returns radius and spiral length to the automatically estimated values |
-| **🗑 Delete** | physically removes the PI after a confirmation — unlike Omit, the neighbours connect directly and it cannot be restored (except by Undo) |
-| **− Spirals** / **+ Spirals** | removes the curve's transition curves (Line–Arc–Line), or adds symmetric ones of the project's spiral length |
-| **Undo merge** | shown on a curve created by a merge; reverts that merge |
+Under the table stand the commands that make sense for the selected element.
 
-On a **Line** row:
+| Command | For | What it does |
+|---|---|---|
+| **Omit** | curve | leaves the curve out; its neighbours take over the angle. The vertex moves to the end of the table, where **Restore** puts it back. |
+| **Default values** | curve | puts the radius and the transition length back to the estimated values |
+| **No transition curves**, **With transition curves** | curve | removes the transition curves, or adds them with the default length on both sides |
+| **Delete…** | curve | removes the vertex for good after a question. Only Undo brings it back. |
+| **Insert vertex** | straight longer than 15 m | inserts a vertex in the middle, for a real curve that the first fit left out |
+| **Join curves** | straight shorter than 30 m between two transition curves | removes the straight by making the transition curves of both curves longer on both sides, so the curves stay symmetric |
 
-| Button | Effect |
-|---|---|
-| **✂ Split here** | (lines longer than 15 m) inserts a new PI at the middle of the line — useful when the simplification removed a real curve |
-| **Merge spirals ↔** | (straights shorter than 30 m between two transition curves) removes the straight by lengthening the adjacent spirals; the spirals on the far side of both curves are lengthened identically, so both curves stay symmetric |
+### Commands in the ribbon
 
-### Header buttons
+- **Merge curves** replaces several curves by one. Select the first and the last straight of the
+  section, then click the command. Both straights stay, the new vertex is their intersection. Turns
+  of more than 180° are possible. When the curves can be read as a turn to one side or to the other,
+  the window **Which turn did you mean?** shows both with their deviation.
+- **Undo merge** takes back the merge of the selected curve.
+- **Insert vertex** inserts a vertex where you click on the map. It stays on for more points, press
+  it again to stop.
+- **Trim before** and **Trim after** leave out everything before or after the selected element,
+  after a question.
 
-- **Merge PI range → single curve** (also **Merge selection** in the toolbar): select the rows of
-  the first and the last tangent of a section spanning two or more curves (or Ctrl+click them on the
-  map), then click the button. All PIs in between are replaced by **one** curve — Spiral–Arc–Spiral,
-  or a plain Arc at Level 2. Both outer tangents are kept; the new PI is their intersection. Turns
-  of more than 180° are possible. When a total turn can be read in two ways, the dialog
-  **Which turn did you mean?** lists both readings with their deviation.
-- **✂ Trim start** / **✂ Trim end**: discards everything before / after the selected row; the
-  alignment then starts / ends at that point.
-- **Pick split point**: while it is on, every click on the map inserts a PI at that point (the line
-  under the point is split). Click the button again to stop.
-- **Show alignment**: redraws the alignment and the PI markers (for example after the map was
-  reloaded).
-- **⟳ Sync**: forces a full refresh of the table, the map and the figures.
+## Edit mode: moving vertices on the map
 
-## Edit mode — dragging PIs on the map
+![Edit mode: the tangent polygon with its vertices, locked, and the handles on the straights](../img/06-edit-mode.png)
 
-![Edit mode: PI markers with lock badges along a curve; one PI unlocked with its restore badge](../img/06-edit-mode.png)
+Normally the vertices are locked, and you edit in the table. To move them by hand:
 
-*Edit mode, zoomed in on a curve of the example line.*
+1. Click **Alignment ▸ Edit mode**. The tangent polygon appears as a thin line. Every vertex is
+   locked and bounces when you point at it.
+2. Click the lock of a vertex to unlock it.
+3. Drag the vertex. The curves beside it are calculated while you drag.
+4. Release the mouse. The whole move is one step for Undo.
 
-By default the tangent polygon is locked (all table edits still work). To move PIs by hand:
+- A **red** ring means that a curve would no longer fit. When you release the mouse, the vertex goes
+  back to its last valid position, and a message says why.
+- An **orange** ring means that a curve beside it became tight: the radius is below the smallest
+  one, or there is no room for its transition curve. This is allowed.
+- The small round arrow at an unlocked vertex puts it back to its fitted position. Another click on
+  the lock locks it.
+- To **add a vertex**, drag the small handle in the middle of a straight.
+- When you leave Edit mode, all vertices are locked again.
 
-1. Click **Edit mode** in the toolbar. The tangent polygon is drawn as a thin dotted line with a
-   marker at every PI; every PI starts locked (🔒) and bounces when you hover it.
-2. Click the lock badge of a PI to unlock it (🔓).
-3. Drag the PI to its new position. The neighbouring curves are rebuilt while you drag.
-4. Release the mouse. The whole drag is one undo step and the moved curve's row is selected.
+## Curve runs
 
-- A **red** ring means the position is not allowed (a curve would no longer fit between its
-  tangents); when you release, the PI jumps back to its last valid position.
-- An **amber** ring means a neighbouring curve got squeezed (radius below the minimum, or no room
-  for its spiral) — allowed, and noted in the log.
-- The small **↺** badge of an unlocked PI returns it to its fitted position. Clicking the lock
-  badge again locks it.
-- To **add a PI**, drag the small hollow handle in the middle of a tangent; a new curve is fitted
-  at the point where you drop it.
-- Leaving and re-entering Edit mode locks all PIs again. The map never moves on its own while you
-  edit.
+![The window Curve runs with the runs found on line 092](../img/06-curve-runs.png)
 
-## Consolidate curve runs
+The first fit sometimes splits one real curve into several of the same direction. Most of these
+runs are merged already when **Merge curve runs** is on in step 3. This window handles the rest.
 
-![The Consolidate curve runs and Batch extend spirals tools](../img/06-consolidate-batch.png)
+1. Click **Alignment ▸ Curve runs…**.
+2. Set **Longest straight between:** (30 m; curves with a longer straight between them stay as they
+   are, 0 = only curves that touch) and **Largest deviation:** (2.00 m from the OSM track).
+3. Click **Find runs**. The table lists the vertices, the number of curves, the radii before and
+   after, and the deviation of the new curve. Runs within the limit are ticked. The others are grey
+   and say why.
+4. Untick the runs you want to keep.
+5. Click **Merge selected**. The result is one step for Undo.
 
-Fitting sometimes splits one physical curve into several curves turning the same way. Runs joined
-by short straights are already merged during fitting when **Auto-consolidate curve runs** is on
-(Step 3); this tool handles the wider cases.
+## Transition curves
 
-1. Click **Consolidate curve runs** to expand the section.
-2. Set the **Rules**: **Max intermediate straight:** (default 30 m; curves separated by a longer
-   straight are left alone, 0 = only curves that touch) and **Max deviation from OSM:** (default
-   2.00 m; a merged curve farther from the OSM track is rejected).
-3. Click **🔍 Scan**. The table lists every run found: **PIs**, **Curves**,
-   **R before → after [m]**, **Max dev [m]** and **Status**. Runs within the tolerance are ticked;
-   rejected runs are greyed out and show the reason. Selecting a row highlights the run on the map.
-4. Untick the runs you want to keep as they are.
-5. Click **✅ Apply selected**. The result is one undo step.
+![The window Transition curves](../img/06-transition-curves.png)
 
-Scan and Apply run in the background with a progress bar and an estimate of the remaining time.
+Makes the transition curves of the whole alignment longer, wherever the straights beside them leave
+room. No transition curve gets shorter.
 
-## Batch extend spirals
-
-Lengthens the transition curves of every eligible curve towards a target length where the
-adjoining straights and curves leave room; a spiral already at or above the target is never
-shortened.
-
-1. Click **Batch extend spirals** to expand the section.
-2. Set **Target spiral length:** (default 60 m).
-3. Choose **Mode:** — **Minimize deviation** (also re-fits each curve's radius at the new spiral
-   length to follow the OSM track as closely as possible) or **Keep radius** (changes only the
-   spiral length).
-4. Optionally tick **Override minimum radius** and set **Minimum radius:** (default 150 m) — a floor
-   for the re-fitted radius in **Minimize deviation** mode.
-5. Click **▶ Extend spirals**. When it finishes, the panel reports how many curves were lengthened,
-   limited by the geometry, or skipped. The whole batch is one undo step.
+1. Click **Alignment ▸ Transition curves…**.
+2. Set **Target transition length:** (60 m).
+3. Choose **Mode:**. **Minimise deviation** also searches the radius of each curve that follows the
+   OSM track best. **Keep radius** changes only the transition curves.
+4. If needed, tick **Override minimum radius** and set **Minimum radius:** for the first mode.
+5. Click **Extend transition curves**. The window then says how many curves were lengthened, limited
+   or skipped. The whole change is one step for Undo.
 
 ## Finishing the step
 
-Click **Accept →** when the geometry is final. You can come back to this step at any time; the
-later steps refresh themselves from the edited alignment.
+Click **Accept alignment**. You can come back at any time, the later steps take the edited
+alignment.
 
 ---
 
-[← Previous: Configuration and candidate alignments](05-configure-and-candidates.md) · [Contents](index.md) · [Next: Stations and cross-section analysis →](07-stations-and-cross-section.md)
+[← Previous: Settings and candidates](05-configure-and-candidates.md) · [Contents](index.md) · [Next: Stations and cross-sections →](07-stations-and-cross-section.md)

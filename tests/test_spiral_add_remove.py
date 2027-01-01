@@ -61,7 +61,7 @@ class TestRemoveSpirals:
         assert _shape(model, k) == "A"
         ok, msg = C.remove_spirals(model, k)
         assert not ok
-        assert "no transition spirals" in msg.lower()
+        assert "no transition curves" in msg.lower()
 
     def test_refuses_for_pi_with_no_curve(self):
         model = build_model(RUN3, use_spirals=True)
