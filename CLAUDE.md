@@ -77,6 +77,7 @@ When touching geometry code, prove behavior preservation: fingerprint every elem
   - Every query declares its server `[timeout:T]` and passes the same `timeout=T` to `_run_query`. The client read timeout is `T + QUEUE_SLACK`. Never let the client give up before the server, because an abandoned query keeps holding one of our IP's slots.
   - `OVERPASS_ENDPOINTS` lists distinct services only (`kumi.systems` is an alias of `private.coffee`). The order is move-to-front per session.
   - All failures surface as `OverpassUnavailable` (per-host attempts and a category). Workers emit `friendly_error(exc)`, so GUI code never parses exception strings.
+  - The line searches ask for `route=railway` **and** `route=tracks` (`LINE_ROUTE_VALUES`, via `_ql_line_routes`): nearly all Czech lines are tagged `tracks`.
   - Relation geometry carries its own tags in one round trip (`relation_info_from_data`). The OSM API fallback runs after one Overpass pass.
 - The CARTO basemap key lives only in the OS credential vault (`src/basemap_key.py`, a near-verbatim port of COYPU's, camelCase kept for diffing). It must never enter `SettingsDialog.values()`, `_prefs`/QSettings or `.coypuf`. It is appended to CARTO tile URLs only (`map_widget.tile_url`).
 - Czech railway list: bundled snapshot `src/data/cz_railways.json` (relation 2332889); a user-updated copy in `<AppData>/COYPU-Feeder/` takes precedence (`src/data/cz_lines.py`).

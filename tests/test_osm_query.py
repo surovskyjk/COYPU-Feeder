@@ -219,6 +219,32 @@ class TestRunQuery:
         assert '"name"~"Praha \\"hl.n.\\\\",i]' in sent
 
 
+class TestLineSearch:
+    """Czech lines carry route=tracks (092 is relation 48628), others route=railway."""
+
+    LINE_092 = {"type": "relation", "id": 48628, "tags": {
+        "type": "route", "route": "tracks", "ref": "092",
+        "name": "092 – Neratovice – Kralupy nad Vltavou", "operator": "Správa železnic"}}
+
+    @pytest.mark.parametrize("search, filters", [
+        (lambda: q.search_by_ref("092"), ['["ref"~"^092$",i]']),
+        (lambda: q.search_railways_by_name("Kralupy"), ['["name"~"Kralupy",i]']),
+        (lambda: q.search_by_number_in_name("092"),
+         ['["name"~"^092([^0-9]|$)"]', '["name"~"[^0-9]092([^0-9]|$)"]']),
+        (lambda: q.search_relations_in_bbox(50.2, 14.3, 50.3, 14.5),
+         ['(50.2,14.3,50.3,14.5)']),
+    ], ids=["ref", "name", "number_in_name", "bbox"])
+    def test_every_search_asks_for_both_route_values(self, osm, search, filters):
+        s = osm.use({"overpass-api.de": [FakeResponse(200, {"elements": [self.LINE_092]})]})
+        assert [r["id"] for r in search()] == [48628]
+        sent = s.calls[0][2]["data"].split("\n")
+        statements = [line.strip() for line in sent if "relation[" in line]
+        assert sorted(statements) == sorted(
+            f'relation["type"="route"]["route"="{value}"]{flt};'
+            for value in ("railway", "tracks") for flt in filters)
+        assert sent[sent.index("(") + 1 + len(statements)] == ");"   # one closed union
+
+
 RELATION_XML = """<?xml version="1.0" encoding="UTF-8"?>
 <osm version="0.6">
   <node id="1" lat="50.0" lon="14.0"/>
