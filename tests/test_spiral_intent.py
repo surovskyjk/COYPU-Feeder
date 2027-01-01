@@ -82,7 +82,7 @@ def test_infeasible_radius_logs_a_warning_and_keeps_the_arc():
     pid.radius = 2.0
     C.rebuild_from_pi_model(model)
     assert _shape(model, k) == "A"
-    assert any(f"PI {k}" in note and "spiral" in note.lower()
+    assert any(f"Vertex {k}" in note and "transition curve" in note.lower()
               for note in model.log), model.log
     assert any(note.startswith("⚠") for note in model.log)
 

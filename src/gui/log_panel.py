@@ -1,9 +1,8 @@
 """
-Log / console panel — bottom-left of the window.
+Log — a drawer under the map, opened in the ribbon (View, Log).
 
-A lightweight, always-visible activity log. Steps push short instructions
-and results here (e.g. why a radius edit was clamped), so the user has a
-running history instead of only the transient status-bar message.
+Steps push short instructions and results here (e.g. why a radius edit was
+clamped), so the user has a history behind the one message in the status bar.
 
 Severity colours resolve from the active theme tokens. Entries are kept as
 (timestamp, message, level) so a theme switch can re-render the whole
@@ -18,24 +17,28 @@ from datetime import datetime
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QPlainTextEdit,
 )
+from PySide6.QtCore import Signal
 from PySide6.QtGui import QFontDatabase
 
 from gui.theme import current_tokens
-from gui.palette import WARNING
+from i18n import tr
 
 
 def _level_color(level: str, tokens: dict) -> str:
     """Map a severity level onto the active token set."""
     return {
-        "info":  tokens["text"],
-        "step":  tokens["highlight"],
-        "ok":    tokens["accentDone"],
-        "warn":  WARNING,
+        "info":  tokens["ink"],
+        "step":  tokens["accent"],
+        "ok":    tokens["ok"],
+        "warn":  tokens["warning"],
         "error": tokens["error"],
-    }.get(level, tokens["text"])
+    }.get(level, tokens["ink"])
 
 
 class LogPanel(QWidget):
+    # Every entry, so the status bar can show the last one while the log is hidden
+    logged = Signal(str, str)    # message, level
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self._tokens = current_tokens()
@@ -49,12 +52,11 @@ class LogPanel(QWidget):
         v.setSpacing(3)
 
         header = QHBoxLayout()
-        self._title = QLabel("Log")
+        self._title = QLabel(tr("Log"))
         header.addWidget(self._title)
         header.addStretch()
-        clear = QPushButton("Clear")
-        clear.setFixedWidth(52)
-        clear.setStyleSheet("font-size: 9px; padding: 1px 4px;")
+        clear = QPushButton(tr("Clear"))
+        clear.setProperty("compact", True)
         clear.clicked.connect(self.clear)
         header.addWidget(clear)
         v.addLayout(header)
@@ -75,10 +77,10 @@ class LogPanel(QWidget):
         """Restyle in place after a theme switch (COYPU's dock convention)."""
         self._tokens = tokens or current_tokens()
         t = self._tokens
-        self._title.setStyleSheet(f"color:{t['text']}; font-weight:600;")
+        self._title.setStyleSheet(f"color:{t['ink']}; font-weight:600;")
         self._view.setStyleSheet(
-            f"QPlainTextEdit {{ background:{t['base']}; color:{t['text']};"
-            f" font-size:10px; border:1px solid {t['border']};"
+            f"QPlainTextEdit {{ background:{t['surface']}; color:{t['ink']};"
+            f" font-size:{t['size']['note']}px; border:1px solid {t['line']};"
             " border-radius:3px; }"
         )
         self._render_all()
@@ -96,12 +98,14 @@ class LogPanel(QWidget):
             del self._entries[:-self._view.maximumBlockCount()]
         self._view.appendHtml(self._html(ts, message, level))
         self._scroll_to_end()
+        self.logged.emit(message, level)
 
     def _html(self, ts: str, message: str, level: str) -> str:
         t = self._tokens or current_tokens()
-        safe = (message.replace("&", "&amp;")
+        word = {"warn": tr("Warning") + ": ", "error": tr("Error") + ": "}.get(level, "")
+        safe = (word + message.replace("&", "&amp;")
                        .replace("<", "&lt;").replace(">", "&gt;"))
-        return (f'<span style="color:{t["disabledText"]};">{ts}</span>&nbsp;'
+        return (f'<span style="color:{t["inkSoft"]};">{ts}</span>&nbsp;'
                 f'<span style="color:{_level_color(level, t)};">{safe}</span>')
 
     def _render_all(self):

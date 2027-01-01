@@ -129,15 +129,11 @@ class TestStep5DesignBatchSpiralSection:
         changed = []
         panel.model_changed.connect(lambda: changed.append(True))
 
-        # Avoid a real QMessageBox popping up (and blocking) during the test.
-        from PySide6.QtWidgets import QMessageBox
-        monkeypatch.setattr(QMessageBox, "information", staticmethod(lambda *a, **k: None))
-
         panel._target_len_spin.setValue(60.0)
         panel._batch_mode_combo.setCurrentIndex(
             panel._batch_mode_combo.findData("fixed_radius"))
         panel._on_batch_extend_run()
-        assert pushed == ["batch extend spirals to 60 m"]
+        assert pushed == ["extend transition curves to 60 m"]
 
         assert changed == [True]
-        assert pushed == ["batch extend spirals to 60 m"]   # no extra push/discard
+        assert pushed == ["extend transition curves to 60 m"]   # no extra push/discard

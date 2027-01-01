@@ -45,12 +45,12 @@ class TestFormatEta:
 
     def test_near_complete_shows_under_a_second(self):
         s = format_eta(10.0, 999, 1000)
-        assert "<1s left" in s
+        assert "less than 1 s left" in s
 
     def test_slow_rate_shows_minutes(self):
         # 1 done in 120s -> rate very slow -> remaining should read in minutes
         s = format_eta(120.0, 1, 100)
-        assert "m left" in s
+        assert "min left" in s
 
 
 class TestElapsedTimer:

@@ -150,14 +150,3 @@ class TestSelectionSurvivesInPlaceCommit:
 
         assert selections, "expected elements_selected to be re-emitted after commit"
         assert selections[-1], "the selection must not have been dropped"
-
-
-class TestSyncButton:
-
-    def test_sync_button_emits_sync_parameters_requested(self):
-        model = _make_model()
-        table, _ = _make_table(model)
-        fired = []
-        table.sync_parameters_requested.connect(lambda: fired.append(1))
-        table._sync_btn.click()
-        assert fired == [1]
