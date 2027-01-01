@@ -40,15 +40,22 @@ The presets:
 
 For Czech data, COYPU works with **S-JTSK / Krovak East North (EPSG:5514)**.
 
-> **Lengths and chainages depend on the output system.** When the file is written in a system
-> other than the working system, every length, radius and parameter of a transition curve, and therefore every
-> chainage in `<CoordGeom>` and `<Cant>`, is measured in the output system's map projection. The
-> chainages of the vertical profile and of the stations CSV stay those of the working system. The
-> two therefore differ slightly, and the difference grows with the length of the line. If they
+> **Lengths and chainages depend on the output system.** When the file is written in a projected
+> system other than the working system, every length, radius and transition curve parameter, and therefore
+> every chainage in `<CoordGeom>` and `<Cant>`, is measured in the output system's map projection.
+> The chainages of the vertical profile and of the stations CSV stay those of the working system.
+> The two therefore differ slightly, and the difference grows with the length of the line. If they
 > must match exactly, export with **Auto UTM (from track centroid)**.
 >
-> **Do not use WGS 84 for COYPU.** With **WGS 84 (EPSG:4326)** the coordinates are geographic
-> degrees, and the lengths, radii and chainages in the file are then computed in degrees as well.
+> **WGS 84 changes only the coordinates.** With **WGS 84 (EPSG:4326)** the coordinates are
+> latitude and longitude in decimal degrees; every length, radius, transition curve parameter and chainage
+> stays in metres, exactly as computed in the working system, so it matches the vertical profile
+> and the stations CSV. `<Units>` states both: `linearUnit="meter"` and
+> `latLongAngularUnit="decimal degrees"`.
+>
+> **Do not use WGS 84 for COYPU.** COYPU draws circular curves and transition curves directly in the file's
+> coordinates, with the file's lengths and radii, so it needs a projected system in metres such
+> as S-JTSK.
 
 ## Exporting
 

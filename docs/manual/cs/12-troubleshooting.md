@@ -111,8 +111,9 @@ pak překreslí až po dokončení úpravy, nikoli průběžně.
 | *There is nothing to export.* / *There is no alignment to preview.* (Není co exportovat. / Není osa k náhledu.) | osa ještě neexistuje | nejprve vyberte variantu v kroku 4 |
 | *The export to … failed.* / *The preview could not be made.* (Export selhal. / Náhled se nepodařilo vytvořit.) | chyba při sestavení nebo zápisu souboru, například neexistující kód EPSG nebo složka, do které nelze zapisovat | přečtěte si první řádek hlášení; zvolte jiný kód nebo jinou složku |
 
-**Délky v souboru vypadají chybně.** S volbou **WGS 84 (EPSG:4326)** se délky a poloměry zapisují
-ve stupních — použijte projekční systém, například S-JTSK. Viz
+**COYPU vykreslí osu ze souboru WGS 84 chybně.** S volbou **WGS 84 (EPSG:4326)** jsou souřadnice
+ve stupních, zatímco délky a poloměry zůstávají v metrech; COYPU potřebuje obojí ve stejné
+jednotce. Exportujte v projekčním systému, například S-JTSK. Viz
 [kapitola 9](09-export.md#výstupní-souřadnicový-systém).
 
 **Staničení v LandXML a v CSV se mírně liší.** Staničení v LandXML se měří ve výstupním systému,

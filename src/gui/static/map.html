@@ -303,7 +303,7 @@ function setRailOverlay(show) {
       railOverlay = L.tileLayer(
         'https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png',
         Object.assign({ subdomains:'abc', maxZoom:19, opacity:0.8,
-          attribution:'© <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a>' },
+          attribution:'© <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' },
           _TILE_ANTI_FLICKER)
       ).addTo(map);
     }

@@ -39,14 +39,19 @@ Předvolby:
 
 Pro česká data pracuje COYPU se systémem **S-JTSK / Krovak East North (EPSG:5514)**.
 
-> **Délky a staničení závisí na výstupním systému.** Když se soubor zapisuje v jiném systému, než
-> je pracovní, měří se každá délka, poloměr i parametr přechodnice — a tedy i každé staničení
-> v `<CoordGeom>` a `<Cant>` — v kartografickém zobrazení výstupního systému. Staničení nivelety
-> a CSV stanic zůstává v pracovním systému. Obě se proto mírně liší a rozdíl roste s délkou trati.
-> Pokud se musí shodovat přesně, exportujte s volbou **Auto UTM (from track centroid)**.
+> **Délky a staničení závisí na výstupním systému.** Když se soubor zapisuje v jiném projekčním
+> systému, než je pracovní, měří se každá délka, poloměr i parametr přechodnice — a tedy i každé
+> staničení v `<CoordGeom>` a `<Cant>` — v kartografickém zobrazení výstupního systému. Staničení
+> nivelety a CSV stanic zůstává v pracovním systému. Obě se proto mírně liší a rozdíl roste s délkou
+> trati. Pokud se musí shodovat přesně, exportujte s volbou **Auto UTM (from track centroid)**.
 >
-> **Pro COYPU nepoužívejte WGS 84.** S volbou **WGS 84 (EPSG:4326)** jsou souřadnice v zeměpisných
-> stupních a délky, poloměry i staničení v souboru se pak počítají rovněž ve stupních.
+> **WGS 84 mění jen souřadnice.** S volbou **WGS 84 (EPSG:4326)** jsou souřadnice zeměpisná šířka
+> a délka v desetinných stupních; každá délka, poloměr, parametr přechodnice i staničení zůstává
+> v metrech přesně tak, jak se spočítaly v pracovním systému, a souhlasí tedy s niveletou i s CSV
+> stanic. `<Units>` uvádí obojí: `linearUnit="meter"` a `latLongAngularUnit="decimal degrees"`.
+>
+> **Pro COYPU nepoužívejte WGS 84.** COYPU kreslí oblouky a přechodnice přímo v souřadnicích
+> souboru s jeho délkami a poloměry, potřebuje proto projekční systém v metrech, například S-JTSK.
 
 ## Postup exportu
 

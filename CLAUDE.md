@@ -66,6 +66,7 @@ Note the step *file names* do not match the 9-step UI numbering (`step6_stations
 ### Geometry conventions
 
 - All geometry math runs in a projected CRS in meters (transformer via `geometry/projection.py`, `make_transformer` is `lru_cache`d); WGS84 appears only at the map/OSM boundary. COYPU targets EPSG:5514 (S-JTSK) for Czech data.
+- Export reprojection (`transform_elements`): a projected target re-measures lengths/radii/stations in the target grid (keep it bit-identical); a geographic target (`is_geographic_epsg`, e.g. WGS 84) moves only the points — lengths, radii, spiral constants and stations stay working-CRS metres, the spiral `<PI>` is computed in the working CRS (`pi_point`), and `<Units>` adds `latLongAngularUnit="decimal degrees"` (`tests/test_geographic_export.py`).
 - Spirals are true clothoids (scipy Fresnel). `_compute_zone_geometry(n_pts=0)` is the fast endpoint-only path used everywhere except `_zone_objective` (which passes `n_pts=40`).
 - `.coypuf` project files (`src/project_io.py`) are XML in the LandXML house style: 6 decimals for user-facing values, **9 decimals (`NUM_GEOM`) for internal geometry** — 6 is not enough for exact round-trips. Chainages and elements are recomputed on load.
 

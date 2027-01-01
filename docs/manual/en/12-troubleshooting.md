@@ -106,8 +106,9 @@ map is then redrawn when you finish an edit instead of continuously.
 | *There is nothing to export.* / *There is no alignment to preview.* | there is no alignment yet | select a candidate in Step 4 first |
 | *The export to … failed.* / *The preview could not be made.* | an error while building or writing the file, for example an EPSG code that does not exist or a folder you cannot write to | read the first line of the message; choose another code or folder |
 
-**Lengths in the file look wrong.** With **WGS 84 (EPSG:4326)** lengths and radii are written in
-degrees — use a projected system such as S-JTSK. See [chapter 9](09-export.md#output-coordinate-system).
+**COYPU draws the alignment wrongly from a WGS 84 file.** With **WGS 84 (EPSG:4326)** the
+coordinates are degrees while lengths and radii stay in metres; COYPU needs both in the same unit.
+Export in a projected system such as S-JTSK. See [chapter 9](09-export.md#output-coordinate-system).
 
 **Chainages in LandXML and CSV differ slightly.** LandXML chainages are measured in the output
 system, the stations CSV and the vertical profile in the working UTM system. See

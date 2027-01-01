@@ -48,7 +48,7 @@ class Step7Export(ThemedPanel, QWidget):
     log_message                = Signal(str, str)  # (text, level) -> log panel
     fit_to_alignment_requested = Signal()
     start_over_requested       = Signal()
-    back_requested             = Signal()          # user wants to go back to Refine
+    back_requested             = Signal()          # user wants to go back to Vertical Profile
 
     def __init__(self, parent=None):
         super().__init__(parent)
