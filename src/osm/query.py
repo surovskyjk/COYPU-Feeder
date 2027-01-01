@@ -136,6 +136,22 @@ def _ql_quote(text: str) -> str:
     return text.replace("\\", "\\\\").replace('"', '\\"')
 
 
+# Values of the OSM 'route' tag that mark a railway line (the infrastructure, not a
+# train service). Mappers use either one: nearly all Czech lines carry 'tracks'.
+LINE_ROUTE_VALUES = ("railway", "tracks")
+
+
+def _ql_line_routes(*filters: str) -> str:
+    """Overpass QL union of the railway line relations that match any of the
+    filters. One exact match per route value, which Overpass answers from its
+    tag index; a relation that matches twice is returned once."""
+    statements = "\n".join(
+        f'  relation["type"="route"]["route"="{value}"]{flt};'
+        for flt in filters for value in LINE_ROUTE_VALUES
+    )
+    return f"(\n{statements}\n);"
+
+
 # ---------------------------------------------------------------------------
 # Errors
 # ---------------------------------------------------------------------------
@@ -649,7 +665,7 @@ def search_railways_by_name(
     """
     query = f"""
 {_ql_header(T_SEARCH, SMALL_MAXSIZE)}
-relation["type"="route"]["route"="railway"]["name"~"{_ql_quote(name)}",i];
+{_ql_line_routes(f'["name"~"{_ql_quote(name)}",i]')}
 out tags;
 """
     data = _run_query(query, progress_cb=progress_cb, timeout=T_SEARCH)
@@ -726,7 +742,7 @@ def search_relations_in_bbox(
     """
     query = f"""
 {_ql_header(T_SEARCH, SMALL_MAXSIZE)}
-relation["type"="route"]["route"="railway"]({south},{west},{north},{east});
+{_ql_line_routes(f'({south},{west},{north},{east})')}
 out tags;
 """
     data = _run_query(query, progress_cb=progress_cb, timeout=T_SEARCH)
@@ -757,7 +773,7 @@ def search_by_ref(
     safe_ref = _ql_quote(ref.strip()).replace(".", r"\.").replace("+", r"\+")
     query = f"""
 {_ql_header(T_SEARCH, SMALL_MAXSIZE)}
-relation["type"="route"]["route"="railway"]["ref"~"^{safe_ref}$",i];
+{_ql_line_routes(f'["ref"~"^{safe_ref}$",i]')}
 out tags;
 """
     data = _run_query(query, progress_cb=progress_cb, timeout=T_SEARCH)
@@ -793,10 +809,8 @@ def search_by_number_in_name(
     safe = _ql_quote(number.strip()).replace(".", r"\.").replace("+", r"\+")
     query = f"""
 {_ql_header(T_SEARCH, SMALL_MAXSIZE)}
-(
-  relation["type"="route"]["route"="railway"]["name"~"^{safe}([^0-9]|$)"];
-  relation["type"="route"]["route"="railway"]["name"~"[^0-9]{safe}([^0-9]|$)"];
-);
+{_ql_line_routes(f'["name"~"^{safe}([^0-9]|$)"]',
+                 f'["name"~"[^0-9]{safe}([^0-9]|$)"]')}
 out tags;
 """
     data = _run_query(query, progress_cb=progress_cb, timeout=T_SEARCH)
