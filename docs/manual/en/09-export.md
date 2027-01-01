@@ -55,8 +55,8 @@ For Czech data, COYPU works with **S-JTSK / Krovak East North (EPSG:5514)**.
 1. Choose the output system in **Preset:**, or type a code into **Custom EPSG:**.
 2. For S-JTSK with positive coordinates, tick **Force all coordinates positive**.
 3. Click **Browse…**. In the dialog **Save LandXML file** choose a folder and a file name and click
-   **Save**. The path appears in the field next to the button (its placeholder reads *Choose
-   output file…*).
+   **Save**. The path appears in the field next to the button (its placeholder reads *Name of the
+   .xml file*).
 4. Optionally click **Preview…** to look at the file before it is written (see below).
 5. Click **Export**. The progress bar and the line under it show the stage:
    - *Reconstructing geometry (1/1): …*
